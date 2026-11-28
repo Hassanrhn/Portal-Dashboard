@@ -298,7 +298,7 @@
   });
 
   /* Table ------------------------------------------------------------------------------------- */
-  page('table', 'Table', 'Portal.dataTable with column filters and pagination: filter any column from its header, paginate, open a row. On phones rows stack into label and value pairs.', ['--table-', '--card-'], (h) => {
+  page('table', 'Table', 'Portal.dataTable with column filters and pagination: filter any column from its header, paginate, open a row. On phones and tablets the table keeps its columns and scrolls sideways inside its card.', ['--table-', '--card-'], (h) => {
     const host = el('div');
     const emptyHost = el('div');
     h.onMount(() => {
@@ -574,6 +574,36 @@
       h.example('Breadcrumbs', [el('nav', { className: 'crumbs', attrs: { 'aria-label': 'Breadcrumb example' } }, [el('a', { className: 'crumbs__parent', text: 'Cards', attrs: { href: '#header' } }), ic('chevron-right'), el('span', { text: 'Card orders', attrs: { 'aria-current': 'page' } })])]),
     ];
   });
+
+  /* Notifications ------------------------------------------------------------------------------ */
+  page('notifications', 'Notifications', 'Header bell that rings while anything is unread. It opens a panel on desktop and a bottom sheet on phones, linked to the full Notifications page.', ['--status-', '--accent-solid'], (h) => {
+    const item = (icon, tone, title, text, time, unread) => el('a', { className: `notif notif--compact${unread ? ' is-unread' : ''}`, attrs: { href: '#notifications' } }, [
+      el('span', { className: `notif__icon${tone ? ` notif__icon--${tone}` : ''}` }, [ic(icon)]),
+      el('span', { className: 'notif__body' }, [el('span', { className: 'notif__title', text: title }), el('span', { className: 'notif__text', text }), el('span', { className: 'notif__time', text: time })]),
+      unread ? el('span', { className: 'notif__dot', attrs: { 'aria-label': 'Unread' } }) : null,
+    ]);
+    const bell = (n) => el('button', { className: `btn btn--ghost btn--icon bell${n ? ' has-unread' : ''}`, attrs: { type: 'button', 'aria-label': n ? `Notifications, ${n} unread` : 'Notifications' } }, [ic('bell'), n ? el('span', { className: 'bell__count', text: String(n) }) : null]);
+    return [
+      h.example('Bell', [h.row(bell(5), bell(0))], { note: 'Rings every few seconds while there is anything unread; the count caps at 9+.' }),
+      h.example('Panel', [el('div', { className: 'menu notif-panel pv-static' }, [
+        el('div', { className: 'notif-panel__head' }, [el('p', { className: 'notif-panel__title', text: 'Notifications' }), Portal.btn('Mark all as read', { variant: 'ghost', size: 'sm' })]),
+        el('div', { className: 'notif-panel__body' }, [
+          item('payout', 'warning', 'Payout awaiting approval', 'po_0b4d5859c0 · 2,400.00 USDT needs a second admin.', '18 min ago', true),
+          item('webhook', 'danger', 'Webhook endpoint failing', 'Staging order service: 5 attempts failed.', '45 min ago', true),
+          item('invite', '', 'New team member joined', 'finance@theorangecard.com accepted the invite.', '2 days ago', false),
+        ]),
+        el('a', { className: 'notif-panel__all', attrs: { href: '#notifications' } }, ['View all notifications', ic('arrow-right')]),
+      ])], { html: false }),
+    ];
+  });
+
+  /* Tab bar ------------------------------------------------------------------------------------ */
+  page('tabbar', 'Tab bar (phones)', 'PWA-style bottom navigation on phones: four sections plus More, which opens the full menu. The active tab gets an accent pill.', ['--accent-subtle'], (h) => [
+    h.example('Tab bar', [el('nav', { className: 'tabbar tabbar--static', attrs: { 'aria-label': 'Example sections' } }, [
+      ...[['home', 'Overview', true], ['payments', 'Payments'], ['cards', 'Cards'], ['code', 'Developers']].map(([icon, label, on]) => el('a', { className: 'tabbar__item', attrs: { href: '#tabbar', 'aria-current': on ? 'page' : false } }, [ic(icon), el('span', { text: label })])),
+      el('button', { className: 'tabbar__item', attrs: { type: 'button' } }, [ic('menu'), el('span', { text: 'More' })]),
+    ])], { note: 'Only rendered below 600px in the app; .tabbar--static shows it here.' }),
+  ]);
 
   /* Sidebar nav ---------------------------------------------------------------------------------- */
   page('sidebar-nav', 'Sidebar nav', 'Primary navigation with collapsible groups. The current page is highlighted; groups expand without measuring.', ['--nav-'], (h) => {

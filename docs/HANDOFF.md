@@ -120,6 +120,7 @@ theme.js (no defer) → icons → dom → layout → components → patterns →
 | Docs | docs.html | Done: Go-live checklist, guides, code tabs, API explorer (Test only) |
 | Team | team.html | Done: Members, roles, invites, permissions matrix |
 | Settings | settings.html | Done: Organization, security, checkout redirects, notifications, save bar |
+| Notifications | notifications.html | Done: full list with filters, mark read/unread, delete; bell in every header |
 | Contact support | support.html | Done: New request, tickets, system status |
 | Sign in | login.html | Original prototype, untouched |
 

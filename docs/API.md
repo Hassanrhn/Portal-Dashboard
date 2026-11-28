@@ -1667,6 +1667,34 @@ Settings → Appearance offers Light, Dark and System. The prototype keeps the c
 
 No role restriction: every user owns their own preferences.
 
+### Notifications
+
+Used by the header bell (latest items and unread count) and the Notifications page.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/notifications?limit=20&starting_after=ntf_…&unread=true&group=payments` | Newest first. `group`: `payments`, `developers`, `cards` or `account`. |
+| GET | `/notifications/unread_count` | `{ "count": 5 }`, polled by the bell (or pushed via SSE later). |
+| POST | `/notifications/{id}/read` | Body `{ "read": true }`; `false` marks it unread. |
+| POST | `/notifications/read_all` | Marks every notification read. |
+| DELETE | `/notifications/{id}` | Removes it for this user. |
+
+```json
+{
+  "id": "ntf_01",
+  "group": "payments",
+  "type": "payout.awaiting_approval",
+  "severity": "warning",
+  "title": "Payout awaiting approval",
+  "text": "po_0b4d5859c0 · 2,400.00 USDT to a TRC20 wallet needs a second admin.",
+  "link": "/payouts/po_0b4d5859c0",
+  "read": false,
+  "createdAt": "2026-11-27T11:42:00Z"
+}
+```
+
+Sources: alert rules in Settings → Notifications (success-rate threshold, failing endpoint, payout approval, daily summary), quota at 90%, issuer scope problems, team and support events. Read state is per user.
+
 ## 9. Webhook events
 
 Every event has the same envelope:

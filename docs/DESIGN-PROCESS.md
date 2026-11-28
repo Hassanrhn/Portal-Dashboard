@@ -234,6 +234,19 @@ After v1.0 we built the rest of the product:
 | Sorting by highest or lowest should use an arrow | Number and date columns in every table get a header arrow (↕ / ↑ / ↓) that cycles ascending, descending and original order. |
 | "+" should open a pop-up, not a side panel | Create payment opens as a centred pop-up. On phones it stays a bottom sheet for reachability. |
 
+### Round 8: mobile, tablet and notifications
+
+| Feedback | Decision |
+| --- | --- |
+| Test switch needs a label on mobile | A short "Test" label beside the switch. |
+| Login theme toggle overlapped the logo on mobile | It moved to the right of the top row; the logo stays centred. |
+| Tables lost their structure on mobile | Tables keep columns and scroll sideways inside their card. Scanning columns matters more than avoiding a swipe. |
+| Notifications | An animated bell in the header with an unread count. A panel (desktop) or bottom sheet (phone) shows the latest items, linked to a full Notifications page with filters, mark as read and delete. |
+| Hamburger for the menu on mobile | The header toggle shows a hamburger on phones and tablets. |
+| Bottom sheets scrolled sideways; inputs zoomed in | Sheets clamp their content width. Fields use 16px text on phones, which prevents iOS zoom. |
+| PWA-style menu | A bottom tab bar on phones (Overview, Payments, Cards, Developers, More) in the existing visual language: neutral surface, hairline border, accent pill for the active tab. |
+| Tablet | Hamburger plus drawer navigation, wider gutters, header search with label, tables scroll inside cards. |
+
 ## 8. Key decisions and rationale
 
 | Decision | Alternatives considered | Why we chose it |

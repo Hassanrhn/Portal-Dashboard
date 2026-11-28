@@ -776,6 +776,25 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
   - override with `<option data-icon="name">` or `data-flag="AE"`.
 - **Share lists** on Overview show currency logos and route icons.
 
+## Round 8 changes (mobile and tablet)
+
+- **Tables keep their structure** on phones and tablets (≤860px): `.table-wrap` scrolls horizontally inside its card with a `min-width: 640px` table, and the page itself never scrolls sideways. The earlier stacked label/value layout and the mobile "Filter columns" button are gone; header filters and sort arrows work everywhere.
+- **No input zoom on iOS:** fields (`.input`, `.select`, `.cselect`, `.textarea`, palette input) use 16px text at ≤600px.
+- **Bottom sheets:** `.drawer__body` has no horizontal overflow. Children shrink (`min-width: 0`); code and tables scroll inside themselves.
+- **Header on phones:**
+  - a hamburger icon (`.appbar__toggle` swaps `i-sidebar` for `i-menu` at ≤860px);
+  - the Test switch shows a short "Test" label;
+  - icon-only search, bell and "+".
+- **Tab bar** (`.tabbar`, ≤600px): PWA-style bottom navigation built by `layout.js`. It has Overview, Payments, Cards and Developers, plus More, which calls `Portal.setNavOpen(true)`. The active section comes from the page id. Pages get bottom padding and toasts sit above it. `.tabbar--static` shows it outside phones, for docs.
+- **Notifications** (`pages/js/notifications.js`, loaded on every dashboard page after `layout.js`):
+  - The bell (`.bell`) rings while anything is unread and shows a count.
+  - It opens `.notif-panel` (top layer) on desktop and a drawer bottom sheet on phones.
+  - API: `Portal.notifications` with `all()`, `unreadCount()`, `setRead(id, read)`, `markAll()` and `onChange(fn)`; `Portal.notificationItem(n, { compact })` renders a row.
+  - The full page is `pages/notifications.html` (`notifications-page.js`).
+  - Read state is a UI preference in `localStorage` until the API exists.
+- **Tablet (601–860px):** wider page gutters, header search with its label (truncated), hamburger plus drawer for navigation.
+- **Login (phones):** the theme switch sits at the right of the top row, and the wordmark stays centred.
+
 ## 16. Known limitations
 
 - All data is sample data; actions change in-memory objects and are lost on reload.

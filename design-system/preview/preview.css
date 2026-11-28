@@ -258,3 +258,4 @@
   .pv-token__value { max-width: 100%; }
   .pv-pager__title { white-space: normal; }
 }
+.pv-static { position: static; animation: none; }

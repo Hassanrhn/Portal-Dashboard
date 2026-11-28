@@ -50,17 +50,11 @@
 .copy__btn.is-copied::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--status-success-icon); animation: copy-ring 520ms var(--motion-sheet) both; pointer-events: none; }
 @keyframes copy-ring { from { opacity: 0.9; transform: scale(0.7); } to { opacity: 0; transform: scale(1.6); } }
 
-/* Phones: rows stack as label/value pairs so tables never scroll sideways (labels set by components.js) */
-@media (max-width: 600px) {
-  .table thead { display: none; }
-  .table, .table tbody, .table tr { display: block; width: 100%; }
-  .table tr { padding: var(--space-12) var(--card-pad); border-bottom: var(--border-width) solid var(--table-divider); }
-  .table tbody tr:last-child { border-bottom: 0; }
-  .table tbody td, .table-card .table tbody td:first-child, .table-card .table tbody td:last-child { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); height: auto; min-height: 28px; padding: var(--space-2) 0; border: 0; white-space: normal; text-align: right; }
-  .table td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: var(--text-secondary); font-size: var(--font-size-12); text-align: left; }
-  .table td.cell-actions, .table-card .table tbody td.cell-actions { justify-content: flex-end; width: auto; }
-  .table td.cell-actions::before { display: none; }
-  .table-wrap { overflow: visible; }
+/* Phones and tablets: tables keep their columns and scroll sideways inside their card (never the page) */
+@media (max-width: 860px) {
+  .table-wrap { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .table { min-width: 640px; }
+  .table td, .table th { white-space: nowrap; }
 }
 .amount__currency { margin-left: var(--space-4); color: var(--text-secondary); }
 /* "Copied" bubble above an icon copy button */

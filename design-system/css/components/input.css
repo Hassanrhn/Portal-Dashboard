@@ -47,3 +47,9 @@
 .search-trigger:hover { border-color: var(--input-border-hover); }
 .search-trigger svg { width: 14px; height: 14px; }
 .search-trigger .kbd { margin-left: auto; }
+
+/* iOS zooms the page when a focused field's text is under 16px: keep fields at 16px on phones */
+@media (max-width: 600px) {
+  .input, .select, .cselect, .textarea, .cmd__input, .search-trigger { font-size: 16px; }
+}
+.search-trigger span:not(.kbd) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -32,6 +32,7 @@
     toggle.setAttribute('aria-expanded', String(expanded));
     toggle.setAttribute('aria-label', expanded ? 'Hide sidebar' : 'Show sidebar');
   }
+  Portal.setNavOpen = setNavOpen;
   setCollapsed(Portal.store.get('sidebar') === 'collapsed');
   toggle?.addEventListener('click', () => (isCompact() ? setNavOpen(!app.classList.contains('is-nav-open')) : setCollapsed(!app.classList.contains('is-collapsed'))));
   app.querySelector('[data-nav-close]')?.addEventListener('click', () => setNavOpen(false));
