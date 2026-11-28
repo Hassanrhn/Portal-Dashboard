@@ -29,12 +29,7 @@
       { id: 'api-keys', label: 'API keys', icon: 'key', href: 'api-keys.html' },
       { id: 'webhooks', label: 'Webhooks', icon: 'webhook', href: 'webhooks.html' },
       { id: 'event-logs', label: 'Event logs', icon: 'logs', href: 'event-logs.html' },
-      { group: 'docs', label: 'Docs', icon: 'docs', children: [
-        { id: 'docs', label: 'API guide', href: 'docs.html' },
-        { id: 'doc-product', label: 'Product', href: 'doc-product.html' },
-        { id: 'doc-frontend', label: 'Frontend', href: 'doc-frontend.html' },
-        { id: 'doc-backend', label: 'Backend', href: 'doc-backend.html' },
-      ] },
+      { id: 'docs', label: 'Docs', icon: 'docs', href: 'docs.html' },
     ],
     footer: [
       { id: 'team', label: 'Invite your team', icon: 'invite', href: 'team.html' },

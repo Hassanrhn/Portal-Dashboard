@@ -45,3 +45,17 @@
   .doc-bar__meta > span { flex-basis: 100%; }
   .doc-bar__meta > svg { display: none; }
 }
+
+/* Standalone document pages (opened from the review hub): a slim top bar instead of the dashboard chrome */
+.doc-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--space-16); height: var(--layout-appbar-height); padding: 0 var(--space-24); border-bottom: var(--border-width) solid var(--border-default); background: var(--bg-app); }
+.doc-top__brand { display: flex; align-items: center; gap: var(--space-12); margin-right: auto; color: var(--text-primary); }
+.doc-top__brand .logo { --logo-size: 16px; }
+.doc-top__label { padding-left: var(--space-12); border-left: var(--border-width) solid var(--border-default); color: var(--text-secondary); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); }
+.doc-top__back { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text-secondary); font-size: var(--font-size-13); transition: color var(--motion-fast) var(--motion-ease); }
+.doc-top__back:hover { color: var(--text-primary); }
+.doc-top__back svg { width: 14px; height: 14px; transition: transform var(--motion-base) var(--motion-spring); }
+.doc-top__back:hover svg { transform: translateX(-3px); }
+@media (max-width: 600px) {
+  .doc-top { padding: 0 var(--space-16); gap: var(--space-12); }
+  .doc-top__label { display: none; }
+}

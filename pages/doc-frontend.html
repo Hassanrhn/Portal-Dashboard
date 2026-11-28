@@ -13,18 +13,25 @@
   <script src="../design-system/js/theme.js"></script>
   <script src="../design-system/js/icons.js" defer></script>
   <script src="../design-system/js/dom.js" defer></script>
-  <script src="js/layout.js" defer></script>
-  <script src="js/notifications.js" defer></script>
   <script src="../design-system/js/components.js" defer></script>
-  <script src="../design-system/js/patterns.js" defer></script>
-  <script src="../design-system/js/lazy.js" defer></script>
   <script src="js/doc-reader.js" defer></script>
-  <script src="js/create-payment.js" defer></script>
-  <script src="../design-system/js/shell.js" defer></script>
 </head>
 <body data-page="doc-frontend">
-<div class="app" data-app>
-  <div class="main">
+<!-- Standalone: team documents live on the review hub, outside the dashboard (no sidebar or app bar). -->
+<header class="doc-top">
+  <a class="doc-top__brand" href="../index.html" aria-label="The Orange Card, back to the review hub">
+    <span class="logo" aria-hidden="true"><span class="logo__the">THE</span><span class="logo__word"><span class="logo__orange">ORANGE</span><span class="logo__card">CARD</span></span></span>
+    <span class="doc-top__label">Documentation</span>
+  </a>
+  <a class="doc-top__back" href="../index.html"><i data-icon="chevron-left"></i>Review hub</a>
+  <button class="theme-switch" type="button" role="switch" aria-checked="false" aria-label="Dark mode" data-theme-toggle>
+    <span class="theme-switch__knob" aria-hidden="true"></span>
+    <span class="theme-switch__icon theme-switch__icon--sun" aria-hidden="true"><i data-icon="sun"></i></span>
+    <span class="theme-switch__icon theme-switch__icon--moon" aria-hidden="true"><i data-icon="moon"></i></span>
+  </button>
+</header>
+<div class="doc-shell">
+  <div>
     <main class="page" id="main">
       <div class="page__head">
         <div>
@@ -39,7 +46,7 @@
           <a class="segmented__option" href="doc-frontend.html" aria-current="page"><i data-icon="code"></i>Frontend</a>
           <a class="segmented__option" href="doc-backend.html"><i data-icon="terminal"></i>Backend</a>
         </nav>
-        <p class="doc-bar__meta t-meta"><i data-icon="file"></i><span>Markdown source <a class="inline-link u-mono" href="../docs/FRONTEND.md">docs/FRONTEND.md</a></span><span class="doc-bar__dot" aria-hidden="true">·</span><span>Last updated <time datetime="2026-11-28T18:34:37Z">28 Nov 2026, 18:34 UTC</time></span></p>
+        <p class="doc-bar__meta t-meta"><i data-icon="file"></i><span>Markdown source <a class="inline-link u-mono" href="../docs/FRONTEND.md">docs/FRONTEND.md</a></span><span class="doc-bar__dot" aria-hidden="true">·</span><span>Last updated <time datetime="2026-11-28T18:42:07Z">28 Nov 2026, 18:42 UTC</time></span></p>
       </div>
 
       <div class="docs">

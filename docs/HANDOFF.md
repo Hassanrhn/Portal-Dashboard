@@ -22,7 +22,7 @@ docs/FRONTEND.md             Frontend guide (components, JS API, patterns, respo
 docs/API.md                  Backend API specification
 docs/DESIGN-PROCESS.md       How the design was reached, round by round
 docs/TESTING.md              The Playwright check script
-                             The three team docs also open in Portal: pages/doc-product.html, doc-frontend.html, doc-backend.html
+                             The three team docs open from the review hub as standalone pages (no dashboard sidebar): pages/doc-product.html, doc-frontend.html, doc-backend.html
 design-system/               Tokens, CSS components, shared JS (see design-system/README.md)
   tokens/*.json              Source of truth → run: node design-system/scripts/build-tokens.mjs
   css/portal.css             Single stylesheet entry
@@ -151,7 +151,7 @@ Full reference: `docs/FRONTEND.md` section 5.
 | Webhooks | webhooks.html | Done: Endpoints (max 10), signing secret, deliveries, retry, test event |
 | Event logs | event-logs.html | Done: API requests (masked key), live tail, events |
 | Docs | docs.html | Done: Go-live checklist, guides, code tabs, API explorer (Test only). Sidebar group: API guide, Product, Frontend, Backend |
-| Documentation | doc-product.html, doc-frontend.html, doc-backend.html | Done: generated from `docs/DESIGN-PROCESS.md`, `docs/FRONTEND.md` and `docs/API.md` with flow diagrams; sticky TOC, Documents switcher |
+| Documentation | doc-product.html, doc-frontend.html, doc-backend.html | Done: standalone pages linked from the review hub only (not the dashboard sidebar); generated from `docs/DESIGN-PROCESS.md`, `docs/FRONTEND.md` and `docs/API.md` with flow diagrams; sticky TOC, Documents switcher |
 | Team | team.html | Done: Members, roles, invites, permissions matrix |
 | Settings | settings.html | Done: Organization, security (with one-time passcodes), checkout redirects, notifications, appearance (Light, Dark, System), save bar, leave guard |
 | Notifications | notifications.html | Done: full list grouped by day, filters, mark read or unread, delete; bell in every app bar |

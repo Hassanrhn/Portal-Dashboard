@@ -2,7 +2,7 @@
 
 **Docs:** [API specification](docs/API.md) (backend) · [Frontend guide](docs/FRONTEND.md) (frontend) · [Design process](docs/DESIGN-PROCESS.md) (product design)
 
-The same three documents, with flow diagrams, open as pages inside Portal: [`pages/doc-product.html`](pages/doc-product.html), [`pages/doc-frontend.html`](pages/doc-frontend.html) and [`pages/doc-backend.html`](pages/doc-backend.html) (Docs in the sidebar, or the Documentation group in `index.html`).
+The same three documents, with flow diagrams, open as standalone pages from the review hub (`index.html` → Documentation), outside the dashboard: [`pages/doc-product.html`](pages/doc-product.html), [`pages/doc-frontend.html`](pages/doc-frontend.html) and [`pages/doc-backend.html`](pages/doc-backend.html) (Docs in the sidebar, or the Documentation group in `index.html`).
 
 A redesign prototype of Portal, the partner dashboard for The Orange Card's payment orchestration platform. It is static HTML, CSS and JS: no framework, and no build step apart from design tokens and the documentation pages.
 
