@@ -795,6 +795,19 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 - **Tablet (601–860px):** wider page gutters, header search with its label (truncated), hamburger plus drawer for navigation.
 - **Login (phones):** the theme switch sits at the right of the top row, and the wordmark stays centred.
 
+## Round 9 changes
+
+- **Dropdowns on phones** open directly under their field. Only action menus (`.menu` without `.cselect__list`) dock to the bottom as sheets.
+- **Tabs:** the sliding indicator is positioned with `offsetLeft` only. It lives inside the scrolling tab list, so it scrolls with the tabs. The selected tab scrolls into view on user action.
+- **Colour on phones and tablets:** the active tab-bar item and the current menu item use text colour (`bg-selected` pill), not orange.
+- **Bell:** rings once on hover; notification icons pop on hover.
+- **Unsaved changes:** `Portal.trackDirty` intercepts in-app link clicks while dirty and shows `Portal.leaveGuard()`, which resolves `'save' | 'leave' | 'stay'`. Save runs the same validation as the save bar. Reload or closing the tab uses the browser's `beforeunload` prompt. `trackDirty` now also returns `isDirty()` and `save()`.
+- **OTP** (`pages/js/settings-otp.js`):
+  - Authenticator setup: TOTP via WebCrypto HMAC-SHA1, a setup key and otpauth link, a live code preview for the prototype, and ±1-step verification.
+  - Backup codes: ten, shown once, copy or download.
+  - Support verification code: 6 digits, a 5-minute countdown.
+- **Login:** the theme toggle is smaller (48×26).
+
 ## 16. Known limitations
 
 - All data is sample data; actions change in-memory objects and are lost on reload.

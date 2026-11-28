@@ -247,6 +247,18 @@ After v1.0 we built the rest of the product:
 | PWA-style menu | A bottom tab bar on phones (Overview, Payments, Cards, Developers, More) in the existing visual language: neutral surface, hairline border, accent pill for the active tab. |
 | Tablet | Hamburger plus drawer navigation, wider gutters, header search with label, tables scroll inside cards. |
 
+### Round 9: mobile polish, safety and OTP
+
+| Feedback | Decision |
+| --- | --- |
+| Dropdowns on mobile didn't open below the field | Dropdown lists stay anchored under their field. Only action menus use the bottom sheet. |
+| No orange in the mobile menu | The active tab and menu item use the text colour with a neutral pill, like the logo. |
+| Tab underline misaligned on mobile | The indicator scrolls with the tab strip; the active tab scrolls into view. |
+| Notification icon should animate on hover | The bell rings once on hover; notification icons pop. |
+| Smaller theme toggle on login | Reduced to 48×26. |
+| Warn before leaving unsaved changes | Pop-up: Save and leave, Leave without saving, Stay on page. The browser prompt covers reload or close. |
+| OTP section in Settings | One-time passcodes card: authenticator app (TOTP) setup with verification, backup codes, support verification code. |
+
 ## 8. Key decisions and rationale
 
 | Decision | Alternatives considered | Why we chose it |

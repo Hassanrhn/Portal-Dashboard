@@ -37,3 +37,9 @@
 .notif-row > .notif { flex: 1; min-width: 0; }
 .notif-row > .btn { margin-top: var(--space-12); }
 .card .empty { margin: var(--card-pad); }
+
+/* Hover: the bell rings once; a notification's icon nudges */
+.btn.bell:hover:not(:disabled) svg { animation: bell-ring-once 700ms var(--motion-ease); }
+@keyframes bell-ring-once { 15% { transform: rotate(16deg); } 35% { transform: rotate(-14deg); } 55% { transform: rotate(9deg); } 75% { transform: rotate(-5deg); } }
+.notif__icon svg { transition: transform var(--motion-base) var(--motion-spring); }
+.notif:hover .notif__icon svg { animation: icon-pop 420ms var(--motion-spring); }

@@ -175,7 +175,8 @@
     const place = () => {
       const active = tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0];
       indicator.style.width = `${active.offsetWidth}px`;
-      indicator.style.transform = `translateX(${active.offsetLeft - list.scrollLeft}px)`;
+      // The indicator lives inside the scrolling tab list, so it scrolls with the tabs: no scrollLeft offset.
+      indicator.style.transform = `translateX(${active.offsetLeft}px)`;
     };
     const select = (tab, { focus = false, emit = true } = {}) => {
       tabs.forEach((t) => {
@@ -186,6 +187,7 @@
         if (panel) panel.hidden = !on;
       });
       if (focus) tab.focus();
+      if (emit) tab.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       place();
       if (emit) list.dispatchEvent(new CustomEvent('tabs:change', { bubbles: true, detail: { value: tab.dataset.value || tab.id } }));
     };
@@ -199,7 +201,6 @@
     select(tabs.find((t) => t.getAttribute('aria-selected') === 'true') || tabs[0], { emit: false });
     new ResizeObserver(place).observe(list);
     document.fonts?.ready.then(place);
-    list.addEventListener('scroll', place);
     requestAnimationFrame(() => list.classList.add('is-ready'));
     list.portalSelect = (value) => { const tab = tabs.find((t) => t.dataset.value === value); if (tab) select(tab); };
   }
@@ -644,15 +645,60 @@
       sync();
       Portal.toast('Changes discarded', { icon: 'refund' });
     });
-    bar.querySelector('[data-save]')?.addEventListener('click', async (event) => {
-      const button = event.currentTarget;
-      if (onSave && (await onSave()) === false) return;
-      button.setAttribute('aria-busy', 'true');
+    const saveButton = bar.querySelector('[data-save]');
+    /** Validates (onSave may return false), saves, and resolves true when saved. */
+    async function save() {
+      if (onSave && (await onSave()) === false) return false;
+      saveButton?.setAttribute('aria-busy', 'true');
       await Portal.request(null, { delay: 600 });
-      button.removeAttribute('aria-busy');
+      saveButton?.removeAttribute('aria-busy');
       commit();
       Portal.toast('Changes saved');
+      return true;
+    }
+    saveButton?.addEventListener('click', save);
+
+    /* Leaving with unsaved changes: in-app links ask Save / Leave without saving / Stay;
+       reloading or closing the tab triggers the browser's own prompt. */
+    const isDirty = () => state() !== saved;
+    document.addEventListener('click', async (event) => {
+      const link = event.target.closest('a[href]');
+      if (!link || !isDirty() || event.defaultPrevented || link.target === '_blank' || event.metaKey || event.ctrlKey) return;
+      const href = link.getAttribute('href');
+      if (!href || href.startsWith('#')) return;
+      event.preventDefault();
+      const choice = await Portal.leaveGuard();
+      if (choice === 'save' && (await save())) window.location.href = link.href;
+      else if (choice === 'leave') window.location.href = link.href;
+    }, true);
+    window.addEventListener('beforeunload', (event) => {
+      if (!isDirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
     });
-    return { reset: commit, sync };
+    return { reset: commit, sync, isDirty, save };
+  };
+
+  /** "Save changes before leaving?" dialog → resolves 'save' | 'leave' | 'stay'. */
+  Portal.leaveGuard = function leaveGuard() {
+    return new Promise((resolve) => {
+      let choice = 'stay';
+      const pick = (value) => () => { choice = value; Portal.dialog.close(dialog); };
+      const titleId = `leave-${Math.random().toString(36).slice(2, 8)}`;
+      const saveBtn = btn('Save and leave', { variant: 'primary', onClick: pick('save') });
+      const dialog = el('dialog', { className: 'dialog', attrs: { role: 'alertdialog', 'aria-labelledby': titleId } }, [
+        el('div', { className: 'dialog__head' }, [el('h2', { className: 'dialog__title', text: 'Save changes before leaving?', attrs: { id: titleId } })]),
+        el('div', { className: 'dialog__body' }, [el('p', { text: 'You have unsaved changes on this page. If you leave without saving, they will be lost.' })]),
+        el('div', { className: 'dialog__foot' }, [
+          btn('Stay on page', { variant: 'ghost', onClick: pick('stay') }),
+          btn('Leave without saving', { onClick: pick('leave') }),
+          saveBtn,
+        ]),
+      ]);
+      dialog.addEventListener('close', () => { dialog.remove(); resolve(choice); });
+      document.body.appendChild(dialog);
+      Portal.dialog.open(dialog);
+      saveBtn.focus();
+    });
   };
 })();

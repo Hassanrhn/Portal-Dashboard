@@ -19,6 +19,7 @@
   <script src="../design-system/js/lazy.js" defer></script>
   <script src="js/data/team.js" defer></script>
   <script src="js/settings.js" defer></script>
+  <script src="js/settings-otp.js" defer></script>
   <script src="js/create-payment.js" defer></script>
   <script src="../design-system/js/shell.js" defer></script>
 </head>
@@ -116,6 +117,21 @@
               <div><label class="setting__title" for="sec-ips">IP allowlist</label><p class="setting__desc">One IPv4 address or CIDR range per line. Leave empty to allow sign-in from anywhere. Applies to Portal, not the API.</p></div>
               <div class="setting__control field"><textarea class="input textarea input--mono" id="sec-ips" name="ipAllowlist" rows="4" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="94.200.18.0/24&#10;81.2.69.160">94.200.18.0/24
 81.2.69.160</textarea></div>
+            </div>
+          </section>
+          <section class="card settings" aria-labelledby="otp-title">
+            <div class="card__head"><h2 class="card__title" id="otp-title">One-time passcodes (OTP)</h2><span class="badge" data-otp-status>Not set up</span></div>
+            <div class="setting">
+              <div><p class="setting__title">Authenticator app</p><p class="setting__desc">Generates a new 6-digit code every 30 seconds for signing in (TOTP, works with Google Authenticator, 1Password, Authy).</p></div>
+              <div class="setting__control"><button class="btn" type="button" data-otp-setup><i data-icon="shield"></i>Set up</button></div>
+            </div>
+            <div class="setting">
+              <div><p class="setting__title">Backup codes</p><p class="setting__desc">Ten single-use codes for when you can't reach your phone. Generating new codes cancels the old ones.</p></div>
+              <div class="setting__control"><button class="btn" type="button" data-otp-backup><i data-icon="key"></i>Generate codes</button></div>
+            </div>
+            <div class="setting">
+              <div><p class="setting__title">Support verification code</p><p class="setting__desc">A one-time code that proves it's you when you call or chat with support. Valid for 5 minutes.</p></div>
+              <div class="setting__control"><button class="btn" type="button" data-otp-support><i data-icon="zap"></i>Generate code</button></div>
             </div>
           </section>
 

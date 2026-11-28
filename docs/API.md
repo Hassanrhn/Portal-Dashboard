@@ -1695,6 +1695,20 @@ Used by the header bell (latest items and unread count) and the Notifications pa
 
 Sources: alert rules in Settings → Notifications (success-rate threshold, failing endpoint, payout approval, daily summary), quota at 90%, issuer scope problems, team and support events. Read state is per user.
 
+### Two-step verification and one-time passcodes
+
+Settings → Security → One-time passcodes. The server generates and stores secrets. The browser never keeps them after setup.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/me/2fa/totp` | Starts setup. Returns `{ "secret": "BASE32…", "otpauthUri": "otpauth://totp/…" }` (RFC 6238, SHA-1, 6 digits, 30 s). Not active yet. |
+| POST | `/me/2fa/totp/verify` | `{ "code": "123456" }`. Accept ±1 time step. Activates it, returns `{ "enabled": true }`. Rate-limit to 5 attempts per 15 minutes. |
+| DELETE | `/me/2fa/totp` | Turns it off. Requires a fresh code or password. |
+| POST | `/me/2fa/backup_codes` | Generates 10 single-use codes and invalidates the previous set. Returned once; stored hashed. |
+| POST | `/me/support_code` | `{ "code": "624499", "expiresAt": "…" }`, valid 5 minutes, single use. Support looks it up to verify the caller. |
+
+Audit-log every change. Never return a TOTP secret or backup codes after the creation response.
+
 ## 9. Webhook events
 
 Every event has the same envelope:
