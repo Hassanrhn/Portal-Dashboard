@@ -2,6 +2,8 @@
 
 For the frontend team. This explains how the Portal prototype is built, the rules it follows, and how to extend it or connect it to the real API. Read `docs/HANDOFF.md` for the short version and page status, and `docs/API.md` for the backend contract.
 
+Related: [how we designed Portal](DESIGN-PROCESS.md) and the [API specification](API.md). All three documents are also pages in Portal (Docs in the sidebar), built with `node tools/build-docs.mjs` (see [8.13](#813-documentation-pages-and-flow-diagrams)).
+
 ## Contents
 
 1. [Architecture](#1-architecture)
@@ -24,6 +26,7 @@ For the frontend team. This explains how the Portal prototype is built, the rule
    - [Theme](#810-theme)
    - [Notifications](#811-notifications)
    - [One-time passcodes](#812-one-time-passcodes)
+   - [Documentation pages and flow diagrams](#813-documentation-pages-and-flow-diagrams)
 9. [Responsive rules](#9-responsive-rules)
 10. [Accessibility checklist](#10-accessibility-checklist)
 11. [Security rules](#11-security-rules)
@@ -168,6 +171,15 @@ It reads the three JSON files and writes `design-system/css/tokens.css`:
 - Tier 3 → `:root { --button-primary-bg: var(--action-primary-bg); … }`
 
 References (`{path.to.token}`) are written as `var(--path-to-token)`, not as copied values. The build fails on an unknown reference, a duplicate custom property name, or light and dark modes with different keys. Commit both the JSON and the generated `tokens.css`.
+
+```flow
+title: Token pipeline, from JSON to components
+(Edit tokens/*.json) -> {primitives.json; semantic.json, light and dark; components.json} -> node design-system/scripts/build-tokens.mjs
+[Every reference resolves?]
+  |no| Build stops and names the problem -> @Edit tokens/*.json
+  |yes| css/tokens.css, written as var() references
+portal.css imports tokens.css -> Component and page CSS use var(--…) -> (Both themes update)
+```
 
 ### 3.3 How a change propagates
 
@@ -471,6 +483,14 @@ Script order and why:
 
 `defer` keeps the order and runs scripts after parsing. Page CSS, if any, goes in a second `<link>` after `portal.css`.
 
+```flow
+title: Page boot and script order
+(HTML parsing starts) -> theme.js sets data-theme and data-sidebar -> First paint, already themed
+|deferred, in order| icons.js -> dom.js -> layout.js injects the shell -> notifications.js adds the bell
+components.js -> patterns.js -> lazy.js -> data/*.js -> page.js registers lazy sections
+create-payment.js -> shell.js wires the sidebar, environment and ⌘K -> (Page ready)
+```
+
 ## 7. Adding a new page
 
 Example: a "Disputes" page under Payments.
@@ -520,6 +540,18 @@ Portal.lazy.reload('disputes');
 - `aria-busy` tells screen readers the section is loading.
 - An empty `.skeleton-list` is filled with `data-rows` row skeletons automatically.
 
+```flow
+title: Lazy section lifecycle
+(Page loads) -> Skeleton shows, aria-busy is true
+[Within 120px of the viewport?]
+  |not yet| Wait for scroll -> @Within 120px of the viewport?
+  |yes| fetch() runs
+[Fetch succeeded?]
+  |yes| Content fades in -> render(data, section) -> (aria-busy removed)
+  |no| This section didn't load, with Try again -> |Try again| @fetch() runs
+|filter or environment change| Portal.lazy.reload(name) -> @Skeleton shows, aria-busy is true
+```
+
 ### 8.2 Drawers and bottom sheets
 
 Detail views and multi-step forms open in a drawer. Pages never navigate away for details, so the list keeps its filters and scroll position.
@@ -529,6 +561,19 @@ Detail views and multi-step forms open in a drawer. Pages never navigate away fo
 | Side drawer | `Portal.drawer.open({ … })` | Record details and long forms: payment, refund, payout, cardholder, card order, endpoint |
 | Pop-up | `Portal.drawer.open({ modal: true, … })` | Short focused flows: Create payment, OTP setup, backup codes, support code |
 | Bottom sheet | Automatic at ≤600px | Both of the above on phones |
+
+```flow
+title: Drawer, pop-up or bottom sheet
+(Something needs an overlay)
+[What kind of task?]
+  |details or a long form| Side drawer: drawer.open()
+  |short and focused| Pop-up: drawer.open({ modal: true })
+  |a yes or no question| Portal.confirm() dialog
+[Screen 600px or narrower?]
+  |yes| Bottom sheet; drag the header down to close
+  |no| Side panel or centred pop-up over a blurred backdrop
+(Esc, the close button or the backdrop closes it)
+```
 
 - Desktop: a right side panel, or a centred pop-up, over a blurred backdrop.
 - At ≤600px: a bottom sheet with a grab handle. Dragging its header down more than 90px closes it. The body never scrolls sideways: children shrink (`min-width: 0`), and code and tables scroll inside themselves.
@@ -664,6 +709,16 @@ table.setRows(rows);
 - `Portal.theme.setPreference(pref)` saves the preference; `Portal.theme.preference()` reads it. During a change, `is-theming` on `<html>` cross-fades colours for 260 ms.
 - `Portal.theme.set(theme, { persist: false })` changes the theme without saving it. The design system site uses this for its preview tabs. `[data-theme-toggle]` elements (the review hub's switch) call `Portal.theme.toggle()`.
 
+```flow
+title: Theme resolution
+(theme.js runs in the head) -> Read portal:theme from localStorage
+[Stored preference?]
+  |light or dark| Use it as is
+  |system or nothing| Follow prefers-color-scheme and listen for OS changes
+Set data-theme on html before first paint
+|Settings → Appearance| Portal.theme.setPreference(pref) saves it -> @Stored preference?
+```
+
 ### 8.11 Notifications
 
 `pages/js/notifications.js` loads on every dashboard page, right after `layout.js`.
@@ -682,6 +737,58 @@ Settings → Security has a One-time passcodes card (`pages/js/settings-otp.js`,
 - **Backup codes.** Ten single-use codes (`xxxx-xxxx`), shown once, with Download .txt and Copy all. Generating again asks for a danger confirm.
 - **Support verification code.** Six digits, valid for 5 minutes, with a countdown, Copy and Generate new code. When time runs out the code is struck through.
 - In production the server generates and stores the secret and codes (`docs/API.md` section 8.20). The prototype keeps them in page memory only and never stores them.
+
+### 8.13 Documentation pages and flow diagrams
+
+The three team documents are also pages in Portal, in the same layout as every dashboard page: Docs in the sidebar opens a group with API guide (`docs.html`), Product, Frontend and Backend.
+
+| Markdown | Page |
+| --- | --- |
+| `docs/DESIGN-PROCESS.md` | `pages/doc-product.html` |
+| `docs/FRONTEND.md` | `pages/doc-frontend.html` |
+| `docs/API.md` | `pages/doc-backend.html` |
+
+```bash
+node tools/build-docs.mjs
+```
+
+- The script has no dependencies. Run it after editing any of the three files and commit the Markdown and the generated pages together, so they open straight from the file system. Never edit the generated HTML.
+- It supports what the docs use: headings (with GitHub-style ids, so `#8-patterns` links keep working), paragraphs, bold, italic, inline code, links (links between the three `.md` files become links between the pages), ordered, unordered and nested lists, tables, blockquotes, horizontal rules, fenced code with a copy button, and `flow` blocks. All text is HTML-escaped; there is no inline script or style.
+- The "Contents" list is dropped from the page: the sticky table of contents (with scrollspy, a select on small screens, `pages/js/doc-reader.js`) replaces it. Styles live in `components/prose.css` and `components/flow.css`; the reader layout is `pages/css/doc-reader.css`, shared with `docs.html`.
+- Re-running gives the same output except the "Last updated" time. Set `SOURCE_DATE_EPOCH` to pin it.
+
+```flow
+title: Documentation build
+(Edit docs/*.md) -> node tools/build-docs.mjs -> {Markdown to HTML; flow blocks to diagrams; heading ids and the table of contents} -> pages/doc-*.html -> (Commit the Markdown and the pages)
+```
+
+**Flow syntax.** A fenced block with the language `flow`. It stays readable as plain text on GitHub, and is drawn as boxes and arrows (a vertical stack on phones) on the pages.
+
+| Write | Means |
+| --- | --- |
+| `title: Text` | Caption and accessible name of the diagram (first line) |
+| `Step text` | A step. Each line follows the previous one with an arrow |
+| `A -> B -> C` | Several steps on one line (spaces around `->` are required) |
+| `(Text)` | Start or end (accent colour) |
+| `[Question?]` | A decision. Its branches follow on the next lines, indented |
+| `  \|label\| Step -> Step` | A branch of the decision above. A label in pipes names the edge into the step after it, on any line or step |
+| `@Step text` | Go back (or ahead) to a step with exactly that text: retries and loops |
+| `{One; Two; Three}` | Several items side by side in one box, with no order between them |
+| `// note` | A comment, not drawn |
+
+- A decision inside a branch takes its own branches, indented one level deeper.
+- After the branches, an unindented line continues the main path.
+- Keep each box to a few words, and each flow under about 15 boxes. Split a longer process into two flows.
+
+```text
+title: Webhook failure and retry
+(Event happens) -> Delivery sent to the endpoint
+[2xx within 10 seconds?]
+  |yes| (Delivered)
+  |no| Retrying with backoff -> [5 attempts used?]
+    |no| @Delivery sent to the endpoint
+    |yes| Dead-lettered
+```
 
 ## 9. Responsive rules
 
@@ -774,6 +881,9 @@ node tools/check-overflow.js
 
 # Rebuild tokens after editing JSON
 node design-system/scripts/build-tokens.mjs
+
+# Rebuild the documentation pages after editing docs/*.md
+node tools/build-docs.mjs
 ```
 
 Actions for `check-page.js`: `dark`, `mobile` (anywhere in the list; it sets the viewport before loading), `full`, `shot`, `wait:<ms>`, `click:<selector>`, `type:<selector>=<text>`. See `docs/TESTING.md`.

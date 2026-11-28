@@ -2,6 +2,8 @@
 
 For the product design team. This records how the current version of Portal was reached: where we started, the principles we set, the references we used, each feedback round, and the decisions behind them. It ends with open questions and the research we suggest next.
 
+Related: the [frontend guide](FRONTEND.md) explains how the prototype is built, and the [API specification](API.md) lists the backend it needs. Diagrams in `flow` blocks are drawn on the documentation pages in Portal (`pages/doc-product.html`); the syntax is in the [frontend guide](FRONTEND.md#813-documentation-pages-and-flow-diagrams).
+
 ## Contents
 
 1. [Summary](#1-summary)
@@ -47,6 +49,15 @@ The current prototype has 16 dashboard pages (the 15 sidebar pages plus Notifica
 | Feedback | Toasts, copy check with a "Copied" bubble, usage meter green / orange / red at 75% and 90%, notifications bell and page |
 
 ## 3. Timeline
+
+```flow
+title: Design process timeline
+(Review the old portal) -> Set seven principles -> Tokens v0.1 -> First pass prototype -> Figma moodboard -> Design system v1.0 -> Keep the original sign-in -> Build out every page
+|rounds 2 to 9| Feedback round -> Change the prototype, system and docs
+[More feedback?]
+  |yes| @Feedback round
+  |no| (Current version, round 9)
+```
 
 | Step | What happened | Output |
 | --- | --- | --- |
@@ -354,47 +365,29 @@ After v1.0 we built the rest of the product:
 
 ## 11. Information architecture
 
-```mermaid
-graph TD
-  Shell["Portal shell<br/>Sidebar toggle · Breadcrumbs · Search ⌘K · Bell · Test mode · + New payment"]
+```flow
+title: Information architecture
+(Sign in, 2FA, OAuth, reset or accept invite) -> Portal shell: sidebar, breadcrumbs, ⌘K search, bell, Test mode, + New payment
+[Which area?]
+  |Home| Overview
+  |Payments| {Transactions: payment drawer, refund, cancel; Payouts: approval queue; Refunds}
+  |Cards| {Cardholders: cards, freeze, suspend; Card orders; Issuers: connection, test, Cards scope}
+  |Reports| {Exports; Statements; Reconciliation}
+  |Developers| {API keys; Webhooks; Event logs: requests and events; Docs: API guide, Product, Frontend, Backend}
+  |Sidebar footer| {Invite your team; Settings: organization, security, checkout, notifications, appearance; Contact support}
+  |App bar| {Notifications: bell panel and full page; Create payment pop-up}
+```
 
-  Shell --> Overview[Overview]
+Pages also point to each other where a task continues elsewhere:
 
-  Shell --> Payments[Payments]
-  Payments --> Transactions[Transactions<br/>payment drawer: refund, cancel]
-  Payments --> Payouts[Payouts<br/>approval queue]
-  Payments --> Refunds[Refunds]
-
-  Shell --> Cards[Cards]
-  Cards --> Cardholders[Cardholders<br/>cards: freeze, suspend]
-  Cards --> CardOrders[Card orders]
-  Cards --> Issuers[Issuers<br/>connection, test, Cards scope]
-
-  Shell --> Reports[Reports]
-  Reports --> Exports[Exports]
-  Reports --> Statements[Statements]
-  Reports --> Recon[Reconciliation]
-
-  Shell --> Developers[Developers]
-  Developers --> Keys[API keys]
-  Developers --> Webhooks[Webhooks]
-  Developers --> Logs[Event logs<br/>requests · events]
-  Developers --> Docs[Docs<br/>go-live checklist · explorer]
-
-  Shell --> Footer[Sidebar footer]
-  Footer --> Team[Invite your team]
-  Footer --> Settings[Settings<br/>organization · security · checkout · notifications · appearance]
-  Shell --> Notifs[Notifications<br/>bell panel · full page]
-  Footer --> Support[Contact support]
-
-  Access[Account access, outside the shell] --> SignIn[Sign in · 2FA · OAuth · reset · accept invite]
-  SignIn --> Overview
-
-  Issuers -. missing scope .-> Keys
-  Overview -. failed payment .-> Transactions
-  Transactions -. ask support .-> Support
-  Docs -. checklist steps .-> Keys
-  Docs -. checklist steps .-> Webhooks
+```flow
+title: Shortcuts between pages
+(A signal on one page)
+[Where does it start?]
+  |Overview: failed payment| Transactions, filtered to Failed -> |ask support| Contact support
+  |Issuers: missing scope| API keys, ?scope=cards
+  |Docs: checklist steps| {API keys; Webhooks}
+  |Bell: any notification| The record's deep link
 ```
 
 Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
@@ -406,6 +399,97 @@ Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
 - **Cards** and the program overview are covered by Cardholders (cards in the profile drawer) and Issuers.
 - **API explorer** is part of Docs.
 - **Team** is in the sidebar footer as "Invite your team", to encourage adding colleagues.
+
+### Key user journeys
+
+These are the journeys the prototype is built around. Each one can be walked through in the review hub.
+
+```flow
+title: Sign in to Overview
+(Open Portal) -> Sign in with email and password, Google or GitHub
+[Two-factor on?]
+  |yes| Enter the 6-digit code or a backup code
+  |no| Continue
+[Accepted?]
+  |no| Inline error, 5 tries per 15 minutes -> @Sign in with email and password, Google or GitHub
+  |yes| (Overview)
+```
+
+```flow
+title: Investigating a failed payment
+(Alert: bell, Overview or a success-rate drop) -> Transactions filtered to Failed -> Payment drawer: timeline and failure reason in plain English
+[What does it show?]
+  |customer paid twice after a retry| Refund the duplicate: amount, reason, review -> (Refund pending, toast)
+  |route or provider problem| Contact support with the request ID -> (Ticket open)
+  |customer gave up| (No action, it stays Failed)
+```
+
+```flow
+title: Create payment
+(+ in the app bar) -> Step 1: offering, amount, currency, reference
+[Live mode?]
+  |yes| Warning: this creates a real payment request
+  |no| Test mode strip stays visible
+Step 2: review amount, offering and environment -> |Create 25.00 USD| Sent once with an idempotency key
+[Accepted?]
+  |field error| @Step 1: offering, amount, currency, reference
+  |yes| Step 3: request ID and payment link, both copyable -> (Toast: Payment created)
+```
+
+```flow
+title: Payout approval over 1,000
+(New payout) -> Amount, wallet address and network -> Review: fee, recipient gets, Live warning
+[Over 1,000?]
+  |no| Processing
+  |yes| Awaiting approval, amount reserved -> Bell notifies Admin and Finance -> [Another person decides]
+    |approves with 2FA| @Processing
+    |rejects| (Cancelled, amount returned)
+    |requester tries| Not allowed: someone else must approve
+[Confirmed on chain?]
+  |yes| (Paid)
+  |no| (Failed, amount returned)
+```
+
+```flow
+title: API key lifecycle
+(Create key: name, scopes, environment) -> Confirm with 2FA -> Secret shown once: copy it now
+[Stored on your server?]
+  |no| @Rotate: a new secret is shown once
+  |yes| Key active; only the key ID shows from now on
+|later| Rotate: a new secret is shown once -> |24 hours| Old secret stops working
+|when retired| Revoke, confirmed in a danger dialog -> (Requests fail at once)
+```
+
+```flow
+title: Webhook failure and retry
+(Event happens) -> Delivery sent to the endpoint
+[2xx within 10 seconds?]
+  |yes| (Delivered)
+  |no| Retrying with backoff -> [5 attempts used?]
+    |no| @Delivery sent to the endpoint
+    |yes| Dead-lettered; endpoint shows Failing -> Bell: endpoint failing -> Partner fixes the endpoint -> |Retry in Webhooks| @Delivery sent to the endpoint
+```
+
+```flow
+title: Go-live checklist
+(Test mode) -> Create a Test API key -> Make a test payment -> Add a webhook endpoint and send a test event
+[First three steps done?]
+  |no| Request go-live stays disabled -> @Create a Test API key
+  |yes| Request go-live -> Account manager reviews, about one business day -> [Approved?]
+    |yes| (Live payments on)
+    |changes needed| Fix and request again -> @Request go-live
+```
+
+```flow
+title: Unsaved changes and the leave guard
+(Change a setting) -> Save bar: Unsaved changes, Discard or Save
+[Leave the page?]
+  |no| Save or discard in the save bar -> (Saved or reset)
+  |yes| [Save changes before leaving?]
+    |Save| Save, then leave
+    |Leave| Discard and leave
+    |Stay| @Save bar: Unsaved changes, Discard or Save
+```
 
 ## 12. UX patterns and why
 

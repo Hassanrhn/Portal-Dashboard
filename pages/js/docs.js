@@ -1,5 +1,5 @@
 /*
- * Docs: integration guide with a sticky, scrollspy table of contents (a select on mobile),
+ * Docs: integration guide (its sticky, scrollspy table of contents is pages/js/doc-reader.js),
  * a go-live checklist with progress, code samples in tabs, and a simulated API explorer that
  * only runs in Test mode. The explorer never makes network calls and never asks for an API key.
  */
@@ -10,54 +10,7 @@
   const { el, btn, iconEl, fmt } = Portal;
   const payments = Portal.data.payments;
   const $ = (s, scope = document) => scope.querySelector(s);
-  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const BASE_URL = 'https://pay-api.the-block.com';
-
-  /* Table of contents + scrollspy ----------------------------------------------------- */
-  const tocLinks = Array.from(document.querySelectorAll('[data-toc] a'));
-  const tocSelect = $('[data-toc-select]');
-  const sections = tocLinks.map((link) => document.getElementById(link.hash.slice(1)));
-
-  tocLinks.forEach((link) => tocSelect.appendChild(el('option', { text: link.textContent, attrs: { value: link.hash.slice(1) } })));
-
-  function scrollToSection(id) {
-    const target = document.getElementById(id);
-    if (!target) return;
-    target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-    window.history.replaceState(null, '', `#${id}`);
-    setActive(id);
-  }
-
-  function setActive(id) {
-    tocLinks.forEach((link) => {
-      const on = link.hash === `#${id}`;
-      link.classList.toggle('is-active', on);
-      if (on) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
-    });
-    tocSelect.value = id;
-  }
-
-  document.querySelectorAll('[data-toc] a, [data-toc-jump]').forEach((link) => link.addEventListener('click', (event) => {
-    event.preventDefault();
-    scrollToSection(link.hash.slice(1));
-  }));
-  tocSelect.addEventListener('change', () => scrollToSection(tocSelect.value));
-
-  const visible = new Set();
-  const spy = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => { if (entry.isIntersecting) visible.add(entry.target.id); else visible.delete(entry.target.id); });
-    syncSpy();
-  }, { rootMargin: '-15% 0px -70% 0px' });
-
-  // The last sections are short and never reach the spy band, so the page bottom selects the last one.
-  function syncSpy() {
-    const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    const first = atBottom ? sections[sections.length - 1] : sections.find((s) => visible.has(s.id));
-    if (first) setActive(first.id);
-  }
-  window.addEventListener('scroll', () => { if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) syncSpy(); }, { passive: true });
-  sections.forEach((s) => spy.observe(s));
-  setActive(window.location.hash.slice(1) && document.getElementById(window.location.hash.slice(1)) ? window.location.hash.slice(1) : sections[0].id);
 
   /* Go-live checklist ----------------------------------------------------------------- */
   const STEPS = [

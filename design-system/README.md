@@ -31,7 +31,7 @@ design-system/
     foundations/            fonts, base (reset, focus, scrollbars, content swap), type roles
     components/             one file per component: button, input, switch, segmented, badge, avatar, card, table,
                             nav, feedback, dialog, chart, skeleton, logo, form-controls, tabs, toolbar,
-                            column-filter, descriptions, settings, menu, drawer, notifications, otp
+                            column-filter, descriptions, settings, menu, drawer, notifications, otp, prose, flow
     layouts/app-shell.css   sidebar, app bar, Test strip, page layout, phone tab bar
   js/                       theme.js, icons.js, dom.js, components.js, patterns.js, lazy.js, shell.js
   fonts/                    self-hosted Inter, JetBrains Mono, Archivo (SIL OFL)
@@ -67,6 +67,8 @@ archive/v0/                 previous overview prototype and v0.1 tokens, for ref
 | Settings rows and save bar | `settings.css` | `Portal.trackDirty()` |
 | Charts, logo | `chart.css`, `logo.css` | `pages/js/overview.js` |
 | Scrollbars | `foundations/base.css` | none |
+| Prose (documents rendered from Markdown: headings with anchors, lists, tables, code, blockquotes) | `prose.css` | `tools/build-docs.mjs` |
+| Flow diagrams (steps, decisions, branches; rows on desktop, a vertical stack on phones) | `flow.css` | `tools/build-docs.mjs` (```flow blocks) |
 
 ## How tokens connect
 

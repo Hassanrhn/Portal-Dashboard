@@ -22,6 +22,7 @@ docs/FRONTEND.md             Frontend guide (components, JS API, patterns, respo
 docs/API.md                  Backend API specification
 docs/DESIGN-PROCESS.md       How the design was reached, round by round
 docs/TESTING.md              The Playwright check script
+                             The three team docs also open in Portal: pages/doc-product.html, doc-frontend.html, doc-backend.html
 design-system/               Tokens, CSS components, shared JS (see design-system/README.md)
   tokens/*.json              Source of truth → run: node design-system/scripts/build-tokens.mjs
   css/portal.css             Single stylesheet entry
@@ -30,6 +31,8 @@ design-system/               Tokens, CSS components, shared JS (see design-syste
   preview/index.html         Design system site (#button, #table, #otp…)
   preview/preview-*.js       Gallery pages: kit (helpers), foundations, components, patterns
 pages/                       One HTML file per screen (16 dashboard pages plus login.html)
+  doc-*.html                 GENERATED from docs/*.md by tools/build-docs.mjs. Do not edit by hand
+  js/doc-reader.js           Sticky table of contents with scrollspy (docs.html and doc-*.html)
   notifications.html         Full notifications list
   js/layout.js               Sidebar, app bar, Test strip, phone tab bar, ⌘K markup: the NAV config lives here
   js/notifications.js        Notification data, read state, header bell and panel (every dashboard page)
@@ -42,6 +45,7 @@ pages/                       One HTML file per screen (16 dashboard pages plus l
   login.html                 ORIGINAL sign-in prototype. Do not restyle.
 tools/check-page.js          Screenshot plus console and CSP error check
 tools/check-overflow.js      Horizontal overflow check at 390px on every dashboard page
+tools/build-docs.mjs         Markdown → doc pages, with flow diagrams. Run: node tools/build-docs.mjs
 archive/v0/                  Old prototypes, for reference only
 ```
 
@@ -146,7 +150,8 @@ Full reference: `docs/FRONTEND.md` section 5.
 | API keys | api-keys.html | Done: Scopes, reveal-once secret, rotate, revoke, ?scope=cards |
 | Webhooks | webhooks.html | Done: Endpoints (max 10), signing secret, deliveries, retry, test event |
 | Event logs | event-logs.html | Done: API requests (masked key), live tail, events |
-| Docs | docs.html | Done: Go-live checklist, guides, code tabs, API explorer (Test only) |
+| Docs | docs.html | Done: Go-live checklist, guides, code tabs, API explorer (Test only). Sidebar group: API guide, Product, Frontend, Backend |
+| Documentation | doc-product.html, doc-frontend.html, doc-backend.html | Done: generated from `docs/DESIGN-PROCESS.md`, `docs/FRONTEND.md` and `docs/API.md` with flow diagrams; sticky TOC, Documents switcher |
 | Team | team.html | Done: Members, roles, invites, permissions matrix |
 | Settings | settings.html | Done: Organization, security (with one-time passcodes), checkout redirects, notifications, appearance (Light, Dark, System), save bar, leave guard |
 | Notifications | notifications.html | Done: full list grouped by day, filters, mark read or unread, delete; bell in every app bar |
@@ -190,6 +195,7 @@ node tools/check-page.js "$PWD/pages/settings.html" /tmp/st 'click:#tab-security
 node tools/check-page.js "$PWD/design-system/preview/index.html#button" /tmp/ds dark  # a design system page
 node tools/check-overflow.js                                                          # 390px overflow, every dashboard page
 node design-system/scripts/build-tokens.mjs                                           # after editing tokens/*.json
+node tools/build-docs.mjs                                                             # after editing docs/*.md (commit the pages too)
 ```
 
 Each `check-page.js` run must print `no errors`.

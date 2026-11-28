@@ -103,13 +103,34 @@ Set-Cookie: portal_session=<opaque>; Path=/; HttpOnly; Secure; SameSite=Strict; 
 | Overview metrics, search, logs, events | No | Yes |
 | API keys, webhooks, team, settings, sessions, support, go-live | No | Yes |
 
+### 2.4 Request lifecycle
+
+Every request passes the same checks in the same order. The first check that fails answers, so a client sees one clear error.
+
+```flow
+title: Request lifecycle, from arrival to response
+(Request arrives) -> Rate limit and CORS check
+[Authenticated?]
+  |no| (401 INVALID_API_KEY or SESSION_EXPIRED)
+  |server key| Scope, offering and IP allowlist
+  |session| CSRF token, role permission, recent auth if needed
+[Body valid?]
+  |no| (400 VALIDATION_ERROR with the field)
+  |yes| [Idempotency-Key seen in the last 24 hours?]
+    |same body| (Replay the stored response)
+    |different body| (409 IDEMPOTENCY_KEY_REUSED)
+    |new key| Call the provider: Crossmint, ForumPay or the rail -> [Provider answered?]
+      |no| (502 PROVIDER_UNAVAILABLE)
+      |yes| Store the response with the key -> (2xx with a Request-Id header)
+```
+
 ## 3. Conventions
 
 ### 3.1 Money
 
 - Amounts are strings with exactly two decimals: `"25.00"`, `"1850.75"`. Parse them with a decimal type, not a float.
 - Every amount travels with its `currency` (`USD`, `USDC`, `USDT`, `AED`).
-- Amounts in different currencies are never added together unless the field says so. Totals that combine currencies are named `…UsdEquivalent` and come with the conversion rule (see [open questions](#15-open-questions-for-the-backend)).
+- Amounts in different currencies are never added together unless the field says so. Totals that combine currencies are named `…UsdEquivalent` and come with the conversion rule (see [open questions](#151-open-questions)).
 
 ### 3.2 Time
 
@@ -167,6 +188,19 @@ Enumerations are uppercase strings in the API (`PAID`, `AWAITING_APPROVAL`). The
 | Statement | `OPEN` (month to date), `CLOSED` (final) |
 | Settlement batch | `MATCHED`, `MISMATCH`, `RESOLVED` |
 | Support ticket | `OPEN`, `WAITING` (on the partner), `CLOSED` |
+
+Payment status follows one state machine. Only `PENDING` can be cancelled and only `PAID` can be refunded:
+
+```flow
+title: Payment status state machine
+(POST /payments) -> PENDING
+[What happens next?]
+  |customer pays| PAID -> [Refund succeeds?]
+    |part of the amount| PARTIALLY_REFUNDED -> |rest refunded| REFUNDED
+    |full amount| REFUNDED
+  |declined or link expired| FAILED
+  |POST /payments/cancel| CANCELLED
+```
 
 ### 3.5 Idempotency
 
@@ -403,7 +437,7 @@ Rules the server enforces:
 - `GET /me` returns the user's permissions, so the dashboard can hide or disable actions. Hiding is a convenience; the server is the gate.
 - Server keys are not users. Their scopes map as: `payments` → `payments:*`, `refunds:write`, `payouts:read`, `payouts:write` (not approve); `cards` → `cards:*`; `reports` → `reports:read`.
 
-Whether the backend supports these four roles today is an [open question](#15-open-questions-for-the-backend).
+Whether the backend supports these four roles today is an [open question](#151-open-questions).
 
 ---
 
@@ -520,7 +554,7 @@ The range control has `7d`, `30d` and `90d`. Every metric shows its currency (US
 }
 ```
 
-- Success rate is a number with one decimal, and always comes with its count ("16 of 49 payments"). The old portal showed 64% next to "16 out of 49", which is about 33%. The formula must be agreed and returned in `definitions` (see [open questions](#15-open-questions-for-the-backend)).
+- Success rate is a number with one decimal, and always comes with its count ("16 of 49 payments"). The old portal showed 64% next to "16 out of 49", which is about 33%. The formula must be agreed and returned in `definitions` (see [open questions](#151-open-questions)).
 - `volume.total` is a USD equivalent; the conversion rule must be stated.
 
 #### `GET /metrics/volume?range=30d&interval=day`
@@ -777,15 +811,19 @@ Page: `payouts.html`. Data file: `pages/js/data/payouts.js`. Payouts are withdra
 
 #### Approval workflow
 
-```mermaid
-stateDiagram-v2
-  [*] --> AWAITING_APPROVAL: amount > 1,000
-  [*] --> PROCESSING: amount ≤ 1,000
-  AWAITING_APPROVAL --> PROCESSING: approved by a second Admin or Finance member
-  AWAITING_APPROVAL --> CANCELLED: rejected
-  PROCESSING --> CANCELLED: cancelled before broadcast
-  PROCESSING --> PAID: confirmed on chain
-  PROCESSING --> FAILED: network or provider failure
+```flow
+title: Payout approval over 1,000.00
+(POST /payouts) -> Amount reserved from the balance
+[Amount over 1,000.00?]
+  |no| PROCESSING
+  |yes| AWAITING_APPROVAL -> [A different Admin or Finance member, with recent 2FA]
+    |approves| @PROCESSING
+    |rejects| CANCELLED, amount returned
+    |requester tries| 409 SELF_APPROVAL_NOT_ALLOWED
+[What happens on chain?]
+  |cancelled before broadcast| CANCELLED, amount returned
+  |confirmed| (PAID)
+  |network or provider failure| FAILED, amount returned
 ```
 
 - The threshold is `1000.00` in the payout currency (`approvalThreshold` in config). Above it, a different person with `payouts:approve` must approve. The requester cannot approve their own payout.
@@ -1312,6 +1350,15 @@ Rename only: `{ "name": "Checkout v2" }`. Scopes are fixed after creation; creat
 
 Creates a new secret. The key ID stays the same. The old secret keeps working for 24 hours.
 
+```flow
+title: API key rotation with a 24-hour overlap
+(Rotate, with recent 2FA) -> New secret returned once, no-store -> Old and new secret both accepted
+[24 hours passed?]
+  |not yet| Deploy the new secret to every server -> @Old and new secret both accepted
+  |yes| Old secret fails with 401 INVALID_API_KEY -> (Only the new secret works)
+|if the key leaks| POST /api-keys/{keyId}/revoke -> (Every request fails at once)
+```
+
 ```json
 { "object": "api_key", "keyId": "pk_live_8c21d0b94f2a", "secret": "pk_live_8c21d0b94f2a.N2…", "previousSecretExpiresAt": "2026-11-28T12:00:00Z" }
 ```
@@ -1734,6 +1781,17 @@ Used by the header bell (latest six items and the unread count) and the Notifica
 - Types the prototype shows: `payout.awaiting_approval`, `webhook.endpoint_failing`, `usage.threshold` (75% and 90% of the API quota, section 8.1), `payments.success_rate_drop`, `payment.failed`, `issuer.scope_missing`, `team.member_joined`, `export.ready`, `support.replied`.
 - Sources: alert rules and channels in Settings → Notifications (`notifications.channels.inApp` turns in-app delivery off), usage thresholds, issuer scope problems, team, export and support events.
 
+```flow
+title: How a notification is generated and read
+{Alert rule matched; Usage at 75% or 90%; Payout awaiting approval; Endpoint failing; Issuer scope missing; Team, export or support event} -> Create the notification: group, type, severity, deep link
+[In-app delivery on?]
+  |no| (Other channels only)
+  |yes| Store per user, with the environment -> Bell polls the unread count every 60 s and on focus
+[User opens it?]
+  |yes| POST /notifications/{notificationId}/read -> (Dashboard follows the relative deep link)
+  |not now| (Stays unread on the Notifications page)
+```
+
 ### 8.20 Two-factor and one-time passcodes
 
 Settings → Security → One-time passcodes. Session only, for the signed-in user. Every call needs recent auth (section 8.1 `POST /auth/reauth`) except reading the status. The server generates and stores secrets; the browser never keeps them after setup.
@@ -1751,6 +1809,18 @@ Settings → Security → One-time passcodes. Session only, for the signed-in us
 - The prototype generates the secret, codes and support code in the browser only to demonstrate the flow, and shows a live preview of the current TOTP code during setup. Production never shows the current code.
 - Never return a TOTP secret or backup codes after the creation response. Audit-log every change (section 13).
 - Sign-in with a backup code uses `POST /auth/two-factor` with `{ "challengeId", "backupCode": "k7mq-x2pd" }`.
+
+```flow
+title: Two-factor setup and verify
+(Settings → Security: set up authenticator)
+[Recent authentication?]
+  |no| POST /auth/reauth with the password or a code
+  |yes| Continue
+POST /me/2fa/totp returns the secret, pending for 10 minutes -> Scan the QR code or type the key -> POST /me/2fa/totp/verify with the 6-digit code
+[Code matches, ±1 time step?]
+  |no| 422 INVALID_CODE, at most 5 tries per 15 minutes -> @POST /me/2fa/totp/verify with the 6-digit code
+  |yes| TOTP enabled -> POST /me/2fa/backup-codes: 10 codes shown once -> (Change written to the audit log)
+```
 
 ## 9. Webhook events
 
@@ -1770,6 +1840,17 @@ Every event has the same envelope:
 - `id` is stable across retries, so receivers can de-duplicate.
 - Events can arrive out of order. `data.updatedAt` (where present) tells the receiver which state is newest.
 - Receivers must answer `2xx` within 10 seconds. Anything else is a failure and is retried with backoff (about 1 minute, 5 minutes, 30 minutes, 2 hours), up to 5 attempts in total, then dead-lettered.
+
+```flow
+title: Webhook delivery with retries and dead letter
+(Event created) -> Sign timestamp.body with HMAC-SHA256 -> POST to the endpoint
+[2xx within 10 seconds?]
+  |yes| (DELIVERED)
+  |no| RETRYING -> [5 attempts used?]
+    |no| Wait 1 min, 5 min, 30 min, then 2 h -> @POST to the endpoint
+    |yes| DEAD, dead-lettered -> Endpoint FAILING and a webhook.endpoint_failing notification
+|manual retry| POST /webhooks/deliveries/{deliveryId}/retry -> @POST to the endpoint
+```
 
 | Event | Group | Sent when |
 | --- | --- | --- |
