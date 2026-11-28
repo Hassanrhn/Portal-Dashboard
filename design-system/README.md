@@ -139,6 +139,7 @@ Portal.lazy.reload('volume'); // e.g. after a filter change
 - Destructive actions use `btn--danger` inside a dialog.
 - Tables never stack; they scroll sideways inside their card.
 - Content replaced in place uses `Portal.animateSwap()`.
+- Page loads never show half-built layout: until `layout.js` mounts the sidebar and app bar, `app-shell.css` reserves their space and shows a page skeleton.
 - Motion responds to user actions: buttons sink onto their lip, the segmented indicator slides, the switch knob springs, nav groups expand, the copy button shows a check and a "Copied" bubble, the bell rings, the chart scrubs. On load there is one orchestrated moment, the KPI count-up and chart draw. `prefers-reduced-motion` turns all of it off.
 
 ## Front-end security

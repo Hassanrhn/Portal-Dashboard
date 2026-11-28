@@ -71,7 +71,39 @@
 .app:is(.is-collapsed, [data-sidebar="collapsed"] *) [data-tooltip]:is(:hover, :focus-visible)::after { opacity: 1; transform: translate(0, -50%); }
 
 /* Main column */
-.main { min-width: 0; display: flex; flex-direction: column; }
+.main { grid-column: 2; grid-row: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/*
+ * Boot state: the sidebar and app bar are built by layout.js after the HTML parses.
+ * Until then, reserve their space and show a page skeleton instead of half-laid-out content,
+ * so navigating between pages never flashes squeezed text.
+ */
+.app:not(:has(> .sidebar))::before {
+  content: ""; grid-column: 1; grid-row: 1;
+  position: sticky; top: 0; height: 100dvh;
+  border-right: var(--border-width) solid var(--border-default);
+  background: var(--bg-sidebar);
+}
+.main:not(:has(> .appbar))::before {
+  content: ""; flex: none; height: var(--layout-appbar-height);
+  border-bottom: var(--border-width) solid var(--border-default);
+}
+.main:not(:has(> .appbar)) > .page { display: none; }
+.main:not(:has(> .appbar))::after {
+  --_sk: linear-gradient(var(--skeleton-base), var(--skeleton-base));
+  content: ""; display: block; flex: 1;
+  margin: var(--space-32) var(--space-32);
+  min-height: 560px;
+  background:
+    var(--_sk) 0 0 / min(240px, 60%) 24px no-repeat,
+    var(--_sk) 0 40px / min(420px, 85%) 12px no-repeat,
+    var(--_sk) 0 96px / 100% 160px no-repeat,
+    var(--_sk) 0 280px / 100% 280px no-repeat;
+  border-radius: var(--radius-8);
+  animation: boot-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes boot-pulse { from { opacity: 1; } to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .main:not(:has(> .appbar))::after { animation: none; } }
 /* App bar: breadcrumbs (page title), search, Test mode switch, New payment. Present on every size. */
 .appbar {
   position: sticky; top: 0; z-index: 30;
@@ -117,6 +149,9 @@ html[data-env="test"] .env-strip { height: 30px; border-bottom: var(--border-wid
 .scrim { display: none; }
 @media (max-width: 860px) {
   .app, .app:is(.is-collapsed, [data-sidebar="collapsed"] *) { grid-template-columns: minmax(0, 1fr); }
+  .main { grid-column: 1; }
+  .app:not(:has(> .sidebar))::before { display: none; }
+  .main:not(:has(> .appbar))::after { margin: var(--space-24) var(--space-16); }
   .sidebar {
     position: fixed; inset: 0 auto 0 0; z-index: 50;
     width: min(288px, 86vw);
