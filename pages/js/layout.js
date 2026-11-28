@@ -75,7 +75,7 @@
     el('div', { className: 'sidebar__scroll' }, [
       el('nav', { className: 'nav', attrs: { 'aria-label': 'Primary' } }, NAV.primary.flatMap((item) => (item.group ? group(item) : [link(item)]))),
       el('p', { className: 'nav__section', text: 'Developers' }),
-      el('nav', { className: 'nav', attrs: { 'aria-label': 'Developers' } }, NAV.developers.map((item) => link(item))),
+      el('nav', { className: 'nav', attrs: { 'aria-label': 'Developers' } }, NAV.developers.flatMap((item) => (item.group ? group(item) : [link(item)]))),
     ]),
     el('div', { className: 'sidebar__foot' }, [
       ...NAV.footer.map((item) => link(item)),
@@ -93,7 +93,8 @@
 
   /* App bar: breadcrumbs (section › page), search, Test mode, New payment ------------------ */
   function crumbTrail() {
-    const sections = [['Home', NAV.primary.filter((i) => !i.group)], ...NAV.primary.filter((i) => i.group).map((g) => [g.label, g.children]), ['Developers', NAV.developers], ['Account', NAV.footer]];
+    const groups = (list) => list.filter((i) => i.group).map((g) => [g.label, g.children]);
+    const sections = [['Home', NAV.primary.filter((i) => !i.group)], ...groups(NAV.primary), ['Developers', NAV.developers.filter((i) => !i.group)], ...groups(NAV.developers), ['Account', NAV.footer]];
     for (const [section, items] of sections) {
       const item = items.find((i) => i.id === current);
       if (item) return { section, page: item.id === 'team' ? 'Team' : item.label };
@@ -132,7 +133,7 @@
     if (id === 'overview') return 'home';
     if (NAV.primary.find((g) => g.group === 'payments').children.some((c) => c.id === id)) return 'payments';
     if (NAV.primary.find((g) => g.group === 'cards').children.some((c) => c.id === id)) return 'cards';
-    if (NAV.developers.some((d) => d.id === id)) return 'developers';
+    if (NAV.developers.flatMap((d) => d.children || [d]).some((d) => d.id === id)) return 'developers';
     return 'more';
   };
   const TABS = [

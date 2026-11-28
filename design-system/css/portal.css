@@ -30,4 +30,7 @@
 @import url("components/menu.css");
 @import url("components/drawer.css");
 @import url("components/notifications.css");
+@import url("components/otp.css");
+@import url("components/prose.css");
+@import url("components/flow.css");
 @import url("layouts/app-shell.css");

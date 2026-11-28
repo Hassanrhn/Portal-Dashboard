@@ -196,6 +196,36 @@
 .pv-chart__stop-top { stop-color: var(--chart-1); stop-opacity: 0.22; }
 .pv-chart__stop-bottom { stop-color: var(--chart-1); stop-opacity: 0; }
 
+/* Button page: a page header outside a page, the lip demo, and phone header actions */
+.page__head.pv-page-head { width: 100%; margin-bottom: 0; }
+.pv-lip { justify-items: start; min-height: calc(var(--control-height-md) + var(--space-32)); align-content: start; }
+.pv-lip .pv-label { min-width: 0; max-width: none; }
+.pv-phone-actions { display: flex; gap: var(--space-8); }
+.pv-phone-actions .btn { width: var(--control-height-lg); height: var(--control-height-lg); padding: 0; gap: 0; font-size: 0; }
+
+/* Select page: option-icon fields in two columns */
+.pv-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--space-16); }
+
+/* Table page: a header cell on its own for the sort-arrow states */
+.pv-head-table { width: auto; }
+.pv-head-table th { border-bottom: 0; }
+
+/* Context menu page */
+.pv-context__table { width: min(100%, 420px); text-align: left; }
+.pv-context a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Progress page */
+.pv-meter { width: var(--size-256); padding: 0; }
+
+/* One-time passcodes page */
+.pv-otp { width: min(100%, var(--size-256)); }
+.otp-live__bar.pv-bar-half { transform: scaleX(0.5); }
+.otp-live__bar.pv-bar-empty { transform: scaleX(0); }
+
+/* Scrollbars page */
+.pv-scroll { width: min(100%, var(--size-256)); height: calc(var(--size-256) / 2); overflow: auto; padding: var(--space-8) var(--space-12); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); background: var(--bg-surface); }
+.pv-scroll--x { height: auto; white-space: nowrap; }
+
 /* Patterns -------------------------------------------------------------------------------------- */
 .pv-wrap-table td { white-space: normal; height: auto; padding-top: var(--space-10); padding-bottom: var(--space-10); vertical-align: top; }
 .pv-wrap-table td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -211,7 +241,8 @@
 .pv-device__kpis > span { height: var(--space-20); }
 .pv-device__card { height: var(--size-48); }
 .pv-device__row { height: var(--space-16); }
-.pv-device__sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; border-radius: var(--radius-8) var(--radius-8) 0 0 !important; background: var(--bg-raised) !important; border-top: var(--border-width) solid var(--border-strong); }
+.pv-device__sheet { position: absolute; left: 0; right: 0; bottom: var(--space-16); height: 40%; border-radius: var(--radius-8) var(--radius-8) 0 0 !important; background: var(--bg-raised) !important; border-top: var(--border-width) solid var(--border-strong); }
+.pv-device__tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--space-16); border-radius: 0 !important; background: var(--bg-app) !important; border-top: var(--border-width) solid var(--border-strong); }
 .pv-device__drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 45%; border-radius: 0 !important; background: var(--bg-sidebar) !important; border-right: var(--border-width) solid var(--border-strong); }
 
 /* Tablet and phone: sidebar becomes a drawer opened from the top ------------------------------------ */

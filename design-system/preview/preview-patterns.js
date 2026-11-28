@@ -95,6 +95,38 @@
     },
   });
 
+  /* Unsaved changes guard ------------------------------------------------------------------------- */
+  PV.page({
+    id: 'leave-guard', group: 'Patterns', title: 'Unsaved changes',
+    desc: 'Forms tracked with Portal.trackDirty show a save bar while they differ from the saved state. Leaving through an in-app link asks first; reloading or closing the tab uses the browser’s own prompt.',
+    render(h) {
+      const out = el('span', { className: 't-meta', text: 'Result: none yet' });
+      const open = Portal.btn('Try to leave the page', { iconName: 'arrow-right', onClick: async () => { out.textContent = `Result: ${await Portal.leaveGuard()}`; } });
+      const anatomy = el('div', { className: 'dialog pv-static' }, [
+        el('div', { className: 'dialog__head' }, [el('h2', { className: 'dialog__title', text: 'Save changes before leaving?' })]),
+        el('div', { className: 'dialog__body' }, [el('p', { text: 'You have unsaved changes on this page. If you leave without saving, they will be lost.' })]),
+        el('div', { className: 'dialog__foot' }, [
+          el('button', { className: 'btn btn--ghost', text: 'Stay on page', attrs: { type: 'button' } }),
+          el('button', { className: 'btn', text: 'Leave without saving', attrs: { type: 'button' } }),
+          el('button', { className: 'btn btn--primary', text: 'Save and leave', attrs: { type: 'button' } }),
+        ]),
+      ]);
+      return [
+        h.example('Leave guard', [h.row(open, out)], {
+          html: false, note: 'Resolves "save", "leave" or "stay". Esc and the backdrop count as Stay. Focus starts on Save and leave.',
+          code: "const choice = await Portal.leaveGuard(); // 'save' | 'leave' | 'stay'\n\n// Usually you do not call it yourself: trackDirty wires it up.\nconst dirty = Portal.trackDirty(form, saveBar, { onSave: () => validate() });\ndirty.isDirty(); dirty.save(); dirty.reset(); dirty.sync();",
+        }),
+        h.example('Anatomy (static)', [anatomy], { html: false, canvasClass: 'pv-center' }),
+        h.section('Rules', null, [h.list([
+          'Only in-app links are intercepted, and only while the form is dirty. Links with target="_blank", Ctrl or ⌘ clicks and #hash links pass through.',
+          'Save and leave runs the same validation as the save bar. If validation fails, the user stays on the page with the first error focused.',
+          'Reload, closing the tab and typing a new URL use the browser’s beforeunload prompt; its text cannot be changed.',
+          'Settings is the only page that tracks dirty state today.',
+        ])]),
+      ];
+    },
+  });
+
   /* Responsive --------------------------------------------------------------------------------- */
   PV.page({
     id: 'responsive', group: 'Patterns', title: 'Responsive (phone, tablet)',
@@ -102,8 +134,8 @@
     render(h) {
       const readout = el('span', { className: 'badge badge--info', dataset: { pvViewport: '' } });
       const rows = [
-        ['≤ 600px', 'Phone', 'Tables stack into label and value pairs; drawers, dialogs and menus become bottom sheets; toolbar search takes the full row; form grids go to one column; “Filter columns” replaces header filters.'],
-        ['≤ 860px', 'Tablet', 'The sidebar becomes a drawer opened from the app bar; search collapses to an icon; two-column grids stack.'],
+        ['≤ 600px', 'Phone', 'Bottom tab bar (Overview, Payments, Cards, Developers, More); drawers, pop-ups, dialogs and action menus become bottom sheets; dropdown lists stay under their field; fields use 16px text (no iOS zoom); icon buttons in headers go square and icon-only; toolbar search takes the full row; form grids go to one column.'],
+        ['≤ 860px', 'Tablet', 'The sidebar becomes a drawer opened from the hamburger in the app bar; tables keep their columns and scroll sideways inside their card; two-column grids stack. Between 601 and 860px the search keeps its label.'],
         ['861–1100px', 'Small desktop', 'Narrower page padding; KPI strips wrap to two columns; grid-2 stacks.'],
         ['> 1100px', 'Desktop', 'Full sidebar (collapsible to icons with tooltips), four KPIs in a row.'],
       ];
@@ -112,7 +144,7 @@
         el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c) => el('td', { text: c }))))),
       ])])]);
       const phone = el('div', { className: 'pv-device pv-device--phone', attrs: { 'aria-label': 'Phone layout sketch', role: 'img' } }, [
-        el('span', { className: 'pv-device__bar' }), el('span', { className: 'pv-device__kpis' }, [el('span'), el('span')]), el('span', { className: 'pv-device__card' }), el('span', { className: 'pv-device__row' }), el('span', { className: 'pv-device__row' }), el('span', { className: 'pv-device__sheet' }),
+        el('span', { className: 'pv-device__bar' }), el('span', { className: 'pv-device__kpis' }, [el('span'), el('span')]), el('span', { className: 'pv-device__card' }), el('span', { className: 'pv-device__row' }), el('span', { className: 'pv-device__row' }), el('span', { className: 'pv-device__sheet' }), el('span', { className: 'pv-device__tabbar' }),
       ]);
       const tablet = el('div', { className: 'pv-device pv-device--tablet', attrs: { 'aria-label': 'Tablet layout sketch', role: 'img' } }, [
         el('span', { className: 'pv-device__bar' }), el('span', { className: 'pv-device__kpis' }, [el('span'), el('span'), el('span'), el('span')]), el('span', { className: 'pv-device__card' }), el('span', { className: 'pv-device__row' }), el('span', { className: 'pv-device__drawer' }),
@@ -120,12 +152,13 @@
       h.onMount(() => PV.updateViewport());
       return [
         h.section('Breakpoints', null, [h.row(el('span', { className: 't-meta', text: 'This window:' }), readout), table]),
-        h.example('Layout sketches', [el('div', { className: 'pv-devices' }, [el('figure', {}, [phone, el('figcaption', { className: 't-meta', text: 'Phone: stacked rows, bottom sheet' })]), el('figure', {}, [tablet, el('figcaption', { className: 't-meta', text: 'Tablet: sidebar as a drawer' })])])], { html: false }),
+        h.example('Layout sketches', [el('div', { className: 'pv-devices' }, [el('figure', {}, [phone, el('figcaption', { className: 't-meta', text: 'Phone: tab bar, bottom sheet' })]), el('figure', {}, [tablet, el('figcaption', { className: 't-meta', text: 'Tablet: sidebar as a drawer' })])])], { html: false }),
         h.section('Checklist', 'Run tools/check-page.js with mobile before shipping a page.', [h.list([
           'No horizontal page scroll at 390px. Wide content (code, state grids) scrolls inside its own box.',
           'Touch targets are at least 32px; menu items grow to 44px rows on phones.',
-          'Drawers can be dragged down to close; the grab handle shows on phones only.',
-          'Money stays right-aligned with its currency, even when rows stack.',
+          'Drawers and pop-ups can be dragged down to close; the grab handle shows on phones only.',
+          'Tables never stack: they scroll sideways inside the card, so money stays right-aligned in its column.',
+          'Fields are 16px on phones so iOS does not zoom when one gets focus.',
           'Tab reaches every control; Esc closes drawers, dialogs and menus.',
         ])]),
       ];

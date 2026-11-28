@@ -20,3 +20,4 @@
 .with-flag { display: inline-flex; align-items: center; gap: var(--space-6); }
 .card__body > .rows .rows__item { padding-inline: 0; }
 @media (max-width: 600px) { .phone-row { width: 100%; } }
+
