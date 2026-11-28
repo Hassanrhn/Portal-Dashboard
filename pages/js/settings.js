@@ -1,5 +1,5 @@
 /*
- * Settings: one form across four tabs (Organization, Security, Checkout, Notifications) with a shared
+ * Settings: one form across five tabs (the Appearance tab applies immediately, outside the save bar) (Organization, Security, Checkout, Notifications) with a shared
  * unsaved-changes bar (Portal.trackDirty). Save validates every tab and jumps to the first error.
  * Security lists active sessions with sign-out; Organization ends with a "Close account" danger zone.
  */

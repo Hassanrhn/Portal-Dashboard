@@ -15,7 +15,7 @@
   ]);
   const envToggle = (on, attrs = {}) => el('button', { className: 'env-toggle', attrs: { type: 'button', role: 'switch', 'aria-checked': String(on), ...attrs } }, [
     el('span', { className: 'switch', attrs: { 'aria-hidden': 'true', 'aria-checked': String(on) } }),
-    el('span', { className: 'env-toggle__label', text: 'Test mode' }),
+    el('span', { className: 'env-toggle__label' }, [el('span', { className: 'env-toggle__long', text: 'Test mode' }), el('span', { className: 'env-toggle__short', text: 'Test' })]),
   ]);
   const segmented = (options, { checked = 0, size, label = 'Options', block } = {}) => el('div', {
     className: ['segmented', size && `segmented--${size}`, block && 'segmented--block'].filter(Boolean).join(' '),
@@ -65,14 +65,23 @@
   }));
 
   /* Button ------------------------------------------------------------------------------- */
-  page('button', 'Button', 'Solid fill with a darker lip underneath; on press the button sinks onto the lip. One primary action per view.', ['--button-', '--control-height', '--focus-ring-'], (h) => {
-    const variants = [['primary', 'Primary'], [undefined, 'Secondary'], ['ghost', 'Ghost'], ['danger', 'Danger']];
+  page('button', 'Button', 'Tactile buttons: a solid fill, a 4px darker lip, a 12px radius and bold labels. On press the button sinks onto the lip. Orange appears only on page-header actions; every other primary button is graphite.', ['--button-', '--control-height', '--focus-ring-'], (h) => {
+    const variants = [['primary', 'Primary (graphite)'], ['header', 'Header action (orange)'], ['neutral', 'Neutral (graphite)'], [undefined, 'Secondary'], ['ghost', 'Ghost'], ['danger', 'Danger']];
     const sizes = [['sm', 'Small 28'], [undefined, 'Medium 32'], ['lg', 'Large 36'], ['xl', 'XL 48'], ['icon', 'Icon']];
     const states = [['Default', {}], ['Hover', { cls: 'is-hover' }], ['Pressed', { cls: 'is-active' }], ['Focus', { cls: 'is-focus' }], ['Disabled', { attrs: { disabled: true } }], ['Loading', { attrs: { 'aria-busy': 'true' } }]];
+    /** Orange only exists inside .page__actions, so header examples are wrapped in one. */
+    const header = (...nodes) => el('div', { className: 'page__actions' }, nodes);
     const busy = B('Save changes', { variant: 'primary' });
     busy.addEventListener('click', () => { busy.setAttribute('aria-busy', 'true'); window.setTimeout(() => busy.removeAttribute('aria-busy'), 1400); });
+    const lip = (label, cls) => el('div', { className: 'pv-stack pv-stack--tight pv-lip' }, [B('Approve payout', { variant: 'primary', icon: 'check', cls: cls ? [cls] : [] }), h.label(label)]);
     return [
-      h.example('Variants', [h.row(B('Create payment', { variant: 'primary', icon: 'plus' }), B('Export', { icon: 'download' }), B('Cancel', { variant: 'ghost' }), B('Revoke key', { variant: 'danger', icon: 'trash' }), B('More actions', { iconOnly: true, icon: 'more' }))]),
+      h.example('Page-header actions: the only orange buttons', [el('div', { className: 'page__head pv-page-head' }, [
+        el('div', {}, [el('h1', { className: 't-title', text: 'Payouts' }), el('p', { className: 'page__sub', text: 'Send balances to a wallet. Payouts over 1,000 need a second approver.' })]),
+        header(B('Export', { size: 'lg', icon: 'download' }), B('New payout', { variant: 'primary', size: 'lg', icon: 'plus' })),
+      ])], { note: 'Any btn--primary (or btn--neutral) inside .page__actions renders orange with white text, from the button.header-* tokens. Keep one per page.' }),
+      h.example('Everywhere else: graphite primary', [h.row(B('Review', { variant: 'primary', icon: 'arrow-right' }), B('Back'), B('Cancel', { variant: 'ghost' }), B('Revoke key', { variant: 'danger', icon: 'trash' }), B('More actions', { iconOnly: true, icon: 'more' }))], { note: 'Drawer footers, dialogs, column filters and the save bar use graphite btn--primary with white text.' }),
+      h.example('Neutral: the app bar “+”', [h.row(B('New payment', { variant: 'neutral', size: 'sm', iconOnly: true, icon: 'plus', cls: ['new-payment'] }), B('Create 25.00 USD', { variant: 'neutral' }))], { note: 'btn--neutral is graphite too. It marks Create payment: the icon-only “+” in the app bar and the final “Create …” step of the pop-up.' }),
+      h.example('Lip and press', [h.row(lip('Rest: 4px lip', ''), lip('Hover: lighter fill', 'is-hover'), lip('Pressed: sinks onto the lip', 'is-active'))], { html: false, note: 'On press the lip collapses to 1px and the button moves down by the same amount, so nothing around it shifts. Ghost buttons have no lip and scale to 0.97 instead.' }),
       h.example('Sizes', [h.row(B('Small', { variant: 'primary', size: 'sm' }), B('Medium', { variant: 'primary' }), B('Large', { variant: 'primary', size: 'lg' }), B('Extra large', { variant: 'primary', size: 'xl' }))]),
       h.example('Icon motion, keyboard hint and loading', [h.row(
         B('Next', { icon: 'arrow-right' }), B('Refund', { icon: 'refund' }), B('Send', { icon: 'send' }),
@@ -80,13 +89,15 @@
         busy,
       )], { note: 'Hover the buttons: each icon moves in the direction of its meaning. Click “Save changes” to see the loading state.' }),
       h.example('Block button', [B('Continue', { variant: 'primary', size: 'xl', cls: 'btn--block' })]),
+      h.example('Phones: icon-only in headers', [h.row(el('div', { className: 'pv-phone-actions' }, [B('Export', { size: 'lg', icon: 'download' }), B('New payout', { variant: 'primary', size: 'lg', icon: 'plus' })]))], { html: false, note: 'At 600px and below, a button with an icon inside .page__actions, .card__head, .toolbar or .appbar drops its visible label and becomes square. The label stays for screen readers. Shown here with a preview-only class.' }),
       ...variants.map(([variant, name]) => h.states(states.map(([s]) => s), sizes.map(([size, sizeName]) => ({
         label: sizeName,
         cells: states.map(([, st]) => {
           const isIcon = size === 'icon';
-          return B(isIcon ? 'Add' : 'Button', { variant, size: isIcon ? undefined : size, icon: isIcon ? 'plus' : undefined, iconOnly: isIcon, cls: st.cls ? [st.cls] : [], attrs: st.attrs || {} });
+          const button = B(isIcon ? 'Add' : 'Button', { variant: variant === 'header' ? 'primary' : variant, size: isIcon ? undefined : size, icon: isIcon ? 'plus' : undefined, iconOnly: isIcon, cls: st.cls ? [st.cls] : [], attrs: st.attrs || {} });
+          return variant === 'header' ? header(button) : button;
         }),
-      })), { title: `States · ${name}`, note: variant === 'primary' ? 'Forced with .is-hover, .is-active and .is-focus; disabled and aria-busy="true" are real attributes.' : undefined })),
+      })), { title: `States · ${name}`, note: variant === 'primary' ? 'Forced with .is-hover, .is-active and .is-focus; disabled and aria-busy="true" are real attributes.' : variant === 'header' ? 'The same btn--primary, inside .page__actions.' : undefined })),
       h.tune(),
     ];
   });
@@ -116,15 +127,36 @@
   });
 
   /* Select --------------------------------------------------------------------------------- */
-  page('select', 'Select (custom dropdown)', 'A native <select class="select"> is upgraded to a listbox styled like our menus. The native element stays as the source of truth.', ['--input-', '--surface-raised-'], (h) => {
+  page('select', 'Select (custom dropdown)', 'A native <select class="select"> is upgraded to a listbox styled like our menus, with an icon per option. The native element stays as the source of truth. The list opens in the top layer, so it shows above open pop-ups and drawers.', ['--input-', '--surface-raised-'], (h) => {
     const sel = select(['All routes', 'Crossmint', 'ForumPay', 'Blockchain rail'], { id: 'pv-route' }, 'select--block');
     const out = el('span', { className: 't-meta', text: 'Value: All routes' });
     sel.addEventListener('change', () => { out.textContent = `Value: ${sel.value}`; });
-    const openList = el('div', { className: 'menu cselect__list pv-static', attrs: { role: 'listbox' } }, ['USD', 'USDC', 'USDT', 'AED'].map((c, i) => el('button', { className: 'menu__item cselect__option', attrs: { type: 'button', role: 'option', 'aria-selected': String(i === 1) } }, [el('span', { text: c }), ic('check')])));
+    const labelled = (id, label, options) => el('div', { className: 'field' }, [el('label', { className: 'field__label', text: label, attrs: { for: id } }), select(options, { id }, 'select--block')]);
+    /** Static open list, with the same icons Portal.optionIcon() gives the live dropdown. */
+    const openList = (options, selected) => el('div', { className: 'menu cselect__list pv-static', attrs: { role: 'listbox' } }, options.map((text) => {
+      const icon = Portal.optionIcon(el('option', { text, attrs: { value: text } }));
+      if (icon) icon.classList.add('cselect__icon');
+      return el('button', { className: 'menu__item cselect__option', attrs: { type: 'button', role: 'option', 'aria-selected': String(text === selected) } }, [el('span', { className: 'cselect__text' }, [icon, text]), ic('check')]);
+    }));
+    const iconExample = (title, options, selected) => el('div', { className: 'pv-stack pv-stack--tight' }, [h.label(title), openList(options, selected)]);
     return [
       h.example('Custom dropdown', [el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Route', attrs: { for: 'pv-route' } }), sel, out])], {
         canvasClass: 'pv-narrow', note: 'Keyboard: arrows open and move, Enter selects, Esc closes, typing a letter jumps.',
       }),
+      h.example('Option icons', [el('div', { className: 'pv-grid-2' }, [
+        labelled('pv-cur', 'Currency', ['USD', 'AED', 'EUR', 'GBP', 'USDT', 'USDC']),
+        labelled('pv-issuer', 'Issuer', ['Axys', 'Hypercard', 'Interlace']),
+        labelled('pv-net', 'Network', ['TRC20', 'ERC20', 'Polygon']),
+        labelled('pv-topic', 'Topic', ['Payments', 'Payouts', 'Cards', 'Webhooks', 'API and keys', 'Account']),
+      ])], {
+        note: 'Portal.optionIcon(option) picks the icon from the option text or value: currencies get a flag or the USDT/USDC mark, issuers their card network, and routes, methods, networks, topics, roles and report types a line icon. Override with <option data-icon="name"> or data-flag="AE".',
+        code: "Portal.optionIcon(option); // → <svg> or a flag, or null\n<option value=\"ops\" data-icon=\"shield\">Operations</option>\n<option value=\"SA\" data-flag=\"SA\">Saudi Arabia</option>",
+      }),
+      h.example('Open lists with icons (static)', [h.row(
+        iconExample('Currencies', ['USD', 'AED', 'USDT', 'USDC'], 'USDT'),
+        iconExample('Card networks', ['Axys', 'Hypercard', 'Interlace'], 'Hypercard'),
+        iconExample('Support topics', ['Payments', 'Payouts', 'Cards', 'Webhooks', 'API and keys', 'Account'], 'Webhooks'),
+      )], { html: false, note: 'On phones the list still opens directly under its field; only action menus dock to the bottom.' }),
       h.example('Small, disabled and native', [h.row(
         select(['Last 7 days', 'Last 30 days'], { 'aria-label': 'Range' }, 'select--sm'),
         select(['Locked'], { 'aria-label': 'Disabled select', disabled: true }),
@@ -134,7 +166,7 @@
         label: 'Select',
         cells: [
           cselectStatic('USDC'), cselectStatic('USDC', {}, 'pv-hover'), cselectStatic('USDC', {}, 'pv-focus'),
-          el('div', { className: 'pv-stack pv-stack--tight' }, [cselectStatic('USDC', { 'aria-expanded': 'true' }), openList]),
+          el('div', { className: 'pv-stack pv-stack--tight' }, [cselectStatic('USDC', { 'aria-expanded': 'true' }), openList(['USD', 'USDC', 'USDT', 'AED'], 'USDC')]),
           cselectStatic('Choose a currency', { 'aria-invalid': 'true' }), cselectStatic('USDC', { disabled: true }),
         ],
       }]),
@@ -166,19 +198,23 @@
   });
 
   /* Theme switch ------------------------------------------------------------------------- */
-  page('theme-switch', 'Theme switch', 'Sun and moon in the track; the accent knob slides under the active icon. In the app it carries data-theme-toggle.', ['--accent-solid', '--accent-solid-fg'], (h) => {
+  page('theme-switch', 'Theme switch', 'Sun and moon in the track; the accent knob slides under the active icon. Used on the review hub only. In the app, the theme is chosen in Settings → Appearance (Light, Dark or System), not in the sidebar.', ['--accent-solid', '--accent-solid-fg'], (h) => {
     const demo = themeSwitch(Portal.theme.get() === 'dark', { 'data-pv-theme-switch': '' });
     demo.addEventListener('click', () => Portal.theme.set(Portal.theme.get() === 'dark' ? 'light' : 'dark', { persist: false }));
     return [
       h.example('Theme switch', [h.row(demo, el('span', { className: 't-meta', text: 'Here it previews the theme without saving it, like the tabs in the top bar.' }))], {
         code: "// In the app shell (saves the preference):\n<button class=\"theme-switch\" role=\"switch\" data-theme-toggle>…</button>\n\n// Preview only, not saved:\nPortal.theme.set('dark', { persist: false });",
       }),
+      h.example('Settings → Appearance', [h.row(segmented(['Light', 'Dark', 'System'], { checked: 2, label: 'Theme' }))], {
+        note: 'The app’s theme control. System is the default and follows the device live. It applies straight away and is not part of the save bar.',
+        code: "Portal.theme.setPreference('system'); // 'light' | 'dark' | 'system'\nPortal.theme.preference();             // reads it back",
+      }),
       h.states(['Light', 'Dark'], [{ label: 'Theme switch', cells: [themeSwitch(false), themeSwitch(true)] }]),
     ];
   });
 
   /* Test mode switch ------------------------------------------------------------------------ */
-  page('test-mode', 'Test mode switch', 'Stripe-like label and switch in the app bar. When on, the text turns warning and a Test strip appears under the bar.', ['--status-warning-'], (h) => {
+  page('test-mode', 'Test mode switch', 'Stripe-like label and switch in the app bar. When on, the text turns warning and a Test strip appears under the bar. On phones the label shortens to “Test”.', ['--status-warning-'], (h) => {
     const demo = envToggle(false);
     const strip = el('div', { className: 'pv-env-strip', attrs: { hidden: true } }, [ic('alert'), 'Test mode: test data only. No real money moves.']);
     demo.addEventListener('click', () => {
@@ -254,14 +290,19 @@
   ]);
 
   /* Copy --------------------------------------------------------------------------------- */
-  page('copy', 'Copy', 'IDs, addresses and secrets are copyable. The icon turns into a check and a toast confirms.', ['--status-success-icon'], (h) => [
+  page('copy', 'Copy', 'IDs, addresses and secrets are copyable. On click the icon turns into a green check, a small “Copied” bubble appears above it for 1.6 s, and a toast confirms.', ['--status-success-icon'], (h) => [
     h.example('Copyable values', [h.stack(...[['Request ID', 'req_8f3a91c2e7'], ['Wallet address', '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'], ['Support email', 'partners@the-block.com']]
       .map(([label, value]) => el('div', { className: 'pv-row' }, [h.label(label), Portal.copyable(value)])))], { code: "Portal.copyable('req_8f3a91c2e7'); // mono by default\nPortal.copyable('partners@the-block.com', { mono: false });" }),
     h.example('Copy button', [h.row(el('button', { className: 'btn btn--sm', attrs: { type: 'button', 'data-copy': 'whsec_••••4f2a', 'data-copy-toast': 'Signing secret copied' } }, [ic('copy'), 'Copy secret']))], { note: 'Long values are never echoed in the toast; data-copy-toast sets the message.' }),
     h.states(['Default', 'Copied (.is-copied)'], [
       { label: 'Icon button', cells: [copyBtn('req_8f3a91c2e7', false), copyBtn('req_8f3a91c2e7', true)] },
       { label: 'Text button', cells: [el('button', { className: 'btn btn--sm', attrs: { type: 'button' } }, [ic('copy'), 'Copy']), el('button', { className: 'btn btn--sm is-copied', attrs: { type: 'button' } }, [ic('check', 'icon-check-inline'), 'Copied'])] },
-    ]),
+    ], { note: 'The “Copied” bubble on icon buttons plays once and fades, so in this static grid it may already be gone. Click a live copy button above to see it.' }),
+    h.section('Behaviour', null, [h.list([
+      'One shared handler for every [data-copy] button. Copy buttons do not stop the click, but table rows ignore clicks on buttons, so copying never opens the row.',
+      'Portal.copyText(text) uses the Clipboard API and falls back to a hidden text area with execCommand("copy") where the API is blocked (for example sandboxed frames). If both fail, a toast says to select the text instead.',
+      'Values over 40 characters toast “Copied to clipboard”, so secrets and URLs are never echoed on screen. data-copy-toast sets a custom message.',
+    ])]),
   ]);
 
   /* Tooltip (collapsed nav) ---------------------------------------------------------------- */
@@ -298,7 +339,7 @@
   });
 
   /* Table ------------------------------------------------------------------------------------- */
-  page('table', 'Table', 'Portal.dataTable with column filters and pagination: filter any column from its header, paginate, open a row. On phones and tablets the table keeps its columns and scrolls sideways inside its card.', ['--table-', '--card-'], (h) => {
+  page('table', 'Table', 'Portal.dataTable with column filters, sort arrows and pagination. Filter any column from its header, sort number and date columns, open a row. At 860px and below the table keeps its columns and scrolls sideways inside its card; it never stacks.', ['--table-', '--card-'], (h) => {
     const host = el('div');
     const emptyHost = el('div');
     h.onMount(() => {
@@ -318,21 +359,36 @@
     });
     const staticTable = el('div', { className: 'card table-card' }, [el('div', { className: 'table-wrap' }, [el('table', { className: 'table' }, [
       el('thead', {}, [el('tr', {}, ['Request ID', 'Route', 'Status'].map((t) => el('th', { text: t, attrs: { scope: 'col' } })).concat(el('th', { className: 'is-num', text: 'Amount', attrs: { scope: 'col' } })))]),
-      el('tbody', {}, [['req_8f3a91c2e7', 'Crossmint', 'paid', '25.00 USD'], ['req_77b0d415aa', 'ForumPay', 'pending', '40.00 USDT']].map(([id, r, s, a]) => el('tr', {}, [el('td', {}, [el('span', { className: 'u-mono', text: id })]), el('td', { text: r }), el('td', {}, [Portal.badge(s)]), el('td', { className: 'is-num', text: a })]))),
+      el('tbody', {}, [['req_8f3a91c2e7', 'Crossmint', 'paid', '25.00 USD'], ['req_77b0d415aa', 'ForumPay', 'pending', '40.00 USDT']].map(([id, r, s2, a]) => el('tr', {}, [el('td', {}, [el('span', { className: 'u-mono', text: id })]), el('td', { text: r }), el('td', {}, [Portal.badge(s2)]), el('td', { className: 'is-num', text: a })]))),
     ])])]);
+    const sortHead = (label, dir, { num = false, filter = false } = {}) => el('table', { className: 'table pv-head-table' }, [el('thead', {}, [el('tr', {}, [el('th', { className: num ? 'is-num' : '', attrs: { scope: 'col', 'aria-sort': dir === 1 ? 'ascending' : dir === -1 ? 'descending' : 'none' } }, [
+      el('span', { className: 'column-filter__head' }, [
+        el('button', { className: `column-sort${dir ? ' is-sorted' : ''}`, attrs: { type: 'button' } }, [el('span', { text: label }), ic(dir === 1 ? 'arrow-up' : dir === -1 ? 'arrow-down' : 'arrow-up-down')]),
+        filter ? el('button', { className: `column-filter__trigger${filter === 'active' ? ' is-active' : ''}`, attrs: { type: 'button', 'aria-label': `Filter ${label}` } }, [ic('filter')]) : null,
+      ]),
+    ])])])]);
     return [
-      h.example('Data table with column filters', [el('div', { className: 'card table-card' }, [host])], {
+      h.example('Data table with column filters and sorting', [el('div', { className: 'card table-card' }, [host])], {
         html: false, canvasClass: 'pv-flush',
-        note: 'Use the filter icon in each header (text, date, options, number). On phones, “Filter columns” opens a bottom sheet. Click a row to open its drawer.',
-        code: "Portal.dataTable(host, {\n  pageSize: 6,\n  onRowClick: (row) => openPayment(row),\n  columns: [\n    { label: 'Request ID', render: (r) => Portal.copyable(r.id), filter: { type: 'text', value: (r) => r.id } },\n    { label: 'Created', render: (r) => fmt.dateTime(r.created), filter: { type: 'date', value: (r) => r.created } },\n    { label: 'Status', render: (r) => Portal.badge(r.status), filter: { type: 'options', value: (r) => r.status } },\n    { label: 'Amount', num: true, render: …, filter: { type: 'number', value: (r) => Number(r.amount) } },\n  ],\n}).setRows(rows);",
+        note: 'Use the filter icon in each header (text, date, options, number) and the arrow on Created and Amount. Active filters show as chips above the table. Click a row to open its drawer. On a phone the table scrolls sideways inside the card.',
+        code: "Portal.dataTable(host, {\n  pageSize: 6,\n  onRowClick: (row) => openPayment(row),\n  columns: [\n    { label: 'Request ID', render: (r) => Portal.copyable(r.id), filter: { type: 'text', value: (r) => r.id } },\n    { label: 'Created', render: (r) => fmt.dateTime(r.created), filter: { type: 'date', value: (r) => r.created } }, // sortable\n    { label: 'Status', render: (r) => Portal.badge(r.status), filter: { type: 'options', value: (r) => r.status } },\n    { label: 'Amount', num: true, render: …, filter: { type: 'number', value: (r) => Number(r.amount) } }, // sortable\n    { label: 'Name', render: …, sort: (r) => r.name }, // any column can opt in to sorting\n  ],\n}).setRows(rows);",
       }),
       h.example('Static markup', [staticTable], { canvasClass: 'pv-flush' }),
       h.example('Empty', [el('div', { className: 'card table-card' }, [emptyHost])], { html: false, canvasClass: 'pv-flush' }),
+      h.states(['Unsorted ↕', 'Ascending ↑', 'Descending ↓'], [
+        { label: 'Date column', cells: [sortHead('Created', 0, { filter: true }), sortHead('Created', 1, { filter: true }), sortHead('Created', -1, { filter: true })] },
+        { label: 'Number column', cells: [sortHead('Amount', 0, { num: true, filter: true }), sortHead('Amount', 1, { num: true, filter: 'active' }), sortHead('Amount', -1, { num: true, filter: true })] },
+      ], { title: 'States · sort arrows', note: 'Number and date filter columns are sortable automatically. A click cycles ascending, descending, then the original order; th[aria-sort] follows. Sorting runs after column filters and before pagination.' }),
       h.states(['Default', 'Active filter', 'Popover open'], [{ label: 'Header filter', cells: [
         el('span', { className: 'column-filter__head' }, ['Status', el('button', { className: 'column-filter__trigger', attrs: { type: 'button', 'aria-label': 'Filter Status' } }, [ic('filter')])]),
         el('span', { className: 'column-filter__head' }, ['Status', el('button', { className: 'column-filter__trigger is-active', attrs: { type: 'button', 'aria-label': 'Filter Status' } }, [ic('filter')])]),
         el('span', { className: 'column-filter__head' }, ['Status', el('button', { className: 'column-filter__trigger', attrs: { type: 'button', 'aria-label': 'Filter Status', 'aria-expanded': 'true' } }, [ic('filter')])]),
-      ] }]),
+      ] }], { title: 'States · column filter' }),
+      h.section('Phones and tablets', null, [h.list([
+        'At 860px and below, .table-wrap scrolls sideways inside its card and the table keeps a 640px minimum width. The page itself never scrolls sideways.',
+        'Header filters and sort arrows work at every size. There is no stacked label and value layout and no separate “Filter columns” button.',
+        'Filter popovers render in the top layer; on phones they dock to the bottom like other action menus.',
+      ])]),
     ];
   });
 
@@ -442,25 +498,52 @@
     ];
   });
 
-  /* Drawer / bottom sheet ------------------------------------------------------------------------- */
-  page('drawer', 'Drawer / bottom sheet', 'Right-side panel for record details and forms. On phones it becomes a bottom sheet you can drag down to close.', ['--drawer-', '--surface-raised-'], (h) => {
-    const open = (label, opts, variant) => { const b = B(label, { variant, icon: 'arrow-right' }); b.addEventListener('click', () => Portal.drawer.open(opts())); return b; };
+  /* Drawer, pop-up and bottom sheet --------------------------------------------------------------- */
+  page('drawer', 'Drawer, pop-up and bottom sheet', 'One component, three shapes. A side drawer for record details, a centred pop-up for short create flows, and on phones both become a bottom sheet you can drag down to close.', ['--drawer-', '--surface-raised-'], (h) => {
+    const open = (label, opts, variant, icon = 'arrow-right') => { const b = B(label, { variant, icon }); b.addEventListener('click', () => Portal.drawer.open(opts())); return b; };
+    const steps = () => {
+      const drawer = Portal.drawer.open({ title: 'Create payment', subtitle: 'Request a pay-in through one offering.', modal: true });
+      const details = () => {
+        drawer.setBody([PV.field('Amount', input({ placeholder: '25.00', inputmode: 'decimal' }), { id: 'pv-pop-amount' }), PV.field('Currency', select(['USD', 'AED', 'USDT', 'USDC'], {}, 'select--block'), { id: 'pv-pop-cur' })]);
+        drawer.setFooter([Portal.btn('Cancel', { attrs: { 'data-dialog-close': '' } }), Portal.btn('Review', { variant: 'primary', onClick: review })]);
+      };
+      const review = () => {
+        drawer.setBody([el('div', { className: 'amount-hero' }, [el('span', { className: 'amount-hero__value', text: '25.00' }), el('span', { className: 'amount-hero__currency', text: 'USD' })]), PV.sampleKv()]);
+        drawer.setFooter([Portal.btn('Back', { onClick: details }), Portal.btn('Create 25.00 USD', { variant: 'neutral', onClick: () => { drawer.close(); Portal.toast('Payment created'); } })]);
+      };
+      details();
+    };
+    const popup = B('Pop-up with steps', { variant: 'primary', icon: 'plus' });
+    popup.addEventListener('click', steps);
+    const compare = el('div', { className: 'card table-card' }, [el('div', { className: 'table-wrap' }, [el('table', { className: 'table pv-wrap-table' }, [
+      el('thead', {}, [el('tr', {}, ['Shape', 'Call', 'Used for', 'At 600px and below'].map((t) => el('th', { text: t, attrs: { scope: 'col' } })))]),
+      el('tbody', {}, [
+        ['Side drawer', 'Portal.drawer.open({ … })', 'Record details, refunds, payouts, filters: the list stays visible behind it', 'Bottom sheet'],
+        ['Pop-up', 'Portal.drawer.open({ modal: true, … })', 'Short focused flows: Create payment (the app bar “+”), OTP setup, backup codes, support code', 'Bottom sheet'],
+        ['Bottom sheet', 'Automatic', 'Both of the above on phones: grab handle, drag the header down more than 90px to close', '—'],
+      ].map((r) => el('tr', {}, r.map((c, i) => el('td', {}, [i === 1 ? el('code', { className: 'u-mono', text: c }) : c]))))),
+    ])])]);
     return [
-      h.example('Open a drawer', [h.row(
+      h.example('Side drawer', [h.row(
         open('Payment details', () => ({
           title: 'Payment ORD-10492', subtitle: 'Crossmint · Nov 27, 10:42',
           body: [el('div', { className: 'amount-hero' }, [el('span', { className: 'amount-hero__value', text: '25.00' }), el('span', { className: 'amount-hero__currency', text: 'USD' }), Portal.badge('paid')]), PV.sampleKv()],
           footer: [el('button', { className: 'btn', text: 'Close', attrs: { type: 'button', 'data-dialog-close': '' } }), B('Refund', { variant: 'primary', icon: 'refund' })],
           footNote: 'Refunds settle in 1–3 days.',
-        }), 'primary'),
+        })),
         open('Cardholder (with avatar)', () => ({ title: 'Mira Haddad', subtitle: 'Verified · 2 cards', leading: Portal.avatar({ name: 'Mira Haddad', size: 'lg' }), body: [PV.sampleKv()] })),
         open('Sections', () => ({ title: 'Filter payments', body: ['Status', 'Route'].map((t) => el('section', { className: 'drawer__section' }, [el('h3', { className: 'drawer__section-title', text: t }), el('div', { className: 'chips' }, ['One', 'Two'].map((c) => el('span', { className: 'chip', text: c })))])) })),
-      )], { html: false, code: "const drawer = Portal.drawer.open({\n  title: 'Payment ORD-10492', subtitle: 'Crossmint · Nov 27, 10:42',\n  body: [amountHero, kvList],\n  footer: [closeBtn, refundBtn], footNote: 'Refunds settle in 1–3 days.',\n});\ndrawer.setBody(nodes); drawer.close();" }),
+      )], { html: false, code: "const drawer = Portal.drawer.open({\n  title: 'Payment ORD-10492', subtitle: 'Crossmint · Nov 27, 10:42',\n  body: [amountHero, kvList],\n  footer: [closeBtn, refundBtn], footNote: 'Refunds settle in 1–3 days.',\n});\ndrawer.setBody(nodes); drawer.setFooter(nodes, note); drawer.setTitle(text); drawer.close();" }),
+      h.example('Pop-up (modal drawer)', [h.row(popup, open('Pop-up, one step', () => ({ title: 'Support verification code', subtitle: 'Read this code to the support agent.', modal: true, body: [el('p', { className: 't-meta', text: 'Same head, body and foot as the side drawer, centred on screen.' })], footer: [Portal.btn('Done', { variant: 'primary', attrs: { 'data-dialog-close': '' } })] })))], {
+        html: false, note: 'Steps replace the body and footer in place with setBody and setFooter; the change animates with Portal.animateSwap. Dropdowns inside a pop-up open above it (top layer).',
+        code: "const drawer = Portal.drawer.open({ title: 'Create payment', modal: true, body: detailsStep() });\ndrawer.setFooter([cancelBtn, reviewBtn]);\n// Next step: same pop-up, new content\ndrawer.setBody(reviewStep()); drawer.setFooter([backBtn, createBtn]);",
+      }),
+      h.section('Which one to use', 'Open any example in a phone-sized window to see the bottom sheet.', [compare]),
     ];
   });
 
   /* Menu (overflow) -------------------------------------------------------------------------------- */
-  page('menu', 'Menu (overflow)', 'Secondary and destructive row actions live behind ⋯. On phones the menu becomes a bottom sheet.', ['--surface-raised-'], (h) => {
+  page('menu', 'Menu (overflow)', 'Secondary and destructive row actions live behind ⋯. Menus render in the top layer, so they show above open drawers. On phones action menus dock to the bottom as a sheet; dropdown lists stay under their field.', ['--surface-raised-'], (h) => {
     const items = MENU_ITEMS.map((i) => (i === 'separator' ? i : { ...i, onSelect: () => (i.tone === 'danger'
       ? Portal.confirm({ title: 'Delete endpoint?', tone: 'danger', confirmLabel: 'Delete', message: 'Deliveries stop straight away.' }).then((ok) => ok && Portal.toast('Endpoint deleted'))
       : Portal.toast(i.label)) }));
@@ -472,26 +555,60 @@
   });
 
   /* Context menu ------------------------------------------------------------------------------- */
-  page('context-menu', 'Context menu', 'On dashboard pages a right-click (or long-press) offers actions for what was clicked. Text fields keep the native menu; Shift+right-click too.', ['--surface-raised-'], (h) => {
-    const area = el('div', { className: 'pv-context', attrs: { tabindex: '0', 'aria-label': 'Context menu demo area' } }, [ic('more'), el('p', { text: 'Right-click or long-press here' }), Portal.copyable('req_8f3a91c2e7')]);
+  page('context-menu', 'Context menu', 'On dashboard pages a right-click (or long-press) opens a menu that depends on what was clicked, with only the most relevant actions. Text fields keep the native menu, and so does Shift+right-click.', ['--surface-raised-'], (h) => {
+    const toast = (text) => () => Portal.toast(text);
+    /* Mirrors itemsFor() in design-system/js/shell.js; the actions here only toast. */
+    const itemsFor = (target) => {
+      const selection = String(window.getSelection() || '').trim();
+      if (selection) return [{ label: 'Copy', icon: 'copy', onSelect: toast('Copied') }, { label: `Search for “${selection.slice(0, 22)}”`, icon: 'search', onSelect: toast('Opens ⌘K with the text') }];
+      const row = target.closest('tbody tr');
+      if (row) return [{ label: 'Open details', icon: 'arrow-right', onSelect: toast('Opens the row drawer') }, { label: 'Copy request ID', icon: 'copy', description: 'req_8f3a91c2e7', onSelect: toast('Copied') }, { label: 'Copy reference', icon: 'copy', description: 'ORD-10492', onSelect: toast('Copied') }, { label: 'Copy row', icon: 'file', onSelect: toast('Row copied') }];
+      if (target.closest('thead th')) return [{ label: 'Filter status', icon: 'filter', onSelect: toast('Opens the column filter') }];
+      const copy = target.closest('.copy');
+      if (copy) return [{ label: 'Copy', icon: 'copy', description: copy.querySelector('[data-copy]').dataset.copy, onSelect: toast('Copied') }];
+      if (target.closest('a[href]')) return [{ label: 'Open in new tab', icon: 'external', onSelect: toast('Opens in a new tab') }, { label: 'Copy link', icon: 'link', onSelect: toast('Link copied') }];
+      return [{ label: 'New payment', icon: 'plus', onSelect: toast('Opens Create payment') }, { label: 'Search', icon: 'search', description: '⌘K', onSelect: toast('Opens the command palette') }, { label: 'Copy page link', icon: 'link', onSelect: toast('Page link copied') }];
+    };
+    const table = el('table', { className: 'table' }, [
+      el('thead', {}, [el('tr', {}, [el('th', { text: 'Request ID', attrs: { scope: 'col' } }), el('th', { text: 'Status', attrs: { scope: 'col' } })])]),
+      el('tbody', {}, [el('tr', { className: 'is-clickable' }, [el('td', {}, [Portal.copyable('req_8f3a91c2e7')]), el('td', {}, [Portal.badge('paid')])])]),
+    ]);
+    const area = el('div', { className: 'pv-context', attrs: { tabindex: '0', 'aria-label': 'Context menu demo area' } }, [
+      el('p', { text: 'Right-click or long-press each part: the background, the row, the header, the ID, the link, or selected text.' }),
+      el('div', { className: 'card table-card pv-context__table' }, [el('div', { className: 'table-wrap' }, [table])]),
+      el('a', { text: 'Webhooks documentation', attrs: { href: '#context-menu' } }),
+    ]);
     area.addEventListener('contextmenu', (event) => {
-      if (event.shiftKey) return;
+      if (event.shiftKey || event.target.closest('input, textarea')) return;
       event.preventDefault();
       document.querySelectorAll('.context-anchor').forEach((a) => a.remove());
       const anchor = el('span', { className: 'context-anchor', attrs: { tabindex: '-1' } });
       anchor.style.setProperty('left', `${event.clientX}px`);
       anchor.style.setProperty('top', `${event.clientY}px`);
       document.body.appendChild(anchor);
-      const value = event.target.closest('.copy')?.querySelector('[data-copy]')?.dataset.copy;
-      Portal.menu.open(anchor, [
-        ...(value ? [{ label: 'Copy value', icon: 'copy', description: value, onSelect: () => Portal.toast(`Copied ${value}`) }, 'separator'] : []),
-        { label: 'Copy page link', icon: 'link', onSelect: () => Portal.toast('Page link copied') },
-        { label: 'Search', icon: 'search', description: '⌘K', onSelect: () => Portal.toast('Opens the command palette in the app') },
-        { label: Portal.theme.get() === 'dark' ? 'Light mode' : 'Dark mode', icon: Portal.theme.get() === 'dark' ? 'sun' : 'moon', onSelect: () => Portal.theme.set(Portal.theme.get() === 'dark' ? 'light' : 'dark', { persist: false }) },
-        { label: 'Reload', icon: 'rotate', onSelect: () => Portal.toast('Reload') },
-      ]);
+      Portal.menu.open(anchor, itemsFor(event.target));
     });
-    return [h.example('Right-click demo', [area], { html: false, code: "// shell.js (dashboard pages)\ndocument.addEventListener('contextmenu', (e) => {\n  e.preventDefault();\n  Portal.menu.open(anchorAt(e.clientX, e.clientY), itemsFor(e.target));\n});" })];
+    area.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); });
+    const rows = [
+      ['Selected text', 'Copy, Search for “…”'],
+      ['Table row', 'Open details, Copy ID, Copy reference, Copy row'],
+      ['Table header', 'Filter column'],
+      ['Copyable value', 'Copy'],
+      ['Link', 'Open in new tab, Copy link'],
+      ['Elsewhere', 'New payment, Search, Copy page link'],
+    ];
+    return [
+      h.example('Right-click demo', [area], { html: false, code: "// shell.js (dashboard pages)\ndocument.addEventListener('contextmenu', (e) => {\n  if (e.shiftKey || e.target.closest('input, textarea, [contenteditable=\"true\"]')) return; // native menu\n  e.preventDefault();\n  Portal.menu.open(anchorAt(e.clientX, e.clientY), itemsFor(e.target));\n});" }),
+      h.section('Items by target', 'Checked in this order; the first match wins. There is no theme item: the theme lives in Settings → Appearance.', [el('div', { className: 'card table-card' }, [el('div', { className: 'table-wrap' }, [el('table', { className: 'table pv-wrap-table' }, [
+        el('thead', {}, [el('tr', {}, ['Right-clicked', 'Items'].map((t) => el('th', { text: t, attrs: { scope: 'col' } })))]),
+        el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c) => el('td', { text: c }))))),
+      ])])])]),
+      h.states(['Table row', 'Copyable value', 'Elsewhere'], [{ label: 'Menu', cells: [
+        staticMenu([{ label: 'Open details', icon: 'arrow-right' }, { label: 'Copy request ID', icon: 'copy', description: 'req_8f3a91c2e7' }, { label: 'Copy row', icon: 'file' }]),
+        staticMenu([{ label: 'Copy', icon: 'copy', description: 'req_8f3a91c2e7' }]),
+        staticMenu([{ label: 'New payment', icon: 'plus' }, { label: 'Search', icon: 'search', description: '⌘K' }, { label: 'Copy page link', icon: 'link' }]),
+      ] }]),
+    ];
   });
 
   /* Skeleton / lazy section -------------------------------------------------------------------- */
@@ -522,17 +639,25 @@
     ];
   });
 
-  /* Progress -------------------------------------------------------------------------------- */
-  page('progress', 'Progress', 'A thin meter for limits and uploads. Always pair it with the numbers.', ['--progress-'], (h) => {
-    const bar = (v) => el('div', { className: 'progress' }, [el('div', { className: 'progress__fill', attrs: { 'data-progress': String(v) } })]);
-    const live = bar(30);
-    const fill = live.firstChild;
-    const step = B('Add 10%', { size: 'sm', icon: 'plus' });
-    step.addEventListener('click', () => { const v = (Number(fill.dataset.progress) + 10) % 110; fill.dataset.progress = String(v); fill.style.setProperty('--value', `${v}%`); });
+  /* Progress and usage meter ------------------------------------------------------------------- */
+  page('progress', 'Progress and usage meter', 'A thin meter for limits and uploads, always paired with the numbers. data-progress sets the fill and the level: green under 75%, orange from 75%, red from 90%.', ['--progress-'], (h) => {
+    const bar = (v) => el('div', { className: 'progress', attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(v), 'aria-label': `${v}% used` } }, [el('div', { className: 'progress__fill', attrs: { 'data-progress': String(v) } })]);
+    const meter = (used, pct) => el('div', { className: 'meter pv-meter' }, [el('div', { className: 'meter__row' }, [el('b', { className: 't-label', text: 'API requests' }), el('span', { text: `${used} of 20.0k` })]), bar(pct)]);
+    const live = meter('6.0k', 30);
+    const fill = live.querySelector('.progress__fill');
+    const step = B('Add 2k requests', { size: 'sm', icon: 'plus' });
+    step.addEventListener('click', () => {
+      const v = (Number(fill.dataset.progress) + 10) % 110;
+      fill.dataset.progress = String(v);
+      live.querySelector('.meter__row span').textContent = `${(v / 5).toFixed(1)}k of 20.0k`;
+      Portal.initComponents(live); // recomputes --value and data-level
+    });
     return [
-      h.example('Meter', [el('div', { className: 'meter' }, [el('div', { className: 'meter__row' }, ['Monthly volume', el('span', { text: '6,600 / 10,000 USD' })]), bar(66)])], { canvasClass: 'pv-narrow' }),
-      h.example('Update', [h.stack(live, h.row(step))], { html: false, canvasClass: 'pv-narrow', code: "fill.style.setProperty('--value', '40%'); // or data-progress=\"40\" before Portal.initComponents()" }),
-      h.states(['0%', '33%', '66%', '100%'], [{ label: 'Progress', cells: [0, 33, 66, 100].map(bar) }]),
+      h.example('Usage meter (sidebar)', [h.stack(live, h.row(step))], { html: false, canvasClass: 'pv-narrow', code: '<div class="progress__fill" data-progress="93"></div>\nPortal.initComponents(scope); // sets --value and data-level="ok|warning|danger"' }),
+      h.states(['OK (under 75%)', 'Warning (75–89%)', 'Danger (90% and above)'], [
+        { label: 'Meter', cells: [meter('12.0k', 60), meter('16.0k', 80), meter('18.6k', 93)] },
+        { label: 'Bar only', cells: [bar(60), bar(80), bar(93)] },
+      ], { note: 'Fill colours come from progress.fill-ok, progress.fill-warning and progress.fill-danger. The numbers beside the label take the warning or danger text colour too.' }),
     ];
   });
 
@@ -558,25 +683,102 @@
     ];
   });
 
+  /* One-time passcodes ------------------------------------------------------------------------- */
+  page('otp', 'One-time passcodes', 'Settings → Security: authenticator app (TOTP) setup, backup codes and the support verification code. Styles live in components/otp.css; the flows in pages/js/settings-otp.js open as pop-ups.', ['--accent-solid', '--bg-sidebar', '--font-size-30'], (h) => {
+    const spaced = (code) => `${code.slice(0, 3)} ${code.slice(3)}`;
+    /** A live code with a countdown bar. The preview uses a made-up code; the app computes real TOTP codes. */
+    const live = ({ period, label, code }) => {
+      const codeEl = el('span', { className: 'otp-live__code u-num' });
+      const bar = el('span', { className: 'otp-live__bar' });
+      const left = el('span', { className: 't-meta' });
+      const box = el('div', { className: 'otp-live' }, [codeEl, el('span', { className: 'otp-live__track' }, [bar]), left]);
+      const host = el('div', {}, [box]);
+      let last = -1;
+      const tick = () => {
+        if (!host.isConnected && last !== -1) { window.clearInterval(timer); return; }
+        const now = Math.floor(Date.now() / 1000);
+        const step = Math.floor(now / period);
+        const s = period - (now % period);
+        if (step !== last) { last = step; codeEl.textContent = spaced(code(step)); Portal.animateSwap(codeEl); }
+        bar.style.setProperty('--left', String(s / period));
+        left.textContent = label(s);
+      };
+      const timer = window.setInterval(tick, 1000);
+      tick();
+      return host;
+    };
+    const fake = (step) => String((step * 7919 + 104729) % 1000000).padStart(6, '0');
+    const totp = live({ period: 30, code: fake, label: (s) => `New code in ${s}s` });
+    const support = live({ period: 300, code: (step) => fake(step * 13), label: (s) => `Expires in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` });
+    const codes = ['k7mq-x2pd', 'r9tb-4hwn', 'a3cv-8sje', 'p6fz-u2gk', 'd8nw-3yqm', 'h2xr-7bct', 'm5ue-9vkp', 'w4js-6dfa', 'b7qn-2zhx', 'f3kt-8mwr'];
+    const key = el('div', { className: 'otp-key' }, [Portal.copyable('JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP', { label: 'Copy setup key' })]);
+    const expired = el('div', { className: 'is-expired' }, [el('div', { className: 'otp-live' }, [el('span', { className: 'otp-live__code u-num', text: '624 499' }), el('span', { className: 'otp-live__track' }, [el('span', { className: 'otp-live__bar pv-bar-empty' })]), el('span', { className: 't-meta', text: 'Expired. Generate a new code.' })])]);
+    return [
+      h.example('Setup steps and key', [h.stack(
+        el('ol', { className: 'otp-steps' }, [
+          el('li', {}, [el('b', { text: 'Add the key to your app. ' }), 'Choose “Enter a setup key”, or open the link on your phone.']),
+          el('li', {}, [el('b', { text: 'Type the 6-digit code ' }), 'your app shows to confirm.']),
+        ]),
+        el('div', { className: 'field' }, [el('span', { className: 'field__label', text: 'Setup key' }), key]),
+      )], { canvasClass: 'pv-narrow' }),
+      h.example('Live code with countdown', [h.row(el('div', { className: 'pv-stack pv-otp' }, [h.label('Authenticator code (30 s)'), totp]), el('div', { className: 'pv-stack pv-otp' }, [h.label('Support verification code (5 min)'), support]))], {
+        html: false, note: 'The bar shrinks with the time left; the code swaps with Portal.animateSwap when it changes. The app shows the authenticator preview during setup only, as a prototype aid.',
+        code: "<div class=\"otp-live\">\n  <span class=\"otp-live__code u-num\">624 499</span>\n  <span class=\"otp-live__track\"><span class=\"otp-live__bar\"></span></span>\n  <span class=\"t-meta\">New code in 12s</span>\n</div>\nbar.style.setProperty('--left', String(secondsLeft / 30)); // 1 → 0",
+      }),
+      h.example('Backup codes', [el('ol', { className: 'otp-codes u-mono' }, codes.map((c) => el('li', { text: c })))], { canvasClass: 'pv-narrow', note: 'Ten single-use codes, shown once, with Download .txt and Copy all in the footer. Generating new codes cancels the old set after a danger confirm.' }),
+      h.states(['Counting down', 'Expired'], [{ label: 'Support code', cells: [
+        el('div', { className: 'otp-live' }, [el('span', { className: 'otp-live__code u-num', text: '624 499' }), el('span', { className: 'otp-live__track' }, [el('span', { className: 'otp-live__bar pv-bar-half' })]), el('span', { className: 't-meta', text: 'Expires in 2:30' })]),
+        expired,
+      ] }], { note: '.is-expired on a parent strikes the code through and greys it.' }),
+    ];
+  });
+
+  /* Scrollbars ----------------------------------------------------------------------------------- */
+  page('scrollbars', 'Scrollbars', 'Thin, rounded, token-coloured scrollbars in every scroll area, on both axes. Set once in foundations/base.css; components never style their own.', ['--scrollbar-'], (h) => [
+    h.example('Scroll areas', [h.row(
+      el('div', { className: 'pv-scroll', attrs: { tabindex: '0', 'aria-label': 'Vertical scroll example' } }, Array.from({ length: 14 }, (_, i) => el('p', { className: 't-meta', text: `payment.status_updated · delivery ${i + 1}` }))),
+      el('div', { className: 'pv-scroll pv-scroll--x', attrs: { tabindex: '0', 'aria-label': 'Horizontal scroll example' } }, [el('span', { className: 'u-mono', text: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F · 0x71C7656EC7ab88b098defB751B7401B5f6d8976F' })]),
+    )], { html: false, note: 'Firefox uses scrollbar-width: thin and scrollbar-color; Chromium and Safari use ::-webkit-scrollbar with a 3px transparent border, so the thumb looks inset.' }),
+    h.section('Rules', null, [h.list([
+      'Wide content (tables, code, state grids, segmented controls, tabs) scrolls inside its own box. The page never scrolls sideways.',
+      'Do not hide scrollbars on content people need to reach. The toolbar’s segmented control on phones is the only exception, and it stays swipeable.',
+      'Change the look with the scrollbar.size, scrollbar.thumb, scrollbar.thumb-hover and scrollbar.track tokens.',
+    ])]),
+  ]);
+
   /* Header and breadcrumbs ------------------------------------------------------------------------- */
-  page('header', 'Header and breadcrumbs', 'The app bar holds breadcrumbs, search (⌘K), the Test mode switch and the primary action. Present on every size.', ['--layout-appbar-height'], (h) => {
+  page('header', 'Header and breadcrumbs', 'The app bar on every page: sidebar toggle, breadcrumbs, search (⌘K), the notifications bell, the Test mode switch and an icon-only “+” for New payment. There is no theme switch here or in the sidebar.', ['--layout-appbar-height'], (h) => {
     const appbar = (current) => el('header', { className: 'appbar pv-appbar' }, [
+      el('button', { className: 'btn btn--ghost btn--icon appbar__toggle', attrs: { type: 'button', 'aria-label': 'Hide sidebar', 'aria-expanded': 'true' } }, [ic('sidebar'), ic('menu')]),
       el('nav', { className: 'crumbs', attrs: { 'aria-label': 'Breadcrumb' } }, [el('a', { className: 'crumbs__parent', text: 'Payments', attrs: { href: '#header' } }), ic('chevron-right'), el('span', { text: current, attrs: { 'aria-current': 'page' } })]),
       el('span', { className: 'appbar__spacer' }),
-      el('button', { className: 'search-trigger', attrs: { type: 'button' } }, [ic('search'), el('span', { text: 'Search payments, pages…' }), el('span', { className: 'kbd', text: '⌘K' })]),
+      el('button', { className: 'search-trigger', attrs: { type: 'button', 'aria-label': 'Search (Ctrl or Command K)' } }, [ic('search'), el('span', { text: 'Search payments, pages…' }), el('span', { className: 'kbd', text: '⌘K' })]),
+      el('button', { className: 'btn btn--ghost btn--icon bell has-unread', attrs: { type: 'button', 'aria-label': 'Notifications, 5 unread' } }, [ic('bell'), el('span', { className: 'bell__count', text: '5' })]),
       envToggle(false),
-      el('button', { className: 'btn btn--primary btn--sm new-payment', attrs: { type: 'button' } }, [ic('plus'), el('span', { text: 'New payment' })]),
+      el('button', { className: 'btn btn--neutral btn--sm btn--icon new-payment', attrs: { type: 'button', 'aria-label': 'New payment' } }, [ic('plus')]),
     ]);
     const bar = appbar('Transactions');
     bar.addEventListener('click', (e) => { if (e.target.closest('a')) e.preventDefault(); const t = e.target.closest('.env-toggle'); if (t) { const on = t.getAttribute('aria-checked') !== 'true'; t.setAttribute('aria-checked', String(on)); t.querySelector('.switch').setAttribute('aria-checked', String(on)); } });
+    const rows = [
+      ['Sidebar toggle', 'Panel icon; collapses the sidebar to icons (saved)', 'Hamburger; opens the sidebar as a drawer'],
+      ['Breadcrumbs', 'Section › page', 'Page only (≤600px)'],
+      ['Search', '240px trigger with ⌘K hint', 'Labelled trigger on tablets, icon only on phones'],
+      ['Bell', 'Opens a panel under the bell', 'Opens a bottom sheet (≤600px)'],
+      ['Test mode', '“Test mode” label and switch', '“Test” label and switch (≤600px)'],
+      ['New payment', 'Icon-only “+” (graphite), opens the Create payment pop-up', 'Same; the pop-up becomes a bottom sheet'],
+    ];
     return [
-      h.example('App bar', [el('div', { className: 'card pv-clip' }, [bar])], { canvasClass: 'pv-flush', note: 'On phones the parent crumb, the search text and the button labels hide.' }),
+      h.example('App bar', [el('div', { className: 'card pv-clip' }, [bar])], { canvasClass: 'pv-flush', note: 'The toggle swaps its panel icon for a hamburger at 860px and below. The “+” is the only Create payment entry point; page headers do not repeat it.' }),
       h.example('Breadcrumbs', [el('nav', { className: 'crumbs', attrs: { 'aria-label': 'Breadcrumb example' } }, [el('a', { className: 'crumbs__parent', text: 'Cards', attrs: { href: '#header' } }), ic('chevron-right'), el('span', { text: 'Card orders', attrs: { 'aria-current': 'page' } })])]),
+      h.section('By screen size', null, [el('div', { className: 'card table-card' }, [el('div', { className: 'table-wrap' }, [el('table', { className: 'table pv-wrap-table' }, [
+        el('thead', {}, [el('tr', {}, ['Item', 'Desktop', 'Phones and tablets'].map((t) => el('th', { text: t, attrs: { scope: 'col' } })))]),
+        el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c) => el('td', { text: c }))))),
+      ])])])]),
     ];
   });
 
   /* Notifications ------------------------------------------------------------------------------ */
-  page('notifications', 'Notifications', 'Header bell that rings while anything is unread. It opens a panel on desktop and a bottom sheet on phones, linked to the full Notifications page.', ['--status-', '--accent-solid'], (h) => {
+  page('notifications', 'Notifications', 'Header bell that rings while anything is unread (and once more on hover). It opens a panel on desktop and a bottom sheet on phones, linked to the full Notifications page. Data and read state come from Portal.notifications.', ['--status-', '--accent-solid'], (h) => {
     const item = (icon, tone, title, text, time, unread) => el('a', { className: `notif notif--compact${unread ? ' is-unread' : ''}`, attrs: { href: '#notifications' } }, [
       el('span', { className: `notif__icon${tone ? ` notif__icon--${tone}` : ''}` }, [ic(icon)]),
       el('span', { className: 'notif__body' }, [el('span', { className: 'notif__title', text: title }), el('span', { className: 'notif__text', text }), el('span', { className: 'notif__time', text: time })]),
@@ -584,7 +786,7 @@
     ]);
     const bell = (n) => el('button', { className: `btn btn--ghost btn--icon bell${n ? ' has-unread' : ''}`, attrs: { type: 'button', 'aria-label': n ? `Notifications, ${n} unread` : 'Notifications' } }, [ic('bell'), n ? el('span', { className: 'bell__count', text: String(n) }) : null]);
     return [
-      h.example('Bell', [h.row(bell(5), bell(0))], { note: 'Rings every few seconds while there is anything unread; the count caps at 9+.' }),
+      h.example('Bell', [h.row(bell(5), bell(0))], { note: 'Rings every few seconds while there is anything unread; the count caps at 9+. Hover a notification row to see its icon pop.', code: "Portal.notifications.unreadCount();      // 5\nPortal.notifications.setRead('ntf_01');  // or setRead(id, false)\nPortal.notifications.markAll();\nPortal.notifications.onChange(render);\nPortal.notificationItem(n, { compact: true }); // one row" }),
       h.example('Panel', [el('div', { className: 'menu notif-panel pv-static' }, [
         el('div', { className: 'notif-panel__head' }, [el('p', { className: 'notif-panel__title', text: 'Notifications' }), Portal.btn('Mark all as read', { variant: 'ghost', size: 'sm' })]),
         el('div', { className: 'notif-panel__body' }, [
@@ -598,11 +800,11 @@
   });
 
   /* Tab bar ------------------------------------------------------------------------------------ */
-  page('tabbar', 'Tab bar (phones)', 'PWA-style bottom navigation on phones: four sections plus More, which opens the full menu. The active tab gets an accent pill.', ['--accent-subtle'], (h) => [
+  page('tabbar', 'Tab bar (phones)', 'PWA-style bottom navigation on phones: Overview, Payments, Cards and Developers, plus More, which opens the full menu. The active tab uses the text colour on a neutral pill, not orange.', ['--bg-selected', '--text-primary'], (h) => [
     h.example('Tab bar', [el('nav', { className: 'tabbar tabbar--static', attrs: { 'aria-label': 'Example sections' } }, [
       ...[['home', 'Overview', true], ['payments', 'Payments'], ['cards', 'Cards'], ['code', 'Developers']].map(([icon, label, on]) => el('a', { className: 'tabbar__item', attrs: { href: '#tabbar', 'aria-current': on ? 'page' : false } }, [ic(icon), el('span', { text: label })])),
       el('button', { className: 'tabbar__item', attrs: { type: 'button' } }, [ic('menu'), el('span', { text: 'More' })]),
-    ])], { note: 'Only rendered below 600px in the app; .tabbar--static shows it here.' }),
+    ])], { note: 'Built by layout.js and shown at 600px and below; .tabbar--static shows it here. The active section comes from the page id; pages outside the four sections highlight More.' }),
   ]);
 
   /* Sidebar nav ---------------------------------------------------------------------------------- */

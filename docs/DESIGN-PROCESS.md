@@ -5,20 +5,21 @@ For the product design team. This records how the current version of Portal was 
 ## Contents
 
 1. [Summary](#1-summary)
-2. [Timeline](#2-timeline)
-3. [Baseline: the old portal](#3-baseline-the-old-portal)
-4. [Principles](#4-principles)
-5. [References and the moodboard](#5-references-and-the-moodboard)
-6. [The design system](#6-the-design-system)
-7. [Feedback rounds](#7-feedback-rounds)
-8. [Key decisions and rationale](#8-key-decisions-and-rationale)
-9. [Old to new, page by page](#9-old-to-new-page-by-page)
-10. [Information architecture](#10-information-architecture)
-11. [UX patterns and why](#11-ux-patterns-and-why)
-12. [Accessibility decisions](#12-accessibility-decisions)
-13. [Responsive decisions](#13-responsive-decisions)
-14. [Open questions](#14-open-questions)
-15. [Next steps for research](#15-next-steps-for-research)
+2. [Current state at a glance](#2-current-state-at-a-glance)
+3. [Timeline](#3-timeline)
+4. [Baseline: the old portal](#4-baseline-the-old-portal)
+5. [Principles](#5-principles)
+6. [References and the moodboard](#6-references-and-the-moodboard)
+7. [The design system](#7-the-design-system)
+8. [Feedback rounds](#8-feedback-rounds)
+9. [Key decisions and rationale](#9-key-decisions-and-rationale)
+10. [Old to new, page by page](#10-old-to-new-page-by-page)
+11. [Information architecture](#11-information-architecture)
+12. [UX patterns and why](#12-ux-patterns-and-why)
+13. [Accessibility decisions](#13-accessibility-decisions)
+14. [Responsive decisions](#14-responsive-decisions)
+15. [Open questions](#15-open-questions)
+16. [Next steps for research](#16-next-steps-for-research)
 
 ---
 
@@ -28,14 +29,29 @@ Portal is the partner dashboard for The Orange Card's payment orchestration plat
 
 The old portal worked, but it was hard to trust in a payments context: three product names, an ambiguous Live/Sandbox state, all-caps text, orange on everything, and metrics without context. The redesign keeps the brand orange, moves to a calm neutral interface inspired by Gumloop's dashboard, and organises the product by task.
 
-The current prototype has 15 dashboard pages plus the original sign-in page, a token-based design system with light and dark themes, and documentation for backend (`docs/API.md`) and frontend (`docs/FRONTEND.md`).
+The current prototype has 16 dashboard pages (the 15 sidebar pages plus Notifications) and the original sign-in page, a token-based design system with light and dark themes and a design system site, and documentation for backend (`docs/API.md`) and frontend (`docs/FRONTEND.md`). It went through nine feedback rounds; section 2 describes where they landed.
 
-## 2. Timeline
+## 2. Current state at a glance
+
+| Area | Today |
+| --- | --- |
+| Colour | Calm neutral interface. Orange appears only on page-header actions (white text), plus small accents: switches, focus rings, sort arrows, unread dots. Every other primary button is graphite with white text |
+| Buttons | Tactile: solid fill, 4px darker lip, 12px radius, bold labels; they sink onto the lip on press. Variants: primary (graphite), header action (orange), neutral (graphite, for Create payment), secondary, ghost, danger |
+| App bar | Sidebar toggle (panel icon on desktop, hamburger at 860px and below), breadcrumbs, search (⌘K), notifications bell, Test mode switch ("Test" on phones), and an icon-only "+" that opens Create payment as a centred pop-up |
+| Sidebar | Navigation, then Invite your team, Settings, Contact support, the API requests meter and the user. No theme switch, no workspace block. Collapses to square icons with tooltips; the state holds between pages |
+| Theme | Settings → Appearance: Light, Dark or System (default) |
+| Tables | Column filters (text, number, date, options) with chips, sort arrows on number and date columns, pagination. On phones and tablets they keep their columns and scroll sideways inside the card |
+| Overlays | Side drawers for details, a centred pop-up for short flows, bottom sheets on phones. Dropdowns, menus and filters open above them |
+| Phones | Bottom tab bar (Overview, Payments, Cards, Developers, More); 16px fields so iOS does not zoom; square icon-only buttons in headers; action menus as sheets; dropdowns under their field |
+| Safety | Confirms for destructive actions, review steps before money moves, a warning before leaving unsaved settings, one-time passcodes (authenticator, backup codes, support code) |
+| Feedback | Toasts, copy check with a "Copied" bubble, usage meter green / orange / red at 75% and 90%, notifications bell and page |
+
+## 3. Timeline
 
 | Step | What happened | Output |
 | --- | --- | --- |
 | 1 | Reviewed the old portal | Screenshots in `Last version design/`, design review in `PROJECT_DESCRIPTION.md` |
-| 2 | Set principles | Seven principles (section 4) |
+| 2 | Set principles | Seven principles (section 5) |
 | 3 | Design tokens v0.1 | Orange brand tokens, contrast note (`archive/v0/`) |
 | 4 | First pass | Single-file Overview prototype with a sidebar (`archive/v0/prototypes/portal-overview.html`); a Figma "Insprations" frame |
 | 5 | Moodboard | About 67 Gumloop screens and Resend login references in Figma, measured |
@@ -43,9 +59,15 @@ The current prototype has 15 dashboard pages plus the original sign-in page, a t
 | 7 | Login decision | The original login (v0.14) kept untouched; references used for internal pages only |
 | 8 | Build-out | Lazy loading with skeletons; all 15 sidebar pages; The Orange Card wordmark |
 | 9 | Feedback round 2 | Header, Test mode switch, bottom sheets, animated buttons, flags, card marks, placeholders |
-| 10 | Feedback round 3 (current) | Orange primary with a lip, header sidebar toggle, custom dropdowns, avatars, column filters, smooth charts, design system site, right-click menu, these docs |
+| 10 | Feedback round 3 | Orange primary with a lip, header sidebar toggle, custom dropdowns, avatars, column filters, smooth charts, design system site, right-click menu, these docs |
+| 11 | Feedback round 4 | Tactile buttons (4px lip, 12px radius), page-header layout, contextual menu, scrollbars, usage meter levels, theme preference |
+| 12 | Feedback round 5 | Orange only in page-header actions, graphite primary, "+" New payment, stable collapsed sidebar, theme only in Settings |
+| 13 | Feedback round 6 | Animated content swaps, sort arrows, Create payment as a pop-up |
+| 14 | Feedback round 7 | Reliable copy, dropdowns above pop-ups, option icons, currency logos |
+| 15 | Feedback round 8 | Mobile and tablet: scrolling tables, tab bar, hamburger, 16px fields, notifications |
+| 16 | Feedback round 9 (current) | Mobile polish, leave guard for unsaved changes, one-time passcodes |
 
-## 3. Baseline: the old portal
+## 4. Baseline: the old portal
 
 The starting point was the existing Partner Portal (portal-dev), captured in November 2026.
 
@@ -85,7 +107,7 @@ The starting point was the existing Partner Portal (portal-dev), captured in Nov
 | Users | Finance and admins not served at all (no reports, no team or security) | Two of four user types have no home |
 | Login | Left half mostly empty | Weak first impression (later decided to keep the login as is, see step 7) |
 
-## 4. Principles
+## 5. Principles
 
 We agreed on seven principles before drawing anything. Every later decision refers back to them.
 
@@ -99,13 +121,13 @@ We agreed on seven principles before drawing anything. Every later decision refe
 | 6 | **Every ID is copyable, every list is searchable** | Copy buttons on all IDs; a search box on every list; ⌘K across the app |
 | 7 | **Destructive actions are confirmed** | They live in overflow menus and open a confirmation that repeats what will happen |
 
-## 5. References and the moodboard
+## 6. References and the moodboard
 
-### 5.1 First pass
+### 6.1 First pass
 
 Before the moodboard we built a single-file Overview prototype with a sidebar to test the principles quickly (now in `archive/v0/prototypes/`), and collected first ideas in a Figma frame named "Insprations". This confirmed the layout (sidebar, page head, KPI row, chart, recent payments) but the visual style was still generic.
 
-### 5.2 The Figma moodboard
+### 6.2 The Figma moodboard
 
 The Figma file `Portal-Dashboard`, page *moodboard*, holds:
 
@@ -128,13 +150,13 @@ The Gumloop website itself was not reachable during the work, so we did not copy
 
 What we kept from Portal rather than the references: the **orange brand accent** and The Orange Card identity.
 
-## 6. The design system
+## 7. The design system
 
-### 6.1 v0.1 tokens
+### 7.1 v0.1 tokens
 
 The first token set (`archive/v0/tokens.json`, `tokens.css`) came from a Figma export. It defined the orange brand (`#FF6F00`) and one important rule: **text on orange must be dark**. Near-black (`#171717`) on orange is 6.42:1; white is 2.79:1 and fails WCAG AA. It also stated that Live/Test and status must never rely on colour alone, and that currencies must not be added together without a defined conversion.
 
-### 6.2 v1.0
+### 7.2 v1.0
 
 | Decision | Rationale |
 | --- | --- |
@@ -147,15 +169,17 @@ The first token set (`archive/v0/tokens.json`, `tokens.css`) came from a Figma e
 | **Strict CSP** and no `innerHTML` | Security is part of the design in a payments product |
 | **Light and dark** from day one | Developers and operations staff often work in dark mode |
 
-### 6.3 Sign-in kept as it was
+### 7.3 Sign-in kept as it was
 
 The user asked to keep the original login (v0.14) untouched. So `pages/login.html` keeps its own design, and the moodboard references were used for internal pages only. Later rounds added only a demo redirect to Overview after sign-in.
 
-### 6.4 The wordmark
+### 7.4 The wordmark
 
 The Orange Card wordmark was rebuilt from Figma as live text: Archivo at 125% width, "THE" above "ORANGE CARD", with a single "O" mark for the collapsed sidebar.
 
-## 7. Feedback rounds
+## 8. Feedback rounds
+
+Rounds are listed in order. Later rounds sometimes reverse earlier decisions (for example orange primary buttons in round 3 became graphite in round 5, and stacked mobile tables became scrolling tables in round 8). Section 2 shows where everything landed.
 
 ### Round 1: build-out
 
@@ -183,7 +207,7 @@ After v1.0 we built the rest of the product:
 | Empty inputs give no hint | **Placeholders everywhere**, with realistic examples |
 | Support form is a whole page | The Support request is now a **pop-up** (drawer) |
 
-### Round 3 (current)
+### Round 3
 
 | Feedback | Change |
 | --- | --- |
@@ -205,7 +229,7 @@ After v1.0 we built the rest of the product:
 | Feedback | Decision |
 | --- | --- |
 | Follow the tactile button reference (coloured fill with a thick darker lip) | All buttons get a 4px lip, a 12px radius and bold labels. Orange is the main action colour. |
-| Gray only for Create payment | A dedicated `btn--neutral` (graphite) is used solely for Create payment and New payment, so the most frequent business action is recognisable everywhere without competing with each screen's orange primary action. |
+| Gray only for Create payment | A dedicated `btn--neutral` (graphite) is used solely for Create payment and New payment, so the most frequent business action is recognisable everywhere without competing with each screen's orange primary action. (Round 5 made every non-header primary graphite too.) |
 | Header layout: elements opposite each other | Page title and description on the left, actions on the right, vertically centred. On phones actions stay opposite the title as square icon buttons. |
 | Icon-only and square buttons on mobile | Icon buttons drop their visible text on phones. Screen readers still announce the label. |
 | Context menu should depend on where you click | The menu is contextual (row, header, value, link, selection, background) and keeps only high-priority actions. Theme switching was removed from it. |
@@ -234,6 +258,15 @@ After v1.0 we built the rest of the product:
 | Sorting by highest or lowest should use an arrow | Number and date columns in every table get a header arrow (↕ / ↑ / ↓) that cycles ascending, descending and original order. |
 | "+" should open a pop-up, not a side panel | Create payment opens as a centred pop-up. On phones it stays a bottom sheet for reachability. |
 
+### Round 7: copy, dropdowns in pop-ups, option icons
+
+| Feedback | Decision |
+| --- | --- |
+| Icon-only copy buttons sometimes did nothing | One shared copy handler for every copy button, with a fallback where the browser blocks the clipboard. Copying inside a table row still never opens the row. |
+| A dropdown inside the Create payment pop-up opened behind it | Dropdown lists, menus and filter popovers open in the browser's top layer, above any pop-up or drawer. |
+| Options are hard to scan | Every dropdown option gets an icon: flags for fiat currencies, the USDT and USDC marks, Visa or Mastercard for issuers, line icons for routes, networks, support topics, roles and report types. |
+| Overview share lists are plain text | Currency logos and route icons beside each share. |
+
 ### Round 8: mobile, tablet and notifications
 
 | Feedback | Decision |
@@ -247,7 +280,7 @@ After v1.0 we built the rest of the product:
 | PWA-style menu | A bottom tab bar on phones (Overview, Payments, Cards, Developers, More) in the existing visual language: neutral surface, hairline border, accent pill for the active tab. |
 | Tablet | Hamburger plus drawer navigation, wider gutters, header search with label, tables scroll inside cards. |
 
-### Round 9: mobile polish, safety and OTP
+### Round 9 (current): mobile polish, safety and OTP
 
 | Feedback | Decision |
 | --- | --- |
@@ -259,16 +292,20 @@ After v1.0 we built the rest of the product:
 | Warn before leaving unsaved changes | Pop-up: Save and leave, Leave without saving, Stay on page. The browser prompt covers reload or close. |
 | OTP section in Settings | One-time passcodes card: authenticator app (TOTP) setup with verification, backup codes, support verification code. |
 
-## 8. Key decisions and rationale
+## 9. Key decisions and rationale
 
 | Decision | Alternatives considered | Why we chose it |
 | --- | --- | --- |
-| One name: **Portal** by The Orange Card | Keep "Digital Asset Center" or "Partner Portal" | One name everywhere removes doubt about where you are. The final brand choice is still open (section 14) |
+| One name: **Portal** by The Orange Card | Keep "Digital Asset Center" or "Partner Portal" | One name everywhere removes doubt about where you are. The final brand choice is still open (section 15) |
 | **Test mode switch** in the header, plus a strip | Separate Sandbox page; environment in the breadcrumb | Matches Stripe, which many developers know. The strip makes Test impossible to miss; Live is the plain default |
 | **No Sandbox page** | Keep it next to Test mode | Test mode and the Docs API explorer cover it without a second way to pay |
 | **Remove the key override** | Hide it behind a flag | It exposed raw keys in the browser. The explorer uses the session in Test mode instead |
-| **Orange primary buttons** with dark text | Black primary buttons (tried during v1.0) | Keeps the brand visible on the one action that matters, at an AA-passing contrast |
-| **Neutral interface**, orange only for primary actions, selection and focus | Orange accents across the UI | Principle 2: data and status stay readable |
+| **Orange only on page-header actions**, with white text; graphite primary buttons everywhere else | Orange primary buttons everywhere with dark text (rounds 3 and 4) | Orange marks the page's one main action and stays rare. White on orange-600 (about 3.3:1) was the requested style, so labels are bold; it is a known contrast trade-off |
+| **Neutral interface**, orange only for header actions and small accents | Orange accents across the UI | Principle 2: data and status stay readable |
+| **One "+" for New payment** in the app bar, opening a pop-up | A Create payment button in every page header; a side drawer | Always reachable without repeating it; a pop-up suits a short, focused form |
+| **Theme in Settings → Appearance** (Light, Dark, System) | A switch in the sidebar | One clear place; System follows the device by default |
+| **Tables scroll sideways on phones** | Stacked label and value rows (rounds 2–7) | Columns stay comparable, and filters and sorting work the same at every size |
+| **Tab bar on phones** | Only the hamburger menu | The four main sections are one tap away, like an installed app |
 | **Drawers for details** instead of detail pages | Separate receipt page | The list keeps its filters and scroll; investigation is faster |
 | **Issuers as filters**, plus one Issuers page for connection status | One page per issuer | Principle 5. The Issuers page turns the old dead ends into a fix: it explains the missing `CARDS` scope and links to create a key with that scope |
 | **Overflow menus** for row actions | Buttons per row | One menu replaces four buttons; Delete moves away from the pointer and is confirmed |
@@ -281,10 +318,11 @@ After v1.0 we built the rest of the product:
 | **No shadows** | Elevation shadows | Cleaner in dark mode; borders carry the structure |
 | **Lazy sections with skeletons** | Full-page spinner | Shows structure at once; sections load independently and fail independently |
 | **Custom dropdowns over native selects** | Native selects | Visual consistency in both themes; the native select stays underneath for forms and accessibility |
-| **Right-click menu** | Browser default | Quick access to copy and open actions on IDs and rows; Shift + right-click still opens the browser menu, and inputs keep it |
+| **Contextual right-click menu** | Browser default; one fixed menu | Only the actions that fit what was clicked (row, header, value, link, selection, background); Shift + right-click still opens the browser menu, and inputs keep it |
+| **Ask before leaving unsaved changes** | Silently discard; autosave | Settings changes are deliberate; a pop-up offers Save and leave, Leave without saving or Stay |
 | **Static HTML prototype, no framework** | React prototype | Anyone can open and review it; the production team chooses the framework later |
 
-## 9. Old to new, page by page
+## 10. Old to new, page by page
 
 | Old page | New location | What changed |
 | --- | --- | --- |
@@ -292,7 +330,7 @@ After v1.0 we built the rest of the product:
 | Merchant overview | Home → Overview | Range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter |
 | Transactions | Payments → Transactions | Request ID first and copyable; search by request ID, reference, email or provider reference; status segments with counts; route, method and date filters; column filters; right-aligned amounts with currency; pagination; CSV export |
 | Receipt ("Status lookup") | Payment drawer on Transactions | Timeline, failure reason, amounts with fee and net, provider reference, webhooks sent, raw response, copy buttons, refund, cancel, "Ask support" for failures |
-| Payments (Sandbox) | Removed | Replaced by the Test mode switch, the header's New payment drawer and the Docs API explorer (Test only) |
+| Payments (Sandbox) | Removed | Replaced by the Test mode switch, the app bar's New payment pop-up and the Docs API explorer (Test only) |
 | — | Payments → Payouts | New: balances, approval queue, payout timeline, new payout with address validation and network fees, approve, reject, cancel |
 | — | Payments → Refunds | New: refund history, KPIs, refund-a-payment flow |
 | Card program → Axys | Cards → Cardholders, Card orders (issuer as a filter) | Real lists instead of a locked screen |
@@ -308,15 +346,17 @@ After v1.0 we built the rest of the product:
 | — | Developers → Event logs | New: API request log with masked keys and live tail; events with delivery status |
 | API documentation | Developers → Docs | Go-live checklist, offerings table, guides, code tabs (cURL, Node, Python, signature check), API explorer in Test mode |
 | — | Team ("Invite your team") | New: members, roles, invites, permissions matrix |
-| — | Settings | New: organization, security (2FA, session timeout, IP allowlist, sessions), checkout redirects, notifications, close account |
+| — | Settings | New: organization, security (2FA requirement, session timeout, IP allowlist, one-time passcodes, sessions), checkout redirects, notifications, appearance (Light, Dark, System), close account; warns before leaving unsaved changes |
+| — | Notifications | New: bell with unread count in the app bar, panel or sheet with the latest items, full page with filters, mark read or unread, delete |
 | — | Contact support | New: request form as a drawer, tickets with threads, system status, contacts |
-| — | Header | New: sidebar toggle, breadcrumbs, search (⌘K), Test mode switch, New payment |
+| — | Header | New: sidebar toggle, breadcrumbs, search (⌘K), notifications bell, Test mode switch, icon-only "+" New payment (pop-up) |
+| — | Phone tab bar | New: Overview, Payments, Cards, Developers, More |
 
-## 10. Information architecture
+## 11. Information architecture
 
 ```mermaid
 graph TD
-  Shell["Portal shell<br/>Sidebar toggle · Breadcrumbs · Search ⌘K · Test mode · New payment"]
+  Shell["Portal shell<br/>Sidebar toggle · Breadcrumbs · Search ⌘K · Bell · Test mode · + New payment"]
 
   Shell --> Overview[Overview]
 
@@ -343,7 +383,8 @@ graph TD
 
   Shell --> Footer[Sidebar footer]
   Footer --> Team[Invite your team]
-  Footer --> Settings[Settings<br/>organization · security · checkout · notifications]
+  Footer --> Settings[Settings<br/>organization · security · checkout · notifications · appearance]
+  Shell --> Notifs[Notifications<br/>bell panel · full page]
   Footer --> Support[Contact support]
 
   Access[Account access, outside the shell] --> SignIn[Sign in · 2FA · OAuth · reset · accept invite]
@@ -358,14 +399,15 @@ graph TD
 
 Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
 
-- **Home** has only Overview. "Getting started" became the go-live checklist on Docs; Alerts became notification rules in Settings.
+- **Home** has only Overview. "Getting started" became the go-live checklist on Docs; Alerts became notification rules in Settings, delivered to the bell and the Notifications page.
+- **Phones** get a bottom tab bar with the four main sections; everything else is under More.
 - **Payment detail** is a drawer, not a page.
 - **Balances** sit on the Payouts page rather than as a separate page.
 - **Cards** and the program overview are covered by Cardholders (cards in the profile drawer) and Issuers.
 - **API explorer** is part of Docs.
 - **Team** is in the sidebar footer as "Invite your team", to encourage adding colleagues.
 
-## 11. UX patterns and why
+## 12. UX patterns and why
 
 | Pattern | Where | Why |
 | --- | --- | --- |
@@ -375,10 +417,14 @@ Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
 | **Review step before money moves** | Create payment, refund, payout, card order | Shows amount, currency, destination, fee and environment before submitting |
 | **Confirm with details** | Every destructive action | Repeats the object and the effect ("Requests using this key will fail immediately"); focus starts on Cancel |
 | **Overflow menus** | Table rows | Less noise; destructive items at the bottom, in red |
-| **Drawers** | All details and create flows | Keep context; deep links reopen them (`?payment=req_…`) |
-| **Bottom sheets** | Phones | Reachable with a thumb; drag to close |
+| **Drawers** | Details and longer create flows | Keep context; deep links reopen them (`?payment=req_…`) |
+| **Pop-up** | Create payment, OTP setup, backup codes, support code | Short focused tasks in the centre of the screen |
+| **Bottom sheets** | Drawers, pop-ups, dialogs and action menus on phones | Reachable with a thumb; drag to close. Dropdowns stay under their field |
 | **Segmented filters with counts** | Status filters | Show the shape of the data before clicking |
 | **Column filters with chips** | Tables | Precise questions ("amounts over 100 last week") without a query language; chips show what is active and remove with one click |
+| **Sort arrows** | Number and date columns | ↕ / ↑ / ↓ shows the order at a glance; a third click restores the default |
+| **Horizontal table scroll** | Phones and tablets | Columns stay aligned and comparable; the page itself never scrolls sideways |
+| **Option icons** | Dropdowns | Flags, coin marks, card networks and topic icons make long lists faster to scan |
 | **Copyable IDs** | Everywhere | Principle 6. IDs are what support and developers paste |
 | **⌘K search** | Everywhere | Paste any ID and jump to it |
 | **Timelines** | Payments, payouts, refunds, card orders, cardholders | Answer "what happened and when" in one place |
@@ -388,18 +434,22 @@ Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
 | **Skeletons** | Every data section | Shows the layout at once; no layout jump |
 | **Inline section errors with Try again** | Every lazy section | One failing section does not break the page |
 | **Reveal-once secrets** | API keys, new webhook endpoints | Security by default |
-| **Save bar** | Settings | One save for all tabs; clear unsaved state; discard option |
+| **Save bar and leave guard** | Settings | One save for all tabs; clear unsaved state; discard option; a warning before leaving with unsaved changes |
+| **Notifications bell** | App bar, every page | Problems that need action (approvals, failing endpoints, quota) find the user |
+| **Usage meter levels** | Sidebar | Green, orange at 75%, red at 90%: a warning before requests are refused |
+| **Animated content swaps** | Drawer steps, tables, tabs, explorer | A short fade-and-rise shows that content changed in place |
 | **Placeholders with real examples** | All inputs | Show the format (`ORD-10493`, `25.00`, `TQn9Y…`) |
 | **Validation on submit with specific messages** | All forms | Less noise while typing; messages say how to fix it |
 | **Toasts for success** | After actions | Quiet confirmation; errors stay inline |
-| **Tactile buttons** | Primary and danger buttons | The lip makes the main action feel physical and obvious |
-| **Right-click menu** | Dashboard pages | Fast copy and open actions for power users |
+| **Tactile buttons** | Every button except ghost | The lip makes actions feel physical and obvious |
+| **Contextual right-click menu** | Dashboard pages | Fast copy, open and filter actions for power users, fitted to what was clicked |
+| **Phone tab bar** | Phones | Main sections one tap away; More opens the full menu |
 | **Payout approval by a second person** | Payouts | Four-eyes check on large irreversible transfers |
 | **Go-live checklist** | Docs | Turns onboarding into four concrete steps |
 
-## 12. Accessibility decisions
+## 13. Accessibility decisions
 
-- **Contrast**: dark text on orange (about 6.4:1). Status colours have text badges, so colour is never the only signal. Both themes target WCAG 2.1 AA.
+- **Contrast**: graphite buttons with white text pass AA. Page-header actions use white on orange-600 (about 3.3:1) as requested, with bold labels; this is below AA for small text and is the one known exception. Status colours have text badges, so colour is never the only signal. Both themes target WCAG 2.1 AA.
 - **Sentence case** improves readability for everyone, including people with dyslexia.
 - **Keyboard**: every control is reachable with Tab; segmented controls, tabs, menus, the custom dropdown and the chart scrubber work with arrow keys; Esc closes every overlay.
 - **Native `<dialog>`** for drawers, confirms and the palette, so focus is trapped and returns to the opener.
@@ -408,23 +458,27 @@ Differences from the IA proposed in `PROJECT_DESCRIPTION.md`:
 - **Live regions**: toasts are polite; section errors use `role="alert"`; loading sections use `aria-busy`.
 - **Charts** have a text readout and keyboard scrubbing.
 - **Tooltips** on the collapsed sidebar appear on focus as well as hover.
+- **Icon-only buttons** on phones keep their text for screen readers; the "+" is "New payment" and the bell reads its unread count.
+- **Sortable headers** announce their order with `aria-sort`.
+- **No zoom surprise**: fields use 16px text on phones.
 - **Reduced motion** turns off count-ups, chart drawing, slides and shimmer.
 - **Flags** have accessible country names, or are hidden when the text already names the country.
 
 Not yet verified: a full screen reader pass (VoiceOver, NVDA) and an automated axe scan.
 
-## 13. Responsive decisions
+## 14. Responsive decisions
 
 | Width | Behaviour | Why |
 | --- | --- | --- |
-| > 1100px | Full layout, KPI rows, two-column grids | Desktop is the main context for operations and finance |
-| ≤ 1100px | KPI strips and grids stack | Avoid cramped numbers |
-| ≤ 860px | Sidebar becomes a drawer opened from the header toggle | One toggle in the same place at every size |
-| ≤ 600px | Drawers become bottom sheets; tables become labelled stacked rows; column filters open in a sheet | Thumb reach; no sideways scrolling |
+| > 1100px | Full layout, KPI rows, two-column grids; the sidebar can collapse to icons | Desktop is the main context for operations and finance |
+| ≤ 1100px | KPI strips wrap, grids stack | Avoid cramped numbers |
+| ≤ 860px | Sidebar becomes a drawer opened from a hamburger in the app bar; tables keep their columns and scroll sideways inside their card; the current menu item uses the text colour, not orange | One toggle in the same place at every size; columns stay comparable |
+| 601–860px | Wider gutters; search keeps its label | Tablets have room for it |
+| ≤ 600px | Tab bar at the bottom; drawers, pop-ups and dialogs become bottom sheets; action menus dock to the bottom while dropdowns stay under their field; 16px fields; square icon-only buttons in headers; "Test" label on the switch | Thumb reach; no input zoom; the header fits one row |
 
-Rules: no horizontal page scroll at 390px; long values wrap or truncate with an ellipsis and stay copyable; the header keeps search, Test mode and New payment reachable on phones.
+Rules: no horizontal page scroll at 390px (tables, code and tabs scroll inside themselves); long values wrap or truncate with an ellipsis and stay copyable; the header keeps search, the bell, Test mode and New payment reachable on phones.
 
-## 14. Open questions
+## 15. Open questions
 
 From `PROJECT_DESCRIPTION.md` and the work since:
 
@@ -434,13 +488,14 @@ From `PROJECT_DESCRIPTION.md` and the work since:
 4. **Design system ownership.** Should Portal follow The Orange Card design system, or have its own neutral identity (for example "Digital Asset Center")? Today it uses The Orange Card wordmark and orange accent on a neutral, Gumloop-inspired system. Who owns the tokens going forward?
 5. **Login.** The original login is kept unchanged. Should it move onto the design system later?
 6. **Payout threshold.** Is 1,000 per payout the right threshold, and should it be configurable?
-7. **Alerts.** Where do in-app alerts appear (the bell is in the icon set but not built)?
+7. **Alerts.** The bell and Notifications page are built with sample data. Which events should notify, and should notifications also go by email or push?
+8. **Header contrast.** White on orange-600 is below AA for small text. Keep it, darken the orange, or switch to dark text?
 
-## 15. Next steps for research
+## 16. Next steps for research
 
 | Study | Method | Participants | Questions |
 | --- | --- | --- | --- |
-| **Column filters** | Moderated usability test on the prototype, 5–6 sessions | Operations and support staff | Do people find the header filter button? Do they understand text contains vs options vs ranges? Do chips make active filters clear? How do they combine toolbar and column filters? On phones, is the "Filter columns" sheet found? |
+| **Column filters** | Moderated usability test on the prototype, 5–6 sessions | Operations and support staff | Do people find the header filter button? Do they understand text contains vs options vs ranges? Do chips make active filters clear? How do they combine toolbar and column filters? On phones, do people discover that tables scroll sideways, and are header filters easy to tap? |
 | **Payout approval** | Task-based test plus interviews | Finance staff and admins | Is it clear why a payout waits? Do requesters understand they cannot approve their own? Is the confirmation information (destination, network, fee, recipient gets) enough to approve safely? Is 1,000 the right threshold? |
 | **Go-live checklist** | Unmoderated test with think-aloud, then a first-click test | Developers new to the platform | Can a developer complete the four steps without help? Is "Request go-live" understood as a review, not an instant switch? What is missing (for example, which test cases the reviewer checks)? |
 | **Test mode** | Observation during the above tests | All | Do people always know which mode they are in? Does the strip get noticed? |

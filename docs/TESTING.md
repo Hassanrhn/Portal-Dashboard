@@ -3,17 +3,24 @@
 These pages are static, so a headless browser is enough to check them. Chromium and Playwright must be installed (`npm i -D playwright`, then `npx playwright install chromium`).
 
 ```bash
-node tools/check-page.js "$PWD/pages/transactions.html" /tmp/tx shot dark shot mobile
+node tools/check-page.js "$PWD/pages/transactions.html" /tmp/tx shot dark shot
+node tools/check-page.js "$PWD/pages/transactions.html" /tmp/tx-m mobile shot
 ```
 
-- The script prints `no errors`, or each console error or CSP violation.
+```bash
+node tools/check-page.js "$PWD/design-system/preview/index.html#otp" /tmp/ds dark   # design system pages by hash
+node tools/check-page.js "$PWD/pages/settings.html" /tmp/st 'click:#tab-security'  # click through before the shot
+node tools/check-overflow.js                                                       # 390px overflow on all 16 dashboard pages
+```
+
+- The script prints `no errors`, or each console error, warning or CSP violation.
 - It writes `/tmp/tx-0.png`, `/tmp/tx-1.png` and so on: one for each `shot`, plus the final state.
 - Actions run in order:
   - `dark` switches the theme
   - `click:<css selector>` clicks an element
   - `type:<selector>=<text>` fills a field
   - `wait:<ms>` pauses
-  - `mobile` (first argument only) uses an iPhone 13 viewport
+  - `mobile` (anywhere in the list) uses an iPhone 13 viewport from the start
   - `full` captures the full page
 
 Check before you push:

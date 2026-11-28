@@ -31,13 +31,16 @@ Every example below is taken from the sample data shapes in the prototype. Field
    - [8.15 Settings](#815-settings)
    - [8.16 Support and system status](#816-support-and-system-status)
    - [8.17 Search](#817-search)
+   - [8.18 User preferences](#818-user-preferences)
+   - [8.19 Notifications](#819-notifications)
+   - [8.20 Two-factor and one-time passcodes](#820-two-factor-and-one-time-passcodes)
 9. [Webhook events](#9-webhook-events)
 10. [Webhook signatures](#10-webhook-signatures)
 11. [Validation rules](#11-validation-rules)
 12. [Security requirements](#12-security-requirements)
 13. [Audit log](#13-audit-log)
 14. [Endpoint summary](#14-endpoint-summary)
-15. [Open questions for the backend](#15-open-questions-for-the-backend)
+15. [Open questions and proposals for sign-off](#15-open-questions-and-proposals-for-sign-off)
 16. [Replacing the sample data](#16-replacing-the-sample-data)
 
 ---
@@ -225,38 +228,41 @@ Toolbar filters map to plain query parameters. Every list accepts:
 | --- | --- | --- |
 | `q` | Free search across the IDs and text columns of that list (contains, case-insensitive, up to 80 characters) | `q=ORD-10489` |
 | `status` | One or more statuses, comma-separated | `status=failed,pending` |
-| `created[gte]`, `created[lte]` | Date range | `created[gte]=2026-10-28T00:00:00Z` |
-| `range` | Shortcut for the toolbar date select: `7d`, `30d`, `90d`, `all` | `range=30d` |
+| `created_from`, `created_to` | Date range, inclusive | `created_from=2026-10-28&created_to=2026-11-27` |
+| `range` | Shortcut for the toolbar date select: `7d`, `30d`, `90d`, `all`. Ignored when `created_from` or `created_to` is sent | `range=30d` |
 
 Each list adds its own named filters (for example `route`, `method`, `issuer`, `kyc`, `type`, `env`), listed with each endpoint.
 
 ### 4.3 Column filters
 
-Table headers in the dashboard have column filters. Each column filter maps to a query parameter on the field, with an operator in brackets:
+Every table header in the dashboard has a column filter of one of four types. Each maps to flat query parameters named after the field:
 
-| Column type | Operators | Example |
+| Column type | Parameters | Example |
 | --- | --- | --- |
-| Text | `[contains]` (case-insensitive) | `customer[contains]=ava@` |
-| Number or money | `[gte]`, `[lte]` (min and max, inclusive, decimal strings) | `amount[gte]=10.00&amount[lte]=100.00` |
-| Date | `[gte]`, `[lte]` (from and to, ISO 8601 or `YYYY-MM-DD`, inclusive) | `created[gte]=2026-11-01&created[lte]=2026-11-26` |
-| Options | `[in]`, comma-separated | `currency[in]=USD,USDC` |
+| Text ("Contains") | `<field>_contains` (case-insensitive) | `customer_contains=ava@` |
+| Number or money (min and max) | `<field>_min`, `<field>_max` (inclusive, decimal strings) | `amount_min=10.00&amount_max=100.00` |
+| Date (from and to, with presets Today, Last 7 days, Last 30 days) | `<field>_from`, `<field>_to` (inclusive; `YYYY-MM-DD` means the whole UTC day, or a full ISO 8601 time) | `created_from=2026-11-01&created_to=2026-11-26` |
+| Options (checkboxes) | `<field>` with several values, comma-separated. Repeating the parameter (`currency=USD&currency=USDC`) means the same | `currency=USD,USDC` |
 
 Rules:
 
-- Filters combine with AND. Options inside one `[in]` combine with OR.
-- Values are URL-encoded. A `[contains]` value is matched literally; the server escapes `%` and `_` before using it in SQL `LIKE`.
+- Different filters combine with AND. Values inside one options filter combine with OR.
+- Either end of a range may be left out (`amount_min=100` alone means 100 and above). A `_min` greater than its `_max`, or a `_from` after its `_to`, fails with `400 INVALID_FILTER`.
+- Values are URL-encoded. A `_contains` value is matched literally; the server escapes `%` and `_` before using it in SQL `LIKE`.
 - Money comparisons ignore currency unless `currency` is also filtered. The dashboard shows a hint when the user filters an amount across several currencies.
-- Unknown fields or operators fail with `400 INVALID_FILTER` and name the parameter, so filter bugs are caught early.
-- The filterable fields for each list are listed with its endpoint.
+- Unknown parameters fail with `400 INVALID_FILTER` and name the parameter, so filter bugs are caught early.
+- The options checkboxes show a count per value with the other filters applied. Return them in `facets` when the request asks for them (`facets=route,status`): `"facets": { "route": { "Crossmint": 21, "ForumPay": 12 } }`.
+- The filterable fields for each list are listed with its endpoint. Earlier drafts of this spec used bracket operators (`amount[gte]`); the flat names above replace them.
 
 ### 4.4 Sorting
 
 ```http
 GET /payments?sort=-created
 GET /payments?sort=amount
+GET /payments?sort=-amount&status=paid&amount_min=100
 ```
 
-`sort` takes one field. A leading `-` means descending. Default is `-created` on every list. Sortable fields are listed with each endpoint. Cursor pagination stays stable under any sort (the server adds the ID as a tie-breaker).
+`sort` takes one field. A leading `-` means descending. Default is `-created` on every list. The dashboard shows a sort arrow on every number and date column (↕ unsorted, ↑ `sort=amount`, ↓ `sort=-amount`; a third click goes back to the default). Sortable fields are listed with each endpoint. Cursor pagination stays stable under any sort (the server adds the ID as a tie-breaker).
 
 ## 5. Errors and rate limits
 
@@ -311,7 +317,9 @@ Every error has the same shape:
 | 422 | `OFFERING_UNAVAILABLE` | Offering not enabled for this partner, or wrong action |
 | 422 | `CARDHOLDER_NOT_VERIFIED` | Card order for a cardholder without verified KYC |
 | 422 | `INVALID_ADDRESS` | Wallet address does not match the network |
+| 422 | `INVALID_CODE` | Wrong or expired one-time passcode (TOTP verify, support code) |
 | 429 | `RATE_LIMITED` | See below |
+| 429 | `QUOTA_EXCEEDED` | Monthly API request quota used up (`GET /me/usage`) |
 | 500 | `INTERNAL_ERROR` | Unexpected server error |
 | 502 | `PROVIDER_UNAVAILABLE` | Crossmint, ForumPay, rail or issuer did not answer |
 | 503 | `SERVICE_UNAVAILABLE` | Maintenance or overload |
@@ -326,11 +334,11 @@ Every error has the same shape:
 | Sign-in, 2FA, password reset | 5 attempts per 15 minutes per account and per IP |
 | Exports | 5 export jobs at a time per organization |
 
-Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). A `429` adds `Retry-After`. The sidebar meter "API requests 18.6k of 20.0k" reads the monthly quota from `GET /me/usage`. The UI turns it amber from 75% and red from 90%, so the response should return `used` and `limit` as integers; thresholds stay client-side (see [8.1](#81-current-user-and-auth)).
+Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds). A `429` adds `Retry-After`. The sidebar meter "API requests 18.6k of 20.0k" reads the monthly quota from `GET /me/usage`. The meter is green under 75%, orange from 75% and red from 90%. The response returns `used` and `limit` as integers plus an optional `level`; see [8.1](#81-current-user-and-auth) for the thresholds.
 
 ## 6. Test and Live environments
 
-The dashboard has a Test mode switch in the header. Test and Live are separate on the server, not just a flag on records:
+The dashboard has a Test mode switch in the app bar ("Test" on phones). Test and Live are separate on the server, not just a flag on records:
 
 - **Separate keys:** `pk_test_…` keys only reach Test data; `pk_live_…` keys only reach Live data.
 - **Separate data:** payments, refunds, payouts, cardholders, cards, orders, webhooks, events, logs, exports and balances exist per environment. An ID from one environment returns `404` in the other.
@@ -470,11 +478,22 @@ Session.
 
 #### `GET /me/usage`
 
-Session. Feeds the sidebar meter.
+Session. Feeds the sidebar meter ("API requests, 18.6k of 20.0k").
 
 ```json
-{ "period": "2026-11", "apiRequests": { "used": 13300, "limit": 20000 } }
+{ "period": "2026-11", "resetsAt": "2026-12-01T00:00:00Z", "apiRequests": { "used": 18600, "limit": 20000, "level": "danger" } }
 ```
+
+Usage thresholds:
+
+| `level` | Share of `limit` used | Meter colour |
+| --- | --- | --- |
+| `ok` | Under 75% | Green |
+| `warning` | 75% to under 90% | Orange |
+| `danger` | 90% and above | Red |
+
+- `level` is optional; the dashboard computes the same thresholds from `used` and `limit` if it is missing. Sending it keeps the thresholds in one place (proposal).
+- Crossing 75% and 90% creates a notification (`usage.threshold`, section 8.19) once per period. At 100% requests fail with `429 QUOTA_EXCEEDED`.
 
 ### 8.2 Overview
 
@@ -543,7 +562,7 @@ Uses `GET /payments?limit=7&sort=-created` (section 8.3) with the status filter 
 
 ### 8.3 Payments
 
-Page: `transactions.html`, the payment drawer, the "New payment" button in the header (`pages/js/create-payment.js`), Overview recent payments. Data file: `pages/js/data/payments.js`.
+Page: `transactions.html`, the payment drawer, the "+" New payment button in the app bar (`pages/js/create-payment.js`), Overview recent payments. Data file: `pages/js/data/payments.js`.
 
 #### Payment object
 
@@ -596,7 +615,7 @@ Key (`payments`) + session. Permission `payments:read`.
 | `route` | `Crossmint`, `ForumPay`, `Blockchain rail` |
 | `method` | `FIAT_CARD`, `CRYPTO` |
 | `range` | `7d`, `30d` (default in UI), `90d`, `all` |
-| Column filters | `requestId[contains]`, `referenceId[contains]`, `customer[contains]`, `route[in]`, `status[in]`, `amount[gte|lte]`, `currency[in]`, `created[gte|lte]` |
+| Column filters | `requestId_contains`, `referenceId_contains`, `customer_contains`, `route`, `status`, `amount_min`, `amount_max`, `currency`, `created_from`, `created_to` |
 | `sort` | `created`, `amount` |
 
 Returns the list envelope with `counts` per status.
@@ -605,11 +624,25 @@ Returns the list envelope with `counts` per status.
 
 Key + session. Returns the payment object. Used by the drawer, deep links (`transactions.html?payment=req_…`) and the API explorer.
 
+#### Create payment flow (dashboard)
+
+The app bar's "+" opens a Create payment pop-up on every page (a bottom sheet on phones). It has three steps:
+
+| Step | What the user sees | API |
+| --- | --- | --- |
+| 1. Details | Offering cards (label, provider, next step, currencies, minimum), amount, currency (only those the offering accepts), your reference, optional customer email and description. In Live mode a note says this creates a real payment request | `GET /offerings` fills the cards, currencies and minimums |
+| 2. Review | Amount and currency, offering ID, provider, method, reference, customer, environment (Test or Live) and the next step. The button reads "Create 25.00 USD" | None |
+| 3. Created | Request ID and payment link (both copyable), status Pending, amount and reference. Links to Transactions | `POST /payments` with `Portal-Environment` and an `Idempotency-Key` generated when the review step opens, so a double click or retry cannot create two payments |
+
+- Validation on Review mirrors [section 11](#11-validation-rules). Server errors with a `field` show under that field after the pop-up returns to step 1; others show as a note in the pop-up.
+- The dashboard does not send `requestId`; the server generates it (the prototype makes one up only for the demo).
+- After creating, the dashboard reloads the Transactions list if it is open and shows the toast "Payment created". The status changes through `payment.status_updated` webhooks.
+
 #### `POST /payments`
 
-Key (`payments`) + session. Permission `payments:write`. `Idempotency-Key` recommended.
+Key (`payments`) + session. Permission `payments:write`. `Idempotency-Key` recommended (required for session calls from the dashboard).
 
-Request (from the create payment drawer and the API explorer sample):
+Request (from the create payment pop-up and the API explorer sample):
 
 ```json
 {
@@ -708,7 +741,7 @@ Key (`payments`) + session. Permission `payments:read`.
 | --- | --- |
 | `q` | Contains on `refundId`, `requestId`, `referenceId` |
 | `status` | `succeeded`, `pending`, `failed` |
-| Column filters | `reason[in]`, `amount[gte|lte]`, `currency[in]`, `created[gte|lte]` |
+| Column filters | `reason`, `amount_min`, `amount_max`, `currency`, `created_from`, `created_to` |
 | `sort` | `created`, `amount` |
 
 The KPI strip on Refunds (refunded total, pending, failed) can be derived from `counts` plus `GET /refunds/summary?range=30d`:
@@ -824,7 +857,7 @@ Key + session. Permission `payouts:read`.
 | `q` | Contains on `payoutId`, `reference`, `address`, `txHash` |
 | `status` | `awaiting_approval`, `processing`, `paid`, `failed`, `cancelled` |
 | `currency` | `USDT`, `USDC` |
-| Column filters | `network[in]`, `amount[gte|lte]`, `created[gte|lte]`, `requestedBy[contains]` |
+| Column filters | `network`, `amount_min`, `amount_max`, `created_from`, `created_to`, `requestedBy_contains` |
 | `sort` | `created`, `amount` |
 
 #### `GET /payouts/{payoutId}`
@@ -922,7 +955,7 @@ Key (`cards`) + session. Permission `cards:read`.
 | `q` | Contains on name, email, phone, `cardholderId` |
 | `issuer` | `Axys`, `Hypercard`, `Interlace` |
 | `kyc` | `verified`, `pending`, `rejected` (UI segments) |
-| Column filters | `country[in]`, `status[in]`, `cardCount[gte|lte]`, `created[gte|lte]` |
+| Column filters | `country`, `status`, `cardCount_min`, `cardCount_max`, `created_from`, `created_to` |
 | `sort` | `created`, `lastName` |
 
 The KPI strip (total, verified, pending, rejected) uses `counts`.
@@ -1010,7 +1043,7 @@ Key (`cards`) + session. Permission `cards:read`.
 | `status` | `requested`, `processing`, `shipped`, `active`, `failed`, `cancelled` |
 | `issuer` | Issuer name |
 | `type` | `virtual`, `physical` |
-| Column filters | `currency[in]`, `created[gte|lte]` |
+| Column filters | `currency`, `created_from`, `created_to` |
 | `sort` | `created` |
 
 The list includes `cardholder: { "name", "email" }` per row so the table needs one call.
@@ -1201,7 +1234,7 @@ Settlement batch object:
 
 | Method and path | Permission | Notes |
 | --- | --- | --- |
-| `GET /reports/settlements` | `reports:read` | Filters: `provider`, `status`, `settled[gte|lte]`, `difference[gte|lte]` |
+| `GET /reports/settlements` | `reports:read` | Filters: `provider`, `status`, `settled_from`, `settled_to`, `difference_min`, `difference_max` |
 | `GET /reports/settlements/summary?range=7d` | `reports:read` | KPI strip: matched count, mismatched count, open difference per currency |
 | `GET /reports/settlements/{batchId}` | `reports:read` | |
 | `POST /reports/settlements/{batchId}/resolve` | `reports:write` | Body `{ "note": "Credited in next batch" }`; status becomes `RESOLVED` |
@@ -1322,7 +1355,7 @@ Limits: at most 10 endpoints per environment; at most 5 delivery attempts with b
 | `DELETE /webhooks/{endpointId}` | Stops all deliveries permanently. `204` |
 | `POST /webhooks/{endpointId}/secret/reveal` | Recent auth. Returns `{ "secret": "whsec_…" }`. The dashboard shows it for 10 seconds, then masks it again |
 | `POST /webhooks/{endpointId}/secret/rotate` | Recent auth. Returns the new secret. Deliveries are signed with both the old and new secret for 24 hours |
-| `GET /webhooks/{endpointId}/deliveries` | Filters: `status` (`delivered`, `retrying`, `dead`), `event[in]`, `created[gte|lte]` |
+| `GET /webhooks/{endpointId}/deliveries` | Filters: `status` (`delivered`, `retrying`, `dead`), `event`, `created_from`, `created_to` |
 | `GET /webhooks/deliveries/{deliveryId}` | Delivery with request headers, payload, response status, response body (first 4 KB) and attempt history |
 | `POST /webhooks/deliveries/{deliveryId}/retry` | Resends now. Allowed for `RETRYING` and `DEAD` |
 | `POST /webhooks/{endpointId}/test` | Body `{ "event": "payment.status_updated" }`. Sends a sample payload marked `"test": true` and returns the delivery |
@@ -1379,10 +1412,10 @@ Page: `event-logs.html` with two tabs: API requests (with a live tail) and Event
 
 | Method and path | Notes |
 | --- | --- |
-| `GET /logs/requests` | Filters: `status` (`all`, `2xx`, `4xx`, `5xx`), `method[in]`, `path[contains]`, `keyId`, `q` (contains on request ID and path), `time[gte|lte]`, `durationMs[gte|lte]`. Sort `time` |
+| `GET /logs/requests` | Filters: `status` (`all`, `2xx`, `4xx`, `5xx`), `method`, `path_contains`, `keyId`, `q` (contains on request ID and path), `time_from`, `time_to`, `durationMs_min`, `durationMs_max`. Sort `time` |
 | `GET /logs/requests/{id}` | Detail for the drawer |
 | `GET /logs/requests/stream` | Live tail. Server-Sent Events (`text/event-stream`), one `request` event per logged call. Same filters. The dashboard pauses it when the tab is hidden |
-| `GET /events` | Filters: `type[in]`, `objectId`, `q` (contains on type and object ID), `created[gte|lte]` |
+| `GET /events` | Filters: `type`, `objectId`, `q` (contains on type and object ID), `created_from`, `created_to` |
 | `GET /events/{eventId}` | Event with payload and `deliveries: { delivered, total }` |
 
 If Server-Sent Events are not possible, the dashboard can poll `GET /logs/requests?time[gt]=<last>` every 5 seconds.
@@ -1509,7 +1542,7 @@ Roles:
 
 ### 8.15 Settings
 
-Page: `settings.html`, tabs Organization, Security, Checkout and Notifications (`?tab=`). One save bar saves all tabs. Session only. Reading: any role. Writing: `settings:manage`.
+Page: `settings.html`, tabs Organization, Security, Checkout, Notifications and Appearance (`?tab=`). One save bar saves the first four tabs; leaving the page with unsaved changes asks to save first. Appearance is a per-user preference and saves on its own (section 8.18). One-time passcodes on the Security tab are per user too (section 8.20). Session only. Reading: any role. Writing: `settings:manage`.
 
 #### `GET /settings` and `PATCH /settings`
 
@@ -1538,7 +1571,7 @@ Page: `settings.html`, tabs Organization, Security, Checkout and Notifications (
   },
   "notifications": {
     "rules": {
-      "successRateDrop": { "enabled": true, "thresholdPct": 80 },
+      "successRateDrop": { "enabled": true, "thresholdPct": 90 },
       "webhookFailing": { "enabled": true },
       "payoutAwaitingApproval": { "enabled": true },
       "dailySummary": { "enabled": false }
@@ -1564,7 +1597,7 @@ Validation (mirrors the form):
 | `ipAllowlist` | IPv4 or CIDR, up to 2,000 characters in total. Saving a list that excludes the caller's own IP fails with `422 WOULD_LOCK_OUT` |
 | `successUrl`, `cancelUrl` | `https://`, valid public hostname, up to 300 characters, host must be in `returnDomains` |
 | `returnDomains` | Hostnames, up to 1,000 characters in total |
-| `thresholdPct` | Integer 1–99 |
+| `thresholdPct` | Integer 50–99 (the form's rule) |
 | `recipients` | Up to 10 valid emails |
 
 Turning on `require2fa` and changing `ipAllowlist` need recent auth.
@@ -1656,58 +1689,68 @@ Session. Environment-scoped. Results are filtered by the user's permissions.
 
 ---
 
-### User preferences (appearance)
+### 8.18 User preferences
 
-Settings → Appearance offers Light, Dark and System. The prototype keeps the choice in the browser. If the preference should follow a user across devices, store it per user:
+Settings → Appearance offers Light, Dark and System (the default, which follows the device). The prototype keeps the choice in the browser (`portal:theme`). To make it follow a user across devices, store it per user:
 
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/me/preferences` | `{ "theme": "system" }` |
-| PATCH | `/me/preferences` | Body `{ "theme": "light" \| "dark" \| "system" }`. Default is `system`. |
+| PATCH | `/me/preferences` | Body `{ "theme": "light" \| "dark" \| "system" }`. Anything else fails with `400 VALIDATION_ERROR` |
 
-No role restriction: every user owns their own preferences.
+- Session only. No permission needed: every user owns their own preferences.
+- The browser applies its stored value before first paint, then reconciles with `GET /me/preferences` (or a `preferences` object inside `GET /me`, which saves a request).
 
-### Notifications
+### 8.19 Notifications
 
-Used by the header bell (latest items and unread count) and the Notifications page.
+Used by the header bell (latest six items and the unread count) and the Notifications page (`notifications.html`: All, Unread and group filters; mark read or unread; delete). Session only, per user. Environment-scoped notifications (payments, developers) carry `environment`; the list returns both environments unless `environment` is sent.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/notifications?limit=20&starting_after=ntf_…&unread=true&group=payments` | Newest first. `group`: `payments`, `developers`, `cards` or `account`. |
-| GET | `/notifications/unread_count` | `{ "count": 5 }`, polled by the bell (or pushed via SSE later). |
-| POST | `/notifications/{id}/read` | Body `{ "read": true }`; `false` marks it unread. |
-| POST | `/notifications/read_all` | Marks every notification read. |
-| DELETE | `/notifications/{id}` | Removes it for this user. |
+| GET | `/notifications?limit=20&starting_after=ntf_…&unread=true&group=payments` | Newest first, cursor pagination. `group`: `payments`, `developers`, `cards` or `account` |
+| GET | `/notifications/unread-count` | `{ "count": 5 }`. Polled by the bell every 60 seconds and on focus (or pushed with SSE later) |
+| POST | `/notifications/{notificationId}/read` | Body `{ "read": true }`; `false` marks it unread |
+| POST | `/notifications/read-all` | Marks every notification read |
+| DELETE | `/notifications/{notificationId}` | Removes it for this user. `204` |
 
 ```json
 {
-  "id": "ntf_01",
+  "object": "notification",
+  "notificationId": "ntf_01",
   "group": "payments",
   "type": "payout.awaiting_approval",
   "severity": "warning",
   "title": "Payout awaiting approval",
   "text": "po_0b4d5859c0 · 2,400.00 USDT to a TRC20 wallet needs a second admin.",
-  "link": "/payouts/po_0b4d5859c0",
+  "url": "payouts.html?payout=po_0b4d5859c0",
+  "environment": "live",
   "read": false,
   "createdAt": "2026-11-27T11:42:00Z"
 }
 ```
 
-Sources: alert rules in Settings → Notifications (success-rate threshold, failing endpoint, payout approval, daily summary), quota at 90%, issuer scope problems, team and support events. Read state is per user.
+- `severity` is `info`, `success`, `warning` or `danger` (the icon tone). `title` and `text` are plain text.
+- `url` is a dashboard deep link. The dashboard only follows relative links to its own pages.
+- Types the prototype shows: `payout.awaiting_approval`, `webhook.endpoint_failing`, `usage.threshold` (75% and 90% of the API quota, section 8.1), `payments.success_rate_drop`, `payment.failed`, `issuer.scope_missing`, `team.member_joined`, `export.ready`, `support.replied`.
+- Sources: alert rules and channels in Settings → Notifications (`notifications.channels.inApp` turns in-app delivery off), usage thresholds, issuer scope problems, team, export and support events.
 
-### Two-step verification and one-time passcodes
+### 8.20 Two-factor and one-time passcodes
 
-Settings → Security → One-time passcodes. The server generates and stores secrets. The browser never keeps them after setup.
+Settings → Security → One-time passcodes. Session only, for the signed-in user. Every call needs recent auth (section 8.1 `POST /auth/reauth`) except reading the status. The server generates and stores secrets; the browser never keeps them after setup.
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/me/2fa/totp` | Starts setup. Returns `{ "secret": "BASE32…", "otpauthUri": "otpauth://totp/…" }` (RFC 6238, SHA-1, 6 digits, 30 s). Not active yet. |
-| POST | `/me/2fa/totp/verify` | `{ "code": "123456" }`. Accept ±1 time step. Activates it, returns `{ "enabled": true }`. Rate-limit to 5 attempts per 15 minutes. |
-| DELETE | `/me/2fa/totp` | Turns it off. Requires a fresh code or password. |
-| POST | `/me/2fa/backup_codes` | Generates 10 single-use codes and invalidates the previous set. Returned once; stored hashed. |
-| POST | `/me/support_code` | `{ "code": "624499", "expiresAt": "…" }`, valid 5 minutes, single use. Support looks it up to verify the caller. |
+| GET | `/me/2fa` | `{ "totp": { "enabled": true, "enabledAt": "…" }, "backupCodes": { "remaining": 8, "generatedAt": "…" } }`. Feeds the card's badge ("Authenticator on" or "Not set up") and button labels |
+| POST | `/me/2fa/totp` | Starts setup or reset. Returns `{ "secret": "BASE32…", "otpauthUri": "otpauth://totp/The%20Orange%20Card:pocket%40pocket.com?secret=…&issuer=The%20Orange%20Card&algorithm=SHA1&digits=6&period=30" }`. RFC 6238, HMAC-SHA1, 6 digits, 30 s. Not active until verified; a pending secret expires after 10 minutes |
+| POST | `/me/2fa/totp/verify` | `{ "code": "123456" }` (spaces ignored). Accepts ±1 time step for clock drift. Activates TOTP and returns `{ "enabled": true }`. Wrong code: `422 INVALID_CODE` ("That code didn't match…"). At most 5 attempts per 15 minutes |
+| DELETE | `/me/2fa/totp` | Turns TOTP off. Needs a current code or the password. Refused with `409` when the organization requires 2FA |
+| POST | `/me/2fa/backup-codes` | Generates 10 single-use codes (`xxxx-xxxx`, lowercase letters and digits without look-alikes) and invalidates the previous set. Returned once with `Cache-Control: no-store`; stored hashed |
+| POST | `/me/support-code` | `{ "code": "624499", "expiresAt": "2026-11-27T12:05:00Z" }`. Six digits, valid 5 minutes, single use; a new one cancels the previous one |
+| POST | `/support/verify-code` | Staff only (support tooling, not the dashboard). `{ "email", "code" }` → `{ "valid": true }` |
 
-Audit-log every change. Never return a TOTP secret or backup codes after the creation response.
+- The prototype generates the secret, codes and support code in the browser only to demonstrate the flow, and shows a live preview of the current TOTP code during setup. Production never shows the current code.
+- Never return a TOTP secret or backup codes after the creation response. Audit-log every change (section 13).
+- Sign-in with a backup code uses `POST /auth/two-factor` with `{ "challengeId", "backupCode": "k7mq-x2pd" }`.
 
 ## 9. Webhook events
 
@@ -1868,7 +1911,7 @@ Every state-changing action is written to an append-only audit log, kept for at 
 
 Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revoke; API key create, rotate, revoke, rename; webhook create, update, delete, secret reveal and rotate; payment create and cancel; refund create; payout create, approve, reject, cancel; cardholder create, edit, suspend; card freeze and unfreeze; card order create, retry, cancel; issuer disconnect and reconnect; export create, download and delete; batch resolve; member invite, role change, removal; settings change; go-live request; account close request.
 
-`GET /audit-log` (session, `team:manage`) lists entries with filters `actor`, `action[in]`, `target`, `at[gte|lte]`. The prototype has no audit page yet; it is a suggested addition to Settings → Security.
+`GET /audit-log` (session, `team:manage`) lists entries with filters `actor`, `action` (comma-separated), `target`, `at_from`, `at_to`. The prototype has no audit page yet; it is a suggested addition to Settings → Security.
 
 ## 14. Endpoint summary
 
@@ -1882,8 +1925,15 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | POST | `/auth/password-reset`, `/confirm` | none | |
 | POST | `/invites/{token}/accept` | none | |
 | GET | `/me`, `/me/usage` | session | |
+| GET, PATCH | `/me/preferences` | session | own |
+| GET | `/me/2fa` | session | own |
+| POST, DELETE | `/me/2fa/totp` | session, recent auth | own |
+| POST | `/me/2fa/totp/verify`, `/me/2fa/backup-codes`, `/me/support-code` | session, recent auth | own |
+| GET | `/notifications`, `/notifications/unread-count` | session | own |
+| POST | `/notifications/{id}/read`, `/notifications/read-all` | session | own |
+| DELETE | `/notifications/{id}` | session | own |
 | GET | `/metrics/overview`, `/metrics/volume`, `/metrics/breakdown` | session | `payments:read` |
-| GET | `/payments`, `/payments/{requestId}` | key + session | `payments:read` |
+| GET | `/payments`, `/payments/{requestId}`, `/payments.csv` | key + session | `payments:read` |
 | POST | `/payments` | key + session | `payments:write` |
 | POST | `/payments/cancel` | key + session | `payments:write` |
 | GET | `/refunds`, `/refunds/summary`, `/refunds/{refundId}` | key + session | `payments:read` |
@@ -1933,8 +1983,11 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | GET | `/status` | none | |
 | GET | `/search` | session | filtered by permission |
 | GET | `/audit-log` | session | `team:manage` |
+| POST | `/support/verify-code` | staff | support tooling only |
 
-## 15. Open questions for the backend
+## 15. Open questions and proposals for sign-off
+
+### 15.1 Open questions
 
 1. **Metric definitions.** Which statuses count in the success rate (are `CANCELLED` and expired `PENDING` failures?), and how is gross volume converted across USD, USDC, USDT and AED (which rate, at what time)? The old portal's "64%" against "16 of 49" suggests the formulas disagree today.
 2. **Roles.** Which roles and permissions does the backend support now? Is a custom role needed for operations staff (the sample data has `ops@` requesting payouts)?
@@ -1944,6 +1997,27 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 6. **Statement PDFs.** Who generates them, and are they legal documents?
 7. **Retention.** How long are request logs, events, deliveries and the audit log kept?
 8. **Payout threshold.** Is 1,000 per payout correct, and per currency or in USD equivalent? Is there a daily limit as well?
+9. **2FA enforcement.** When the organization requires 2FA, can a member turn TOTP off, and do backup codes count as a second factor for `POST /auth/reauth`?
+10. **Notifications retention.** How long are notifications kept, and are deletes soft (hidden per user) or hard?
+
+### 15.2 Proposals that need backend sign-off
+
+These are new or changed contracts the dashboard already relies on in the prototype. Each needs a yes, a change or a no from the backend team.
+
+| # | Proposal | Section | Why the UI needs it |
+| --- | --- | --- | --- |
+| 1 | Flat filter parameters (`q`, `<field>_contains`, `_min`/`_max`, `_from`/`_to`, comma-separated options), replacing bracket operators | [4.2](#42-filters), [4.3](#43-column-filters) | Column filters on every table |
+| 2 | `sort=<field>` and `sort=-<field>` on number and date columns | [4.4](#44-sorting) | Sort arrows on every table |
+| 3 | `counts` per status and optional `facets` per options filter | [4.1](#41-cursor-pagination), [4.3](#43-column-filters) | Segment counts and checkbox counts |
+| 4 | `GET /me/usage` with `level` and the 75% / 90% thresholds | [8.1](#81-current-user-and-auth) | Green, orange and red usage meter |
+| 5 | Dashboard create flow: server-generated `requestId`, required `Idempotency-Key`, `paymentLink` in the response | [8.3](#83-payments) | Create payment pop-up |
+| 6 | `GET /payments.csv` for small exports | [8.3](#83-payments) | Export CSV |
+| 7 | `GET` and `PATCH /me/preferences` (theme `light`, `dark`, `system`) | [8.18](#818-user-preferences) | Settings → Appearance across devices |
+| 8 | Notifications endpoints and object, including `usage.threshold` | [8.19](#819-notifications) | Bell, panel and Notifications page |
+| 9 | `/me/2fa`, TOTP setup and verify, backup codes, support code, `/support/verify-code` | [8.20](#820-two-factor-and-one-time-passcodes) | One-time passcodes card |
+| 10 | Rate limits per caller | [5.3](#53-rate-limits) | Values are a proposal |
+| 11 | `GET /audit-log` and one-year retention | [13](#13-audit-log) | Suggested Security addition |
+| 12 | `GET /api-keys/scopes`, or keep scopes in the frontend | [16](#16-replacing-the-sample-data) | Create key |
 
 ## 16. Replacing the sample data
 
@@ -1989,5 +2063,8 @@ Data that is hard-coded in page scripts rather than data files also moves to the
 | `pages/js/team.js` | `ROLES`, `MATRIX` | `GET /team/roles` |
 | `pages/js/api-keys.js` | `SCOPES` | Keep in the frontend, or add `GET /api-keys/scopes` |
 | `pages/js/layout.js` | User email, usage meter (18.6k of 20.0k) | `GET /me`, `GET /me/usage` |
+| `pages/js/notifications.js` | `NOTIFICATIONS`, read state in `localStorage` | `GET /notifications`, `GET /notifications/unread-count`, the read and delete calls |
+| `pages/js/settings-otp.js` | Secret, backup codes and support code made in the browser | `/me/2fa/*`, `POST /me/support-code` |
+| `design-system/js/theme.js` | Theme preference in `localStorage` | `GET`, `PATCH /me/preferences` (optional) |
 | `pages/settings.html` | Form values | `GET /settings` |
 | Each page | `Portal.searchIndex` rows | `GET /search` |

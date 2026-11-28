@@ -146,6 +146,8 @@
           'Switch knob springs; the copy button pops a check.',
           'Drawers and bottom sheets enter with motion.sheet; menus fade in with motion.fast.',
           'Charts draw once on first load and morph on range changes.',
+          'Content replaced in place (drawer steps, table pages, tab panels, lazy sections, the Docs explorer) fades and rises with Portal.animateSwap(node).',
+          'Buttons sink onto their lip on press; the notifications bell rings while anything is unread.',
           'Theme changes cross-fade surface colours for motion.base.',
         ])]),
       ];
@@ -153,7 +155,7 @@
   });
 
   /* Icons ---------------------------------------------------------------------------------- */
-  const ICONS = ['home', 'payments', 'cards', 'reports', 'key', 'webhook', 'logs', 'docs', 'invite', 'settings', 'support', 'bell', 'more', 'search', 'sidebar', 'plus', 'chevron-down', 'chevron-left', 'chevron-right', 'chevrons-up-down', 'copy', 'check', 'check-circle', 'sun', 'moon', 'calendar', 'arrow-up', 'arrow-down', 'arrow-right', 'alert', 'menu', 'x', 'x-circle', 'eye', 'eye-off', 'refund', 'payout', 'logout', 'download', 'upload', 'filter', 'link', 'external', 'lock', 'rotate', 'trash', 'edit', 'send', 'mail', 'shield', 'user', 'building', 'globe', 'play', 'power', 'wallet', 'truck', 'file', 'clock', 'zap', 'code', 'terminal', 'info', 'snowflake', 'scale', 'visa', 'mastercard', 'google', 'github'];
+  const ICONS = ['home', 'payments', 'cards', 'reports', 'key', 'webhook', 'logs', 'docs', 'invite', 'settings', 'support', 'bell', 'more', 'search', 'sidebar', 'plus', 'chevron-down', 'chevron-left', 'chevron-right', 'chevrons-up-down', 'copy', 'check', 'check-circle', 'sun', 'moon', 'calendar', 'arrow-up', 'arrow-down', 'arrow-up-down', 'arrow-right', 'alert', 'menu', 'x', 'x-circle', 'eye', 'eye-off', 'refund', 'payout', 'logout', 'download', 'upload', 'filter', 'link', 'external', 'lock', 'rotate', 'trash', 'edit', 'send', 'mail', 'shield', 'user', 'building', 'globe', 'play', 'power', 'wallet', 'truck', 'file', 'clock', 'zap', 'code', 'terminal', 'info', 'snowflake', 'scale', 'visa', 'mastercard', 'usdt', 'usdc', 'google', 'github'];
 
   PV.page({
     id: 'icons', group: 'Foundations', title: 'Icons',
@@ -189,11 +191,11 @@
         h.example('Wordmark', [logo()], { note: 'Colour follows the text colour, so it works in both themes. Size it with --logo-size.' }),
         h.example('Sizes', [h.row(logo(), logo('md'), logo('lg'))], { html: false }),
         h.example('Compact mark and brand mark', [h.row(el('span', { className: 'logo-mark', text: 'O', attrs: { 'aria-hidden': 'true' } }), el('span', { className: 'brand-mark', attrs: { 'aria-hidden': 'true' } }))]),
-        h.example('Accent in use', [h.row(
-          PV.button('Primary action', { variant: 'primary' }),
+        h.example('Orange in use', [h.row(
+          el('div', { className: 'page__actions' }, [PV.button('Page action', { variant: 'primary', icon: 'plus' })]),
           el('button', { className: 'switch', attrs: { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': 'Accent switch', 'data-switch': '' } }),
-          el('span', { className: 'workspace' }, [el('span', { className: 'workspace__avatar', text: 'TO' }), 'The Orange Card']),
-        )], { html: false, note: 'The orange accent drives the primary button, switch, progress, focus ring, active nav icon and the theme knob.' }),
+          el('span', { className: 'notif__dot', attrs: { 'aria-hidden': 'true' } }),
+        )], { html: false, note: 'Orange is rare on purpose: page-header actions (button.header-*), switches, the focus ring, sort arrows, unread dots, the active nav icon on desktop and the theme knob. Other primary buttons are graphite, and on phones and tablets the active tab and menu item use the text colour.' }),
       ];
     },
   });
