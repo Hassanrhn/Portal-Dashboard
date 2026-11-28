@@ -82,6 +82,16 @@ Portal.lazy.reload('volume'); // e.g. after a filter change
 
 On Overview, `request()` in `pages/js/overview.js` simulates the API. Replace it with `fetch()`, and add the API host to the CSP `connect-src`.
 
+## Mobile and tablet
+
+- **Phones (≤600px):**
+  - bottom tab bar (`.tabbar`) plus a hamburger menu;
+  - drawers and pop-ups become bottom sheets;
+  - fields use 16px text (no iOS zoom);
+  - icon buttons are square and icon-only.
+- **Tablets (601–860px):** hamburger and drawer navigation; wider gutters.
+- **Phones and tablets (≤860px):** tables keep their columns and scroll sideways inside their card. The page never scrolls sideways (`tools/check-overflow.js`).
+
 ## Rules
 
 - No shadows. Surfaces separate by 1px borders and background steps; overlays use a blurred backdrop.

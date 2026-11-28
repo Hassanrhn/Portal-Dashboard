@@ -152,7 +152,43 @@ html[data-env="test"] .env-strip { height: 30px; border-bottom: var(--border-wid
   .page__actions > .segmented .segmented__option { flex: 1; justify-content: center; padding: 0 var(--space-8); }
   .kpi .t-figure { font-size: var(--font-size-18); }
   .crumbs__parent, .crumbs__parent + svg { display: none; }
-  .env-toggle__label { display: none; }
   .appbar .new-payment span { display: none; }
   .appbar .new-payment { width: var(--control-height-md); padding: 0; }
+}
+
+/* Sidebar toggle icon: panel icon on desktop, hamburger on phones and tablets */
+.appbar__toggle .i-menu { display: none; }
+@media (max-width: 860px) {
+  .appbar__toggle .i-sidebar { display: none; }
+  .appbar__toggle .i-menu { display: block; }
+}
+.env-toggle__short { display: none; }
+@media (max-width: 600px) { .env-toggle__long { display: none; } .env-toggle__short { display: inline; } }
+
+/* Phone tab bar (PWA style). Hidden above 600px (.tabbar--static shows it anywhere, e.g. in the design system). */
+.tabbar {
+  display: none;
+  grid-template-columns: repeat(5, 1fr);
+  padding: var(--space-6) var(--space-8) calc(var(--space-6) + env(safe-area-inset-bottom));
+  border-top: var(--border-width) solid var(--border-default);
+  background: var(--bg-app);
+}
+.tabbar--static { display: grid; }
+.tabbar__item { display: grid; justify-items: center; gap: 2px; padding: var(--space-6) 0; border-radius: var(--radius-10); color: var(--text-secondary); font-size: var(--font-size-11); font-weight: var(--font-weight-medium); transition: color var(--motion-fast) var(--motion-ease); }
+.tabbar__item svg { width: 22px; height: 22px; padding: 2px 10px; box-sizing: content-box; border-radius: var(--radius-full); transition: background-color var(--motion-base) var(--motion-ease), transform var(--motion-base) var(--motion-spring); }
+.tabbar__item[aria-current="page"] { color: var(--text-primary); }
+.tabbar__item[aria-current="page"] svg { background: var(--accent-subtle); color: var(--accent-text); }
+.tabbar__item:active svg { transform: scale(0.9); }
+@media (max-width: 600px) {
+  .tabbar { display: grid; position: fixed; inset: auto 0 0 0; z-index: 35; }
+  .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .toast-region { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}
+
+/* Tablet (601–1100px): comfortable gutters, header keeps its labels */
+@media (min-width: 601px) and (max-width: 860px) {
+  .page { padding: var(--space-24) var(--space-24) var(--space-48); }
+  .appbar .search-trigger { width: 200px; justify-content: flex-start; padding: 0 var(--space-8); }
+  .appbar .search-trigger span { display: inline; }
+  .appbar .search-trigger .kbd { display: none; }
 }

@@ -102,7 +102,7 @@
   }
   const trail = crumbTrail();
   const appbar = el('header', { className: 'appbar' }, [
-    el('button', { className: 'btn btn--ghost btn--icon appbar__toggle', attrs: { type: 'button', 'data-sidebar-toggle': '', 'aria-label': 'Toggle sidebar' } }, [iconEl('sidebar')]),
+    el('button', { className: 'btn btn--ghost btn--icon appbar__toggle', attrs: { type: 'button', 'data-sidebar-toggle': '', 'aria-label': 'Toggle sidebar' } }, [iconEl('sidebar'), iconEl('menu')]),
     el('nav', { className: 'crumbs', attrs: { 'aria-label': 'Breadcrumb' } }, [
       el('a', { className: 'crumbs__parent', text: trail.section, attrs: { href: 'overview.html' } }),
       iconEl('chevron-right'),
@@ -112,7 +112,7 @@
     el('button', { className: 'search-trigger', attrs: { type: 'button', 'data-command-open': '', 'aria-label': 'Search (Ctrl or Command K)' } }, [iconEl('search'), el('span', { text: 'Search payments, pages…' }), el('span', { className: 'kbd', text: '⌘K', attrs: { 'aria-hidden': 'true' } })]),
     el('button', { className: 'env-toggle', attrs: { type: 'button', role: 'switch', 'aria-checked': 'false', 'data-env-toggle': '', 'aria-label': 'Test mode' } }, [
       el('span', { className: 'switch', attrs: { 'aria-hidden': 'true' } }),
-      el('span', { className: 'env-toggle__label', text: 'Test mode' }),
+      el('span', { className: 'env-toggle__label' }, [el('span', { className: 'env-toggle__long', text: 'Test mode' }), el('span', { className: 'env-toggle__short', text: 'Test' })]),
     ]),
     el('button', { className: 'btn btn--neutral btn--sm btn--icon new-payment', attrs: { type: 'button', 'data-create-payment': '', 'aria-label': 'New payment' } }, [iconEl('plus')]),
   ]);
@@ -127,7 +127,29 @@
     el('div', { className: 'cmd__list', attrs: { id: 'cmd-list', role: 'listbox' } }),
   ]);
 
+  /* Phone tab bar (PWA style): four sections plus More, which opens the full menu. */
+  const sectionOf = (id) => {
+    if (id === 'overview') return 'home';
+    if (NAV.primary.find((g) => g.group === 'payments').children.some((c) => c.id === id)) return 'payments';
+    if (NAV.primary.find((g) => g.group === 'cards').children.some((c) => c.id === id)) return 'cards';
+    if (NAV.developers.some((d) => d.id === id)) return 'developers';
+    return 'more';
+  };
+  const TABS = [
+    { id: 'home', label: 'Overview', icon: 'home', href: 'overview.html' },
+    { id: 'payments', label: 'Payments', icon: 'payments', href: 'transactions.html' },
+    { id: 'cards', label: 'Cards', icon: 'cards', href: 'cardholders.html' },
+    { id: 'developers', label: 'Developers', icon: 'code', href: 'api-keys.html' },
+  ];
+  const activeTab = sectionOf(current);
+  const tabbar = el('nav', { className: 'tabbar', attrs: { 'aria-label': 'Sections' } }, [
+    ...TABS.map((t) => el('a', { className: 'tabbar__item', attrs: { href: t.href, 'aria-current': t.id === activeTab ? 'page' : false } }, [iconEl(t.icon), el('span', { text: t.label })])),
+    el('button', { className: 'tabbar__item', attrs: { type: 'button', 'data-nav-more': '', 'aria-current': activeTab === 'more' ? 'page' : false } }, [iconEl('menu'), el('span', { text: 'More' })]),
+  ]);
+  tabbar.querySelector('[data-nav-more]').addEventListener('click', () => Portal.setNavOpen?.(true));
+
   app.prepend(el('div', { className: 'scrim', attrs: { 'data-nav-close': '' } }), sidebar);
+  app.appendChild(tabbar);
   main.prepend(appbar, envStrip);
   document.body.appendChild(palette);
 })();

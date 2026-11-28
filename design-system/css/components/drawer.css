@@ -63,3 +63,9 @@
 }
 @keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
 @keyframes modal-out { to { opacity: 0; transform: scale(0.97); } }
+
+/* Sheets and drawers never scroll sideways: content shrinks to fit, wide content (code, tables) scrolls inside itself */
+.drawer__body { overflow-x: hidden; }
+.drawer__body > *, .drawer__body .field, .drawer__body .form-grid > * { min-width: 0; max-width: 100%; }
+.drawer__body pre, .drawer__body .table-wrap { max-width: 100%; overflow-x: auto; }
+.drawer, .dialog { overscroll-behavior: contain; }

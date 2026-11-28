@@ -56,3 +56,7 @@
   .column-filter__bar.has-rows { display: flex; }
   .column-filter__sheet-btn { display: inline-flex; }
 }
+
+/* Headers stay visible on phones (tables scroll sideways), so the separate "Filter columns" sheet button is hidden */
+.column-filter__bar .btn:has(.i-filter) { display: none; }
+@media (max-width: 600px) { .column-filter__bar.has-rows.is-empty { display: none; } }
