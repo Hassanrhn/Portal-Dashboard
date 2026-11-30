@@ -188,7 +188,7 @@ The user asked to keep the original login (v0.14) untouched. So `pages/login.htm
 
 The first wordmark was The Orange Card, rebuilt from Figma as live text: Archivo at 125% width, "THE" above "ORANGE CARD".
 
-In round 10 it was replaced by **Digital Assets Center**, text only on one line: **DIGITAL ASSETS** in Archivo Black and CENTER in Archivo Light, still at 125% width. The dashboard sidebar shows "Niwan and ID partner" under it. The collapsed sidebar shows a plain "D". On phones the wordmark is smaller in the sign-in bar (10px) and the document top bar (12px), so it never overlaps Back or scrolls the page sideways.
+In round 10 it was replaced by **Digital Assets Center**, text only on one line: **DIGITAL ASSETS** in Archivo Black and CENTER in Archivo Light, still at 125% width. The dashboard sidebar shows "Niwan · Partner ID #126751" under it. The collapsed sidebar shows a plain "D". On phones the wordmark is smaller in the sign-in bar (10px) and the document top bar (12px), so it never overlaps Back or scrolls the page sideways.
 
 ## 8. Feedback rounds
 
@@ -312,6 +312,7 @@ After v1.0 we built the rest of the product:
 | Pages flashed squeezed text for a moment when navigating | `.main` is pinned to its grid column, and until `layout.js` mounts the shell the page shows a skeleton: sidebar and app bar placeholders plus a pulsing title and two cards. |
 | Replace The Orange Card logo with "Digital Assets Center" | New wordmark in the same Archivo style, in the dashboard, sign-in, review hub, documents and design system. |
 | Add "Niwan and ID partner" in the dashboard | A subtitle under the wordmark in the sidebar, hidden when collapsed. |
+| The partner ID must be numeric, like #126751 | The subtitle reads "Niwan · Partner ID #126751", with tabular figures. |
 | Logo as text only, on one line | DIGITAL ASSETS (Black) + CENTER (Light) on one line; the collapsed mark is a plain "D" with no box. |
 | Smaller logo on mobile sign-in and sign-up | 10px on phones. |
 

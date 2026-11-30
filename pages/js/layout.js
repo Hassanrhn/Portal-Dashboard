@@ -68,7 +68,7 @@
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
-  const brandSub = el('p', { className: 'logo-sub', text: 'Niwan and ID partner' });
+  const brandSub = el('p', { className: 'logo-sub', text: 'Niwan · Partner ID #126751' });
 
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
     el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo, brandSub])]),
