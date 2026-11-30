@@ -176,13 +176,12 @@
   /* Brand --------------------------------------------------------------------------------- */
   PV.page({
     id: 'brand', group: 'Foundations', title: 'Brand',
-    desc: 'The Orange Card wordmark (Archivo at 125% width), its compact mark for the collapsed sidebar, and the orange accent.',
+    desc: 'The Digital Assets Center wordmark (Archivo at 125% width), its compact mark for the collapsed sidebar, and the orange accent.',
     tokens: ['--accent-', '--bg-mark'],
     render(h) {
       const logo = (size) => {
-        const node = el('span', { className: 'logo', attrs: { role: 'img', 'aria-label': 'The Orange Card' } }, [
-          el('span', { className: 'logo__the', text: 'THE', attrs: { 'aria-hidden': 'true' } }),
-          el('span', { className: 'logo__word', attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'logo__orange', text: 'ORANGE' }), el('span', { className: 'logo__card', text: 'CARD' })]),
+        const node = el('span', { className: 'logo', attrs: { role: 'img', 'aria-label': 'Digital Assets Center' } }, [
+          el('span', { className: 'logo__word', attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'logo__bold', text: 'DIGITAL ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
         ]);
         if (size) node.classList.add(`pv-logo--${size}`);
         return node;
@@ -190,7 +189,7 @@
       return [
         h.example('Wordmark', [logo()], { note: 'Colour follows the text colour, so it works in both themes. Size it with --logo-size.' }),
         h.example('Sizes', [h.row(logo(), logo('md'), logo('lg'))], { html: false }),
-        h.example('Compact mark and brand mark', [h.row(el('span', { className: 'logo-mark', text: 'O', attrs: { 'aria-hidden': 'true' } }), el('span', { className: 'brand-mark', attrs: { 'aria-hidden': 'true' } }))]),
+        h.example('Compact mark and brand mark', [h.row(el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }), el('span', { className: 'brand-mark', attrs: { 'aria-hidden': 'true' } }))]),
         h.example('Orange in use', [h.row(
           el('div', { className: 'page__actions' }, [PV.button('Page action', { variant: 'primary', icon: 'plus' })]),
           el('button', { className: 'switch', attrs: { type: 'button', role: 'switch', 'aria-checked': 'true', 'aria-label': 'Accent switch', 'data-switch': '' } }),

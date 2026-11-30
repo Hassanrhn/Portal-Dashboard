@@ -65,7 +65,8 @@ archive/v0/                 previous overview prototype and v0.1 tokens, for ref
 | Notifications bell, panel, rows | `notifications.css` | `pages/js/notifications.js` |
 | One-time passcodes (live code, backup codes, support code) | `otp.css` | `pages/js/settings-otp.js` |
 | Settings rows and save bar | `settings.css` | `Portal.trackDirty()` |
-| Charts, logo | `chart.css`, `logo.css` | `pages/js/overview.js` |
+| Charts | `chart.css` | `pages/js/overview.js` |
+| Wordmark: "Digital Assets Center", text only, one line (DIGITAL ASSETS Black + CENTER Light, Archivo 125% width); partner line `logo-sub`; collapsed mark "D" | `logo.css` | `pages/js/layout.js` |
 | Scrollbars | `foundations/base.css` | none |
 | Prose (documents rendered from Markdown: headings with anchors, lists, tables, code, blockquotes) | `prose.css` | `tools/build-docs.mjs` |
 | Flow diagrams (steps, decisions, branches; rows on desktop, a vertical stack on phones) | `flow.css` | `tools/build-docs.mjs` (```flow blocks) |
@@ -139,6 +140,7 @@ Portal.lazy.reload('volume'); // e.g. after a filter change
 - Destructive actions use `btn--danger` inside a dialog.
 - Tables never stack; they scroll sideways inside their card.
 - Content replaced in place uses `Portal.animateSwap()`.
+- Page loads never show half-built layout: until `layout.js` mounts the sidebar and app bar, `app-shell.css` reserves their space and shows a page skeleton.
 - Motion responds to user actions: buttons sink onto their lip, the segmented indicator slides, the switch knob springs, nav groups expand, the copy button shows a check and a "Copied" bubble, the bell rings, the chart scrubs. On load there is one orchestrated moment, the KPI count-up and chart draw. `prefers-reduced-motion` turns all of it off.
 
 ## Front-end security

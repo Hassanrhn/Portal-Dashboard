@@ -62,16 +62,16 @@
     ];
   }
 
-  const logo = el('a', { className: 'sidebar__logo', attrs: { href: 'overview.html', 'aria-label': 'The Orange Card, go to Overview' } }, [
+  const logo = el('a', { className: 'sidebar__logo', attrs: { href: 'overview.html', 'aria-label': 'Digital Assets Center, go to Overview' } }, [
     el('span', { className: 'logo', attrs: { 'aria-hidden': 'true' } }, [
-      el('span', { className: 'logo__the', text: 'THE' }),
-      el('span', { className: 'logo__word' }, [el('span', { className: 'logo__orange', text: 'ORANGE' }), el('span', { className: 'logo__card', text: 'CARD' })]),
+      el('span', { className: 'logo__word' }, [el('span', { className: 'logo__bold', text: 'DIGITAL ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
     ]),
-    el('span', { className: 'logo-mark', text: 'O', attrs: { 'aria-hidden': 'true' } }),
+    el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
+  const brandSub = el('p', { className: 'logo-sub', text: 'Niwan and ID partner' });
 
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
-    el('div', { className: 'sidebar__brand' }, [logo]),
+    el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo, brandSub])]),
     el('div', { className: 'sidebar__scroll' }, [
       el('nav', { className: 'nav', attrs: { 'aria-label': 'Primary' } }, NAV.primary.flatMap((item) => (item.group ? group(item) : [link(item)]))),
       el('p', { className: 'nav__section', text: 'Developers' }),

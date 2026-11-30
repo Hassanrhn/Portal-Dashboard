@@ -186,7 +186,9 @@ The user asked to keep the original login (v0.14) untouched. So `pages/login.htm
 
 ### 7.4 The wordmark
 
-The Orange Card wordmark was rebuilt from Figma as live text: Archivo at 125% width, "THE" above "ORANGE CARD", with a single "O" mark for the collapsed sidebar.
+The first wordmark was The Orange Card, rebuilt from Figma as live text: Archivo at 125% width, "THE" above "ORANGE CARD".
+
+In round 10 it was replaced by **Digital Assets Center**, text only on one line: **DIGITAL ASSETS** in Archivo Black and CENTER in Archivo Light, still at 125% width. The dashboard sidebar shows "Niwan and ID partner" under it. The collapsed sidebar shows a plain "D". On phones the wordmark is smaller in the sign-in bar (10px) and the document top bar (12px), so it never overlaps Back or scrolls the page sideways.
 
 ## 8. Feedback rounds
 
@@ -291,7 +293,7 @@ After v1.0 we built the rest of the product:
 | PWA-style menu | A bottom tab bar on phones (Overview, Payments, Cards, Developers, More) in the existing visual language: neutral surface, hairline border, accent pill for the active tab. |
 | Tablet | Hamburger plus drawer navigation, wider gutters, header search with label, tables scroll inside cards. |
 
-### Round 9 (current): mobile polish, safety and OTP
+### Round 9: mobile polish, safety and OTP
 
 | Feedback | Decision |
 | --- | --- |
@@ -302,6 +304,16 @@ After v1.0 we built the rest of the product:
 | Smaller theme toggle on login | Reduced to 48×26. |
 | Warn before leaving unsaved changes | Pop-up: Save and leave, Leave without saving, Stay on page. The browser prompt covers reload or close. |
 | OTP section in Settings | One-time passcodes card: authenticator app (TOTP) setup with verification, backup codes, support verification code. |
+
+### Round 10 (current): loading state and new wordmark
+
+| Feedback | Decision |
+| --- | --- |
+| Pages flashed squeezed text for a moment when navigating | `.main` is pinned to its grid column, and until `layout.js` mounts the shell the page shows a skeleton: sidebar and app bar placeholders plus a pulsing title and two cards. |
+| Replace The Orange Card logo with "Digital Assets Center" | New wordmark in the same Archivo style, in the dashboard, sign-in, review hub, documents and design system. |
+| Add "Niwan and ID partner" in the dashboard | A subtitle under the wordmark in the sidebar, hidden when collapsed. |
+| Logo as text only, on one line | DIGITAL ASSETS (Black) + CENTER (Light) on one line; the collapsed mark is a plain "D" with no box. |
+| Smaller logo on mobile sign-in and sign-up | 10px on phones. |
 
 ## 9. Key decisions and rationale
 

@@ -58,4 +58,5 @@
 @media (max-width: 600px) {
   .doc-top { padding: 0 var(--space-16); gap: var(--space-12); }
   .doc-top__label { display: none; }
+  .doc-top__brand .logo { --logo-size: 12px; }
 }
