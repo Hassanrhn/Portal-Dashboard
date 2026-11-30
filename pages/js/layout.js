@@ -64,8 +64,7 @@
 
   const logo = el('a', { className: 'sidebar__logo', attrs: { href: 'overview.html', 'aria-label': 'Digital Assets Center, go to Overview' } }, [
     el('span', { className: 'logo', attrs: { 'aria-hidden': 'true' } }, [
-      el('span', { className: 'logo__top', text: 'DIGITAL' }),
-      el('span', { className: 'logo__word' }, [el('span', { className: 'logo__bold', text: 'ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
+      el('span', { className: 'logo__word' }, [el('span', { className: 'logo__bold', text: 'DIGITAL ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);

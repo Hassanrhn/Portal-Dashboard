@@ -181,8 +181,7 @@
     render(h) {
       const logo = (size) => {
         const node = el('span', { className: 'logo', attrs: { role: 'img', 'aria-label': 'Digital Assets Center' } }, [
-          el('span', { className: 'logo__top', text: 'DIGITAL', attrs: { 'aria-hidden': 'true' } }),
-          el('span', { className: 'logo__word', attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'logo__bold', text: 'ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
+          el('span', { className: 'logo__word', attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'logo__bold', text: 'DIGITAL ASSETS' }), el('span', { className: 'logo__light', text: 'CENTER' })]),
         ]);
         if (size) node.classList.add(`pv-logo--${size}`);
         return node;

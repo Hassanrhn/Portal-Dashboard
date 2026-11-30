@@ -28,6 +28,7 @@
 .sidebar__brand:has(.logo-sub) { height: auto; min-height: var(--size-32); }
 .app:is(.is-collapsed, [data-sidebar="collapsed"] *) .logo-sub { display: none; }
 .sidebar__logo { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: var(--space-4); color: var(--text-primary); }
+.sidebar__logo .logo { --logo-size: 13px; }
 .sidebar__logo .logo-mark { display: none; }
 .app:is(.is-collapsed, [data-sidebar="collapsed"] *) .sidebar__logo { flex: none; padding: 0; }
 .app:is(.is-collapsed, [data-sidebar="collapsed"] *) .sidebar__logo .logo { display: none; }
