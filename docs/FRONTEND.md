@@ -1010,4 +1010,4 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 | 7 | Copy fixes and `copyText` fallback; top-layer dropdowns and menus (`showOnTop`); option icons (`optionIcon`); currency logos. |
 | 8 | Mobile and tablet: scrolling tables, 16px fields, hamburger, "Test" label, tab bar, notifications bell and page. |
 | 9 | Dropdowns under their field on phones; tab indicator fix; no orange in phone menus; bell hover; leave guard; OTP. |
-| 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan · Partner ID #126751" in the sidebar; smaller wordmark on phones. |
+| 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan · Partner ID #126751" in the sidebar; active phone tab without a background pill; smaller wordmark on phones. |
