@@ -260,7 +260,7 @@ Pages link one stylesheet: `design-system/css/portal.css`. It imports tokens, fo
 | Settings | `components/settings.css` | `settings`, `setting`, `setting__title`, `setting__desc`, `setting__control`, `save-bar` | |
 | Skeleton | `components/skeleton.css` | `skeleton`, `skeleton--title/figure/text/short/pill/bar/block`, `skeleton-list[data-rows]` | |
 | Chart | `components/chart.css` | `chart__line`, `chart__area`, `chart__grid`, `chart__axis`, `chart__cursor`, `share__*` | |
-| Logo | `components/logo.css` | `logo`, `logo__the`, `logo__orange`, `logo__card`, `logo-mark` | Archivo at 125% width |
+| Logo | `components/logo.css` | `logo`, `logo__word`, `logo__bold`, `logo__light`, `logo-sub`, `logo-mark` | "Digital Assets Center": text only, one line, Archivo at 125% width. Size with `--logo-size` (13px in the sidebar, 12px in the document bar on phones). `logo-sub` is the "Niwan and ID partner" line; `logo-mark` is the plain "D" of the collapsed sidebar |
 
 Every component and its states (hover, focus, pressed, disabled, error, loading, empty) is shown on the design system site (`design-system/preview/index.html`).
 
@@ -298,7 +298,7 @@ The app bar (`layout.js`) holds, from left to right:
 5. The Test mode switch: "Test mode", or "Test" on phones.
 6. An icon-only "+" (`btn--neutral new-payment`, `aria-label="New payment"`) that opens the Create payment pop-up.
 
-The sidebar has the logo, the navigation, a footer with Invite your team, Settings and Contact support, the API requests meter and the signed-in user with Sign out. There is no theme switch and no workspace or environment block in the sidebar.
+The sidebar has the Digital Assets Center wordmark with the "Niwan and ID partner" line, the navigation, a footer with Invite your team, Settings and Contact support, the API requests meter and the signed-in user with Sign out. There is no theme switch and no workspace or environment block in the sidebar.
 
 - `theme.js` sets `html[data-sidebar="collapsed"]` from storage before first paint, so moving between pages never animates the sidebar. The CSS keys off `.app:is(.is-collapsed, [data-sidebar="collapsed"] *)`.
 - Collapsed, items are 40px squares with a tooltip from `data-tooltip` on hover and focus.
@@ -485,7 +485,7 @@ Script order and why:
 
 ```flow
 title: Page boot and script order
-(HTML parsing starts) -> theme.js sets data-theme and data-sidebar -> First paint, already themed
+(HTML parsing starts) -> theme.js sets data-theme and data-sidebar -> First paint: themed page skeleton
 |deferred, in order| icons.js -> dom.js -> layout.js injects the shell -> notifications.js adds the bell
 components.js -> patterns.js -> lazy.js -> data/*.js -> page.js registers lazy sections
 create-payment.js -> shell.js wires the sidebar, environment and ⌘K -> (Page ready)
@@ -535,6 +535,7 @@ Portal.lazy.reload('disputes');
 
 - A section starts loading when it comes within 120px of the viewport.
 - The skeleton has the shape of the content (KPI figures, chart block, table rows), so nothing jumps when data arrives.
+- Before any of this, the whole page has a boot skeleton. Until `layout.js` mounts the sidebar and app bar, `app-shell.css` reserves their space, hides `.page` and shows a pulsing title and two cards (`.main:not(:has(> .appbar))::after`). Pages never flash half-built layout while navigating.
 - Content fades in, then `render` runs, so charts can measure their size.
 - A failed `fetch` shows "This section didn't load." with Try again, not an empty card.
 - `aria-busy` tells screen readers the section is loading.
@@ -1009,3 +1010,4 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 | 7 | Copy fixes and `copyText` fallback; top-layer dropdowns and menus (`showOnTop`); option icons (`optionIcon`); currency logos. |
 | 8 | Mobile and tablet: scrolling tables, 16px fields, hamburger, "Test" label, tab bar, notifications bell and page. |
 | 9 | Dropdowns under their field on phones; tab indicator fix; no orange in phone menus; bell hover; leave guard; OTP. |
+| 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan and ID partner" in the sidebar; smaller wordmark on phones. |
