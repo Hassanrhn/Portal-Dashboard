@@ -260,7 +260,7 @@ Pages link one stylesheet: `design-system/css/portal.css`. It imports tokens, fo
 | Settings | `components/settings.css` | `settings`, `setting`, `setting__title`, `setting__desc`, `setting__control`, `save-bar` | |
 | Skeleton | `components/skeleton.css` | `skeleton`, `skeleton--title/figure/text/short/pill/bar/block`, `skeleton-list[data-rows]` | |
 | Chart | `components/chart.css` | `chart__line`, `chart__area`, `chart__grid`, `chart__axis`, `chart__cursor`, `share__*` | |
-| Logo | `components/logo.css` | `logo`, `logo__word`, `logo__bold`, `logo__light`, `logo-sub`, `logo-mark` | "Digital Assets Center": text only, one line, Archivo at 125% width. Size with `--logo-size` (13px in the sidebar, 12px in the document bar on phones). `logo-sub` is the "Niwan · Partner ID #126751" line; `logo-mark` is the plain "D" of the collapsed sidebar |
+| Logo | `components/logo.css` | `logo`, `logo__word`, `logo__bold`, `logo__light`, `logo-sub`, `logo-mark` | "Digital Assets Center": text only, one line, Archivo at 125% width. Size with `--logo-size` (13px in the sidebar, 12px in the document bar on phones). `logo-sub` is the partner line (partner logo `logo-sub__mark`, then "Niwan · Partner ID #126751"), driven by `PARTNER` in `layout.js`; `logo-mark` is the plain "D" of the collapsed sidebar |
 
 Every component and its states (hover, focus, pressed, disabled, error, loading, empty) is shown on the design system site (`design-system/preview/index.html`).
 

@@ -313,6 +313,7 @@ After v1.0 we built the rest of the product:
 | Replace The Orange Card logo with "Digital Assets Center" | New wordmark in the same Archivo style, in the dashboard, sign-in, review hub, documents and design system. |
 | Add "Niwan and ID partner" in the dashboard | A subtitle under the wordmark in the sidebar, hidden when collapsed. |
 | The partner ID must be numeric, like #126751 | The subtitle reads "Niwan · Partner ID #126751", with tabular figures. |
+| Partner logo to the left of Niwan | A 16px round partner logo before the name. Until the logo file arrives it shows the initial "N"; set `PARTNER.logo` in `layout.js` to the image path to swap it in. |
 | No background on the active tab in the phone tab bar | The active tab is marked by the text colour only (dark icon and label); the grey pill is gone. |
 | Logo as text only, on one line | DIGITAL ASSETS (Black) + CENTER (Light) on one line; the collapsed mark is a plain "D" with no box. |
 | Smaller logo on mobile sign-in and sign-up | 10px on phones. |
