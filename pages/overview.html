@@ -17,8 +17,10 @@
   <script src="../design-system/js/components.js" defer></script>
   <script src="../design-system/js/patterns.js" defer></script>
   <script src="../design-system/js/lazy.js" defer></script>
+  <script src="js/data/cards.js" defer></script>
   <script src="js/overview-data.js" defer></script>
   <script src="js/overview.js" defer></script>
+  <script src="js/overview-cards.js" defer></script>
   <script src="js/create-payment.js" defer></script>
   <script src="../design-system/js/shell.js" defer></script>
 </head>
@@ -77,6 +79,7 @@
           </div>
         </section>
 
+        <div class="ov-row">
         <section class="card" aria-labelledby="volume-title" data-lazy="volume" aria-busy="true">
           <div class="card__head volume-head">
             <div>
@@ -91,6 +94,18 @@
             <div class="chart" data-lazy-content data-chart tabindex="0" role="img" aria-label="Daily volume chart. Use the left and right arrow keys to read each day."></div>
           </div>
         </section>
+
+        <section class="card hc" aria-labelledby="hc-title" data-lazy="holders" aria-busy="true">
+          <div class="card__head">
+            <h2 class="card__title" id="hc-title">Cardholder cards</h2>
+            <a class="t-meta hc__all" href="cardholders.html">All cardholders <i data-icon="arrow-right"></i></a>
+          </div>
+          <div class="hc__body">
+            <div class="hc__skeleton" data-skeleton><span class="skeleton skeleton--bar"></span><span class="skeleton skeleton--text"></span><span class="skeleton skeleton--block"></span></div>
+            <div class="hc__content" data-lazy-content data-holders></div>
+          </div>
+        </section>
+        </div>
 
         <div class="grid-2">
           <section class="card" aria-labelledby="route-title" data-lazy="share-route" aria-busy="true">

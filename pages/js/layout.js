@@ -68,7 +68,12 @@
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
-  const brandSub = el('p', { className: 'logo-sub', text: 'Niwan and ID partner' });
+  /* Partner shown under the wordmark. Set `logo` to an image path (e.g. 'assets/partner/niwan.svg') to replace the initial. */
+  const PARTNER = { name: 'Niwan', id: '126751', logo: null };
+  const partnerLogo = PARTNER.logo
+    ? el('img', { className: 'logo-sub__mark', attrs: { src: PARTNER.logo, alt: '', width: '16', height: '16' } })
+    : el('span', { className: 'logo-sub__mark', text: PARTNER.name.charAt(0), attrs: { 'aria-hidden': 'true' } });
+  const brandSub = el('p', { className: 'logo-sub' }, [partnerLogo, el('span', { className: 'logo-sub__text', text: `${PARTNER.name} · Partner ID #${PARTNER.id}` })]);
 
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
     el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo, brandSub])]),

@@ -27,6 +27,7 @@ Related: [how we designed Portal](DESIGN-PROCESS.md) and the [API specification]
    - [Notifications](#811-notifications)
    - [One-time passcodes](#812-one-time-passcodes)
    - [Documentation pages and flow diagrams](#813-documentation-pages-and-flow-diagrams)
+   - [Overview cardholder cards](#814-overview-cardholder-cards)
 9. [Responsive rules](#9-responsive-rules)
 10. [Accessibility checklist](#10-accessibility-checklist)
 11. [Security rules](#11-security-rules)
@@ -133,7 +134,8 @@ pages/
   js/settings-otp.js          Settings → Security one-time passcodes (TOTP, backup codes, support code)
   js/<page>.js                Page logic
   js/data/*.js                Sample data per domain
-  js/overview-data.js         Sample data for Overview
+  js/overview-data.js         Sample data for Overview (merges into Portal.data, does not replace it)
+  js/overview-cards.js        Overview → Cardholder cards panel: search, ← →, flip, Copy, Freeze, eye
   assets/avatars/             Sample avatar SVGs (see LICENSE.md there)
   login.html                  Original sign-in prototype (v0.14). Do not restyle
 tools/
@@ -260,7 +262,7 @@ Pages link one stylesheet: `design-system/css/portal.css`. It imports tokens, fo
 | Settings | `components/settings.css` | `settings`, `setting`, `setting__title`, `setting__desc`, `setting__control`, `save-bar` | |
 | Skeleton | `components/skeleton.css` | `skeleton`, `skeleton--title/figure/text/short/pill/bar/block`, `skeleton-list[data-rows]` | |
 | Chart | `components/chart.css` | `chart__line`, `chart__area`, `chart__grid`, `chart__axis`, `chart__cursor`, `share__*` | |
-| Logo | `components/logo.css` | `logo`, `logo__word`, `logo__bold`, `logo__light`, `logo-sub`, `logo-mark` | "Digital Assets Center": text only, one line, Archivo at 125% width. Size with `--logo-size` (13px in the sidebar, 12px in the document bar on phones). `logo-sub` is the "Niwan and ID partner" line; `logo-mark` is the plain "D" of the collapsed sidebar |
+| Logo | `components/logo.css` | `logo`, `logo__word`, `logo__bold`, `logo__light`, `logo-sub`, `logo-mark` | "Digital Assets Center": text only, one line, Archivo at 125% width. Size with `--logo-size` (13px in the sidebar, 12px in the document bar on phones). `logo-sub` is the partner line (partner logo `logo-sub__mark`, then "Niwan · Partner ID #126751"), driven by `PARTNER` in `layout.js`; `logo-mark` is the plain "D" of the collapsed sidebar |
 
 Every component and its states (hover, focus, pressed, disabled, error, loading, empty) is shown on the design system site (`design-system/preview/index.html`).
 
@@ -298,7 +300,7 @@ The app bar (`layout.js`) holds, from left to right:
 5. The Test mode switch: "Test mode", or "Test" on phones.
 6. An icon-only "+" (`btn--neutral new-payment`, `aria-label="New payment"`) that opens the Create payment pop-up.
 
-The sidebar has the Digital Assets Center wordmark with the "Niwan and ID partner" line, the navigation, a footer with Invite your team, Settings and Contact support, the API requests meter and the signed-in user with Sign out. There is no theme switch and no workspace or environment block in the sidebar.
+The sidebar has the Digital Assets Center wordmark with the "Niwan · Partner ID #126751" line, the navigation, a footer with Invite your team, Settings and Contact support, the API requests meter and the signed-in user with Sign out. There is no theme switch and no workspace or environment block in the sidebar.
 
 - `theme.js` sets `html[data-sidebar="collapsed"]` from storage before first paint, so moving between pages never animates the sidebar. The CSS keys off `.app:is(.is-collapsed, [data-sidebar="collapsed"] *)`.
 - Collapsed, items are 40px squares with a tooltip from `data-tooltip` on hover and focus.
@@ -791,6 +793,32 @@ title: Webhook failure and retry
     |yes| Dead-lettered
 ```
 
+### 8.14 Overview cardholder cards
+
+The panel beside "Volume over time" on Overview (`pages/js/overview-cards.js`, styles at the end of `pages/css/overview.css`). It is a lazy section named `holders`; Overview loads `js/data/cards.js` before `overview-data.js` for its sample data.
+
+**Layout.** `.ov-row` puts the chart and the panel side by side (`minmax(0, 1fr) 372px`); at 1100px and below they stack. On desktop the chart is 318px tall so both cards end on the same line. The header matches the chart card: `card__title` on the left, a `t-meta` link "All cardholders →" on the right, same baseline.
+
+**The card.** ID-1 proportions (85.6 × 53.98), 12px radius, `--color-neutral-900` face with a `--color-neutral-780` border in both themes (a card is dark, like the real one). The wordmark, chip, masked number, name, "Physical · USD · Axys" and the network mark.
+
+| Control | Where | What it does |
+| --- | --- | --- |
+| Search | Top of the panel | Combobox (`role="combobox"`, `aria-activedescendant`). Matches name, email or last 4 digits; up to 5 results with the match underlined and a status badge. ↑ ↓ move, Enter selects, Esc closes, then clears. `/` focuses it from anywhere on the page. "No cardholder matches …" when empty |
+| ‹ › and ← → | Beside the name | Previous and next cardholder, wrapping, with "n of N". The arrow keys work while focus is anywhere in the panel except the search field |
+| Copy | Card, top right | Copies the full number with `Portal.copyText`; the icon turns into a green check with "Number copied" for 1.6 s |
+| Freeze / Unfreeze | Card, top right | Freeze asks with `Portal.confirm` (same copy as Cardholders), then dims the card with "Frozen"; the button reads "Unfreeze" |
+| Eye | Number row, under Freeze | Shows the full number (`aria-pressed`); hides itself after 30 s, on switch and on flip. Disabled while frozen |
+| Click the card (Enter or Space) | Card | Flips to the back: number, expiry and CVV, each with a copy button. "Hides in 0:30" counts down, then it flips back |
+
+The icon buttons on the card are borderless (no border, no fill), `--color-neutral-400` at rest and white on hover or when on, 32px hit area. Tooltips (`.pc__tip`) show on hover and keyboard focus; the right-most ones align to the right edge so they stay inside the card.
+
+**Rules.**
+- Values are shown only after an action and hidden again after 30 s. They are never written to storage, the URL or a log. With the API they come from `POST /cards/{cardId}/details` per action (`docs/API.md` 8.6). The prototype's `details()` helper makes fake values from the card ID.
+- Buttons inside the card do not flip it. The card's click handler ignores clicks from buttons and from icons a button has just swapped out.
+- The front is `inert` while the back shows, and the back while the front shows, so Tab never reaches hidden controls.
+- Cardholder changes are announced in a polite live region ("Ethan Wright, card ending 8943, 15 of 21").
+- `prefers-reduced-motion` turns the flip into an instant swap.
+
 ## 9. Responsive rules
 
 | Breakpoint | Changes |
@@ -955,6 +983,8 @@ Allow the API host in `connect-src` on every page (meta tag and server header):
 connect-src https://pay-api.the-block.com
 ```
 
+If the issuers' secure card display is used for the Overview cardholder panel (`docs/API.md` 8.6), allow only that issuer origin in `frame-src` (hosted frame) or `connect-src` (direct call), and only on `overview.html`.
+
 If avatars or statement PDFs are served from another host, add it to `img-src` or use signed same-origin URLs. If the live tail uses Server-Sent Events, it uses `connect-src` too. Keep `form-action 'none'` unless the sign-in form posts directly.
 
 ### 14.4 Other wiring
@@ -986,6 +1016,7 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 - No routing: each page is a separate HTML file and reloads the shell. Deep links use query strings.
 - The ⌘K palette only searches records loaded on the current page.
 - Environment state is per browser (`localStorage`) and does not change the data shown.
+- The Overview cardholder panel uses fake card numbers made from the card ID; the eye, Copy and the card back need `POST /cards/{cardId}/details` and the `cards:reveal` permission before production. The phone layout of the panel is not designed yet (it stacks under the chart).
 - Overview metrics are fixed per range; metric definitions are not confirmed (see `docs/API.md`).
 - PDF statements, the audit log and alert delivery are not built. Notifications are sample data; their read state is per browser and deletes are lost on reload.
 - OTP is a front-end demo: secrets and codes are made in the page and nothing is enforced at sign-in.
@@ -1010,4 +1041,5 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 | 7 | Copy fixes and `copyText` fallback; top-layer dropdowns and menus (`showOnTop`); option icons (`optionIcon`); currency logos. |
 | 8 | Mobile and tablet: scrolling tables, 16px fields, hamburger, "Test" label, tab bar, notifications bell and page. |
 | 9 | Dropdowns under their field on phones; tab indicator fix; no orange in phone menus; bell hover; leave guard; OTP. |
-| 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan and ID partner" in the sidebar; smaller wordmark on phones. |
+| 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan · Partner ID #126751" in the sidebar; active phone tab without a background pill; smaller wordmark on phones. |
+| 10.1 | Overview cardholder cards panel beside the volume chart (`overview-cards.js`): search with ↑ ↓ Enter Esc and `/`, ← → between cardholders, Copy and Freeze on the card, the eye under Freeze, flip for number, expiry and CVV; `overview-data.js` merges into `Portal.data`. |

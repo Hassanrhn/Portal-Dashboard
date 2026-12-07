@@ -20,7 +20,10 @@
 .logo__light { font-weight: 300; letter-spacing: -0.01em; }
 
 /* Partner line under the wordmark (dashboard sidebar) */
-.logo-sub { display: block; margin-top: var(--space-4); color: var(--text-secondary); font-size: var(--font-size-12); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.logo-sub { display: flex; align-items: center; gap: var(--space-6); margin-top: var(--space-6); color: var(--text-secondary); font-size: var(--font-size-12); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.logo-sub__text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Partner logo (or its initial until a logo file is supplied) */
+.logo-sub__mark { flex: none; display: grid; place-items: center; width: 16px; height: 16px; border: var(--border-width) solid var(--border-default); border-radius: var(--radius-full); object-fit: cover; background: var(--bg-mark); color: var(--color-white); font-size: 10px; font-weight: var(--font-weight-semibold); line-height: 1; }
 
 /* Compact mark for the collapsed sidebar: the letter D, text only */
 .logo-mark { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-primary); font-family: "Archivo Variable", var(--type-family); font-stretch: 125%; font-weight: 900; font-size: 18px; line-height: 1; }

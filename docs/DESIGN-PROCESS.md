@@ -53,10 +53,10 @@ The current prototype has 16 dashboard pages (the 15 sidebar pages plus Notifica
 ```flow
 title: Design process timeline
 (Review the old portal) -> Set seven principles -> Tokens v0.1 -> First pass prototype -> Figma moodboard -> Design system v1.0 -> Keep the original sign-in -> Build out every page
-|rounds 2 to 9| Feedback round -> Change the prototype, system and docs
+|rounds 2 to 11| Feedback round -> Change the prototype, system and docs
 [More feedback?]
   |yes| @Feedback round
-  |no| (Current version, round 9)
+  |no| (Current version, round 11)
 ```
 
 | Step | What happened | Output |
@@ -76,7 +76,9 @@ title: Design process timeline
 | 13 | Feedback round 6 | Animated content swaps, sort arrows, Create payment as a pop-up |
 | 14 | Feedback round 7 | Reliable copy, dropdowns above pop-ups, option icons, currency logos |
 | 15 | Feedback round 8 | Mobile and tablet: scrolling tables, tab bar, hamburger, 16px fields, notifications |
-| 16 | Feedback round 9 (current) | Mobile polish, leave guard for unsaved changes, one-time passcodes |
+| 16 | Feedback round 9 | Mobile polish, leave guard for unsaved changes, one-time passcodes |
+| 17 | Feedback round 10 | Page skeleton while loading, Digital Assets Center wordmark, Niwan partner line |
+| 18 | Feedback round 11 (current) | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
 
 ## 4. Baseline: the old portal
 
@@ -188,7 +190,7 @@ The user asked to keep the original login (v0.14) untouched. So `pages/login.htm
 
 The first wordmark was The Orange Card, rebuilt from Figma as live text: Archivo at 125% width, "THE" above "ORANGE CARD".
 
-In round 10 it was replaced by **Digital Assets Center**, text only on one line: **DIGITAL ASSETS** in Archivo Black and CENTER in Archivo Light, still at 125% width. The dashboard sidebar shows "Niwan and ID partner" under it. The collapsed sidebar shows a plain "D". On phones the wordmark is smaller in the sign-in bar (10px) and the document top bar (12px), so it never overlaps Back or scrolls the page sideways.
+In round 10 it was replaced by **Digital Assets Center**, text only on one line: **DIGITAL ASSETS** in Archivo Black and CENTER in Archivo Light, still at 125% width. The dashboard sidebar shows "Niwan · Partner ID #126751" under it. The collapsed sidebar shows a plain "D". On phones the wordmark is smaller in the sign-in bar (10px) and the document top bar (12px), so it never overlaps Back or scrolls the page sideways.
 
 ## 8. Feedback rounds
 
@@ -305,15 +307,36 @@ After v1.0 we built the rest of the product:
 | Warn before leaving unsaved changes | Pop-up: Save and leave, Leave without saving, Stay on page. The browser prompt covers reload or close. |
 | OTP section in Settings | One-time passcodes card: authenticator app (TOTP) setup with verification, backup codes, support verification code. |
 
-### Round 10 (current): loading state and new wordmark
+### Round 10: loading state and new wordmark
 
 | Feedback | Decision |
 | --- | --- |
 | Pages flashed squeezed text for a moment when navigating | `.main` is pinned to its grid column, and until `layout.js` mounts the shell the page shows a skeleton: sidebar and app bar placeholders plus a pulsing title and two cards. |
 | Replace The Orange Card logo with "Digital Assets Center" | New wordmark in the same Archivo style, in the dashboard, sign-in, review hub, documents and design system. |
 | Add "Niwan and ID partner" in the dashboard | A subtitle under the wordmark in the sidebar, hidden when collapsed. |
+| The partner ID must be numeric, like #126751 | The subtitle reads "Niwan · Partner ID #126751", with tabular figures. |
+| Partner logo to the left of Niwan | A 16px round partner logo before the name. Until the logo file arrives it shows the initial "N"; set `PARTNER.logo` in `layout.js` to the image path to swap it in. |
+| No background on the active tab in the phone tab bar | The active tab is marked by the text colour only (dark icon and label); the grey pill is gone. |
 | Logo as text only, on one line | DIGITAL ASSETS (Black) + CENTER (Light) on one line; the collapsed mark is a plain "D" with no box. |
 | Smaller logo on mobile sign-in and sign-up | 10px on phones. |
+
+### Round 11 (current): cardholder cards on Overview
+
+The product manager asked for a faster way to reach users' card numbers, card orders and cards from the main page. It was reviewed as images first, with no code changes, then built.
+
+| Feedback | Decision |
+| --- | --- |
+| Reach card numbers, orders and cards from the main page | A panel on Overview. First mockups had tabs and a search over everything |
+| No tags or search; keep it aligned; specs under the line chart | Removed tags and search; tried several layouts below the chart |
+| Show the card itself, standard card shape, design-system colours, click to flip and copy | ID-1 card (85.6 × 53.98, 12px radius) in `neutral-900` with a `neutral-780` border; the back shows number, expiry and CVV, each with copy |
+| Put the card next to the line chart; show that it flips | The panel sits beside "Volume over time"; "Click the card to flip" under it |
+| No Flip button; an eye on the card to show the number; a blur toggle | Click the card to flip; the eye on the number row |
+| Remove the limit from the back | The back shows number, expiry and CVV only |
+| Use cardholders' cards instead of the partner's own card | One card per cardholder, newest first, with "n of N" |
+| Search users, arrow keys between them, Freeze, Copy and Hide on the card, header aligned with the chart | Search box (name, email, last 4) with ↑ ↓ Enter Esc; ‹ › buttons and ← → keys; actions on the card; the header uses the same title and `t-meta` link as the chart card |
+| Borderless icons, eye on the right under Freeze, remove Hide | Copy and Freeze top right, the eye under Freeze, all borderless; the Hide (blur) button is gone |
+
+Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end call (`POST /cards/{cardId}/details`, `cards:reveal`), see `docs/API.md` 8.6. The phone layout of the panel is still to design; for now it stacks under the chart.
 
 ## 9. Key decisions and rationale
 
@@ -343,6 +366,8 @@ After v1.0 we built the rest of the product:
 | **Custom dropdowns over native selects** | Native selects | Visual consistency in both themes; the native select stays underneath for forms and accessibility |
 | **Contextual right-click menu** | Browser default; one fixed menu | Only the actions that fit what was clicked (row, header, value, link, selection, background); Shift + right-click still opens the browser menu, and inputs keep it |
 | **Ask before leaving unsaved changes** | Silently discard; autosave | Settings changes are deliberate; a pop-up offers Save and leave, Leave without saving or Stay |
+| **Cardholder cards beside the chart on Overview** | A separate Cards page only; a table of cards on Overview | Support usually needs one cardholder's card quickly. Search and ← → reach it in seconds, and the card shows what the cardholder sees |
+| **Full card number only on request, for 30 seconds** | Always visible; never visible | Lets support help a cardholder while keeping card data out of sight, storage and logs. Every view and copy is audited, and only Admins have `cards:reveal` (proposal) |
 | **Static HTML prototype, no framework** | React prototype | Anyone can open and review it; the production team chooses the framework later |
 
 ## 10. Old to new, page by page
@@ -350,7 +375,7 @@ After v1.0 we built the rest of the product:
 | Old page | New location | What changed |
 | --- | --- | --- |
 | Login ("Digital Asset Center") | Sign in (`login.html`) | Kept as the original v0.14 design on request; now redirects to Overview in the demo |
-| Merchant overview | Home → Overview | Range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter |
+| Merchant overview | Home → Overview | Range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter; cardholder cards panel beside the chart (search, ← →, Copy, Freeze, show number, flip) |
 | Transactions | Payments → Transactions | Request ID first and copyable; search by request ID, reference, email or provider reference; status segments with counts; route, method and date filters; column filters; right-aligned amounts with currency; pagination; CSV export |
 | Receipt ("Status lookup") | Payment drawer on Transactions | Timeline, failure reason, amounts with fee and net, provider reference, webhooks sent, raw response, copy buttons, refund, cancel, "Ask support" for failures |
 | Payments (Sandbox) | Removed | Replaced by the Test mode switch, the app bar's New payment pop-up and the Docs API explorer (Test only) |
@@ -425,6 +450,16 @@ title: Sign in to Overview
 [Accepted?]
   |no| Inline error, 5 tries per 15 minutes -> @Sign in with email and password, Google or GitHub
   |yes| (Overview)
+```
+
+```flow
+title: Help a cardholder with their card from Overview
+(Overview: Cardholder cards) -> Search name, email or last 4 digits, or press ← →
+[What does the cardholder need?]
+  |their card number| Eye shows it, or Copy -> Hidden again after 30 seconds, view written to the audit log
+  |expiry or CVV| Click the card to flip -> Copy a value -> |30 seconds| (Card flips back)
+  |card lost or misused| Freeze -> Confirm -> (Card frozen, toast)
+  |more detail| (All cardholders: profile drawer)
 ```
 
 ```flow

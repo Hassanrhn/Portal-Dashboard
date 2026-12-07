@@ -72,7 +72,8 @@ archive/v0/                  Old prototypes, for reference only
 10. **Tables never stack.** They scroll sideways inside their card at ≤860px. Give number and date columns a filter so they get sort arrows.
 11. **Theme lives in Settings → Appearance** (Light, Dark, System). Do not add theme switches to the sidebar or app bar.
 12. **Forms with a save bar use `Portal.trackDirty`**, which also guards leaving with unsaved changes.
-13. **Do not change** `pages/login.html`. Do not redesign `pages/overview.html`.
+13. **Do not change** `pages/login.html`. Do not redesign `pages/overview.html` without design review.
+14. **Card numbers, expiry and CVV** are shown only after an explicit action, hide again after 30 s and are never stored, logged or put in the URL (see the Overview cardholder panel).
 
 ## Page template
 
@@ -139,7 +140,7 @@ Full reference: `docs/FRONTEND.md` section 5.
 
 | Page | File | Status |
 | --- | --- | --- |
-| Overview | overview.html | Done: Metrics, volume chart, routes, recent payments |
+| Overview | overview.html | Done: Metrics, volume chart, cardholder cards panel (search, ← →, Copy, Freeze, show number, flip), routes, recent payments. Panel phone layout to design |
 | Transactions | transactions.html | Done: Filters, column filters and sorting, CSV export, payment drawer, refund, cancel (reference implementation) |
 | Payouts | payouts.html | Done: Balances, approval rule over 1,000, new payout with address validation |
 | Refunds | refunds.html | Done: Refund history, refund-a-payment flow |
