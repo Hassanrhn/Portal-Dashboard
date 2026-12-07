@@ -330,6 +330,7 @@ Every error has the same shape:
 | 400 | `INVALID_FILTER` | Unknown filter field or operator |
 | 401 | `INVALID_API_KEY` | Unknown, revoked or malformed key |
 | 401 | `SESSION_EXPIRED` | Session cookie missing or timed out |
+| 401 | `RECENT_AUTH_REQUIRED` | The action needs the password or a one-time passcode again (card details, payout approval, key changes) |
 | 403 | `MISSING_SCOPE` | Key lacks the scope (for example `cards`). The message names the scope |
 | 403 | `OFFERING_NOT_ALLOWED` | Key is restricted to other offerings |
 | 403 | `IP_NOT_ALLOWED` | Caller IP not in the key's or organization's allowlist |
@@ -345,6 +346,7 @@ Every error has the same shape:
 | 409 | `SELF_APPROVAL_NOT_ALLOWED` | Approver is the requester |
 | 409 | `ENDPOINT_LIMIT_REACHED` | Already 10 webhook endpoints |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same key, different body |
+| 409 | `CARD_NOT_ACTIVE` | Card is cancelled or not yet active |
 | 422 | `AMOUNT_BELOW_MINIMUM` | Below the offering or payout minimum |
 | 422 | `INSUFFICIENT_BALANCE` | Payout larger than the balance |
 | 422 | `REFUND_EXCEEDS_PAYMENT` | Refund larger than the refundable amount |
@@ -419,6 +421,7 @@ Permission keys:
 | `payouts:approve` | ✓ | | ✓ | |
 | `cards:read` | ✓ | ✓ | ✓ | ✓ |
 | `cards:write` | ✓ | ✓ | | |
+| `cards:reveal` (full card number, expiry and CVV) | ✓ | | | |
 | `reports:read` | ✓ | ✓ | ✓ | ✓ |
 | `reports:write` (create, delete exports, resolve batches) | ✓ | ✓ | ✓ | |
 | `keys:manage` | ✓ | ✓ | | |
@@ -593,6 +596,20 @@ With `by=currency`, rows are `USD`, `USDT`, `USDC` and `value` is still in USD e
 #### Recent payments
 
 Uses `GET /payments?limit=7&sort=-created` (section 8.3) with the status filter from the card's segmented control.
+
+#### Cardholder cards panel
+
+Beside the volume chart. Script: `pages/js/overview-cards.js`; sample data: `pages/js/data/cards.js`. Lets support find a cardholder, copy a card number, freeze a card or check a card without leaving Overview. It needs `cards:read` (the panel is hidden without it); Freeze needs `cards:write`; the eye, Copy and the card back need `cards:reveal`.
+
+| Action in the panel | Call |
+| --- | --- |
+| Load the panel (one card per cardholder, newest cardholder first) | `GET /cards/cardholders?hasCard=true&expand=primaryCard&limit=50&sort=-created` |
+| Search (name, email or last 4 digits, debounced 200 ms) | `GET /cards/cardholders?hasCard=true&expand=primaryCard&q=…&limit=5` |
+| ← → past the loaded page | Next page with the cursor (section 4.1) |
+| Eye, Copy, click the card to flip | `POST /cards/{cardId}/details` (section 8.6). Called on each action, never prefetched |
+| Freeze / Unfreeze | `POST /cards/{cardId}/freeze`, `/unfreeze` (section 8.6). Freeze asks for confirmation first |
+
+`expand=primaryCard` adds the cardholder's most recently activated card (the card object, `last4` only) as `primaryCard`. Cardholders without a card are left out by `hasCard=true`. The panel shows "n of N" from `counts.total`.
 
 ### 8.3 Payments
 
@@ -982,7 +999,7 @@ The dashboard shows an avatar per cardholder. The prototype uses sample SVGs in 
 }
 ```
 
-Card numbers, CVV and expiry are never returned. Only `last4`.
+Card numbers, CVV and expiry are never part of the card object or any list. Only `last4`. The one way to see them is `POST /cards/{cardId}/details` below.
 
 #### `GET /cards/cardholders`
 
@@ -990,7 +1007,9 @@ Key (`cards`) + session. Permission `cards:read`.
 
 | Filter | Values |
 | --- | --- |
-| `q` | Contains on name, email, phone, `cardholderId` |
+| `q` | Contains on name, email, phone, `cardholderId`; four digits also match the `last4` of the cardholder's cards |
+| `hasCard` | `true` returns only cardholders with at least one card (Overview panel) |
+| `expand` | `primaryCard` adds the latest active card as `primaryCard` |
 | `issuer` | `Axys`, `Hypercard`, `Interlace` |
 | `kyc` | `verified`, `pending`, `rejected` (UI segments) |
 | Column filters | `country`, `status`, `cardCount_min`, `cardCount_max`, `created_from`, `created_to` |
@@ -1039,6 +1058,34 @@ Key + session. Permission `cards:write`. New purchases are declined while frozen
 ```json
 { "object": "card", "cardId": "card_91b0e4d2a7c3", "status": "FROZEN", "frozenAt": "2026-11-27T12:00:00Z" }
 ```
+
+#### `POST /cards/{cardId}/details`
+
+Session only (never an API key). Permission `cards:reveal`. Recent auth (section 2) within the last 15 minutes. Used by the Overview cardholder panel: the eye, Copy, and the back of the card.
+
+Card details are in PCI DSS scope. Portal must not store, log or cache them. Two ways to build this, to be decided with the issuers (see 15.2):
+
+1. **Issuer secure display (preferred).** The response carries a short-lived, single-use token. The dashboard shows the issuer's hosted card-details frame or calls the issuer's details endpoint directly with that token, so the number never passes through Portal servers. CSP would then allow the issuer's origin in `frame-src` or `connect-src` on `overview.html` only.
+2. **Pass-through.** Portal calls the issuer and streams the values back without storing them.
+
+Response for option 2 (`Cache-Control: no-store`):
+
+```json
+{
+  "object": "card_details",
+  "cardId": "card_91b0e4d2a7c3",
+  "number": "4000123456784821",
+  "expiryMonth": 9,
+  "expiryYear": 2029,
+  "cvv": "123",
+  "expiresAt": "2026-11-27T12:00:30Z"
+}
+```
+
+- `expiresAt` is 30 seconds after the call. The dashboard hides the values then (the card flips back and the eye resets) and never keeps them in storage.
+- Rate limit: 10 calls per user per minute.
+- Every call is written to the audit log with the reason `view` or `copy` (the dashboard sends `{ "reason": "copy" }`).
+- Errors: `403 PERMISSION_DENIED`, `401 RECENT_AUTH_REQUIRED` (the dashboard asks for the password or OTP again), `409 CARD_NOT_ACTIVE` for a card that is cancelled or not yet active (a frozen card still returns its details), `502 PROVIDER_UNAVAILABLE`.
 
 ### 8.7 Card orders
 
@@ -1965,6 +2012,7 @@ The server re-checks every rule the dashboard checks. The UI rules are a conveni
    - API key secrets are returned once (create and rotate) and stored only as a hash.
    - Webhook signing secrets must be stored encrypted (they are needed to sign). They can be revealed again only through the explicit reveal call with recent auth, and every reveal is audited.
    - Responses carrying secrets send `Cache-Control: no-store`.
+   - Full card numbers, expiry and CVV come only from `POST /cards/{cardId}/details`: never stored, logged, cached or put in an export, event or webhook payload, and every call is audited.
 4. **Masked keys in logs.** No log, export, error message or event payload contains `X-Api-Key` or a secret. Key IDs are shown masked (`pk_live_…94f2a`). Request and response bodies are redacted before storage (see [8.12](#812-event-logs-and-request-logs)).
 5. **CSV and spreadsheet formula injection.** Server-generated CSV exports must neutralise cells that start with `=`, `+`, `-`, `@`, tab or carriage return by prefixing a single quote, and must quote every cell and double embedded quotes. This matches `Portal.downloadCsv` in the prototype. Money cells that are negative (`-61.05`) are exported as text with the same prefix, or the difference column is exported unsigned with a separate direction column; pick one and document it.
 6. **Session security.** Cookie flags as in [2.2](#22-dashboard-session), CSRF token on state changes, `Origin` check, session rotation on sign-in and on role change, all sessions revoked on password change and member removal.
@@ -1990,7 +2038,7 @@ Every state-changing action is written to an append-only audit log, kept for at 
 | `ip`, `userAgent` | Caller details |
 | `changes` | Before and after for settings and roles (secrets never included) |
 
-Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revoke; API key create, rotate, revoke, rename; webhook create, update, delete, secret reveal and rotate; payment create and cancel; refund create; payout create, approve, reject, cancel; cardholder create, edit, suspend; card freeze and unfreeze; card order create, retry, cancel; issuer disconnect and reconnect; export create, download and delete; batch resolve; member invite, role change, removal; settings change; go-live request; account close request.
+Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revoke; API key create, rotate, revoke, rename; webhook create, update, delete, secret reveal and rotate; payment create and cancel; refund create; payout create, approve, reject, cancel; cardholder create, edit, suspend; card freeze and unfreeze; card details viewed or copied (`card.details_viewed`, with the reason); card order create, retry, cancel; issuer disconnect and reconnect; export create, download and delete; batch resolve; member invite, role change, removal; settings change; go-live request; account close request.
 
 `GET /audit-log` (session, `team:manage`) lists entries with filters `actor`, `action` (comma-separated), `target`, `at_from`, `at_to`. The prototype has no audit page yet; it is a suggested addition to Settings → Security.
 
@@ -2029,6 +2077,7 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | POST | `/cards/cardholders/{id}/suspend` | key + session | `cards:write` |
 | GET | `/cards` | key + session | `cards:read` |
 | POST | `/cards/{cardId}/freeze`, `/unfreeze` | key + session | `cards:write` |
+| POST | `/cards/{cardId}/details` | session, recent auth | `cards:reveal` |
 | GET | `/cards/orders`, `/cards/orders/{id}` | key + session | `cards:read` |
 | POST | `/cards/orders`, `/cards/orders/{id}/retry`, `/cancel` | key + session | `cards:write` |
 | GET | `/cards/issuers` | key + session | `cards:read` |
@@ -2099,6 +2148,8 @@ These are new or changed contracts the dashboard already relies on in the protot
 | 10 | Rate limits per caller | [5.3](#53-rate-limits) | Values are a proposal |
 | 11 | `GET /audit-log` and one-year retention | [13](#13-audit-log) | Suggested Security addition |
 | 12 | `GET /api-keys/scopes`, or keep scopes in the frontend | [16](#16-replacing-the-sample-data) | Create key |
+| 13 | `hasCard`, `expand=primaryCard` and `last4` search on `GET /cards/cardholders` | [8.2](#82-overview), [8.6](#86-cardholders-and-cards) | Overview cardholder panel |
+| 14 | `POST /cards/{cardId}/details`, the `cards:reveal` permission, issuer secure display or pass-through | [8.6](#86-cardholders-and-cards) | Eye, Copy and card back on Overview |
 
 ## 16. Replacing the sample data
 
@@ -2109,6 +2160,7 @@ Each sample file sets part of `window.Portal.data`. Replace each one with calls 
 | `pages/js/overview-data.js` | `overview.ranges` | `GET /metrics/overview`, `GET /metrics/volume` | `total` → `volume.total`; `volumeDelta` → `volume.deltaPct`; `rate`, `rateDelta` → `successRate.rate`, `.deltaPts`; `paid`, `payments` → `successRate.paid`, `.payments`; `series[].value` (number) → `points[].value` (string) |
 | | `overview.shares` | `GET /metrics/breakdown?by=route` and `by=currency` | `[name, share, colour]` → `{ key, share, value }`; the colour stays in the frontend |
 | | `overview.payments` | `GET /payments?limit=7` | `id` → `requestId`, `ref` → `referenceId`, `date` → `createdAt` |
+| `pages/js/data/cards.js` (on Overview) | `cards.cardholders`, `cards.cards` | `GET /cards/cardholders?hasCard=true&expand=primaryCard` | The panel's `details()` helper makes sample numbers from the card ID; replace it with `POST /cards/{cardId}/details` |
 | `pages/js/data/payments.js` | `payments` | `GET /payments`, `GET /payments/{requestId}` | `id` → `requestId`; `ref` → `referenceId`; `offering` → `offeringId`; `providerRef` → `providerReference`; `failure` → `failureReason`; `customer` (string) → `customer.email`; `created` → `createdAt`; `events[]` → `timeline[]` (`time` → `at`, `desc` → `description`); `webhooks[].code` → `httpStatus`; status lowercased |
 | `pages/js/data/refunds.js` | `refunds`, `refundReasons` | `GET /refunds`, `GET /refunds/{id}`; reasons are a fixed enum | `id` → `refundId`; `paymentId` → `requestId`; `paidAmount` → `paymentAmount`; `failure` → `failureReason`; `completedAt` unchanged |
 | `pages/js/data/payouts.js` | `payouts` | `GET /payouts`, `GET /payouts/{id}` | `id` → `payoutId`; `ref` → `reference`; `fee` → `networkFee`; `failure` → `failureReason` |

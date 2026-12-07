@@ -39,8 +39,8 @@
     currency: [['USD', 0.74, 'chart-1'], ['USDT', 0.15, 'chart-2'], ['USDC', 0.11, 'chart-3']],
   };
 
-  window.Portal.data = Object.freeze({
-    overview: {
+  // Merge, don't replace: Overview also loads the card sample (data/cards.js) for the Cardholder cards panel.
+  window.Portal.data = Object.assign(window.Portal.data || {}, { overview: Object.freeze({
       ranges,
       shares: {
         route:    [['Crossmint', 0.4748, 'chart-1'], ['ForumPay', 0.3097, 'chart-2'], ['Blockchain rail', 0.2155, 'chart-3']],
@@ -55,6 +55,6 @@
         { id: 'req_e04b7a19c5', ref: 'ORD-10487', route: 'Crossmint',       status: 'paid',      amount: '32.75', currency: 'USD',  date: '2026-11-26T11:20:00Z' },
         { id: 'req_91fd02c6b8', ref: 'ORD-10486', route: 'Blockchain rail', status: 'failed',    amount: '9.99',  currency: 'USDC', date: '2026-11-25T21:02:00Z' },
       ],
-    },
+    }),
   });
 })();
