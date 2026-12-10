@@ -9,6 +9,8 @@
   color: var(--text-primary);
   overflow: hidden;
 }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog__head, .dialog__foot { flex-shrink: 0; }
 .dialog::backdrop { background: var(--bg-overlay); backdrop-filter: blur(var(--surface-raised-blur)); -webkit-backdrop-filter: blur(var(--surface-raised-blur)); }
 .dialog[open] { animation: dialog-in var(--motion-slow) var(--motion-sheet) both; }
 .dialog[open]::backdrop { animation: fade-in var(--motion-base) var(--motion-ease) both; }
@@ -21,7 +23,7 @@
 
 .dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-20) var(--surface-raised-pad) var(--space-8); }
 .dialog__title { font-size: var(--font-size-16); font-weight: var(--font-weight-semibold); }
-.dialog__body { padding: var(--space-8) var(--surface-raised-pad) var(--surface-raised-pad); overflow: auto; color: var(--text-secondary); font-size: var(--font-size-14); line-height: var(--font-leading-relaxed); }
+.dialog__body { flex: 1 1 auto; min-height: 0; padding: var(--space-8) var(--surface-raised-pad) var(--surface-raised-pad); overflow: auto; color: var(--text-secondary); font-size: var(--font-size-14); line-height: var(--font-leading-relaxed); }
 .dialog__body p + p { margin-top: var(--space-12); }
 .dialog__foot { display: flex; justify-content: flex-end; gap: var(--space-8); padding: var(--space-12) var(--surface-raised-pad); border-top: var(--border-width) solid var(--border-default); background: var(--bg-sidebar); }
 

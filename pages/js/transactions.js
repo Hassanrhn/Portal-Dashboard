@@ -92,7 +92,13 @@
 
   Portal.lazy.register('transactions', {
     fetch: () => Portal.request(payments),
-    render: () => { syncControls(); apply(); },
+    render: () => {
+      syncControls();
+      apply();
+      // ?open=req_… (from Payment links) opens that payment's drawer.
+      const target = params.get('open') && payments.find((p) => p.id === params.get('open'));
+      if (target) openPayment(target);
+    },
   });
 
   /* Payment detail drawer --------------------------------------------------------- */
@@ -104,6 +110,42 @@
       amount: p.amount, currency: p.currency, fee: p.fee, providerReference: p.providerRef,
       customer: { email: p.customer }, createdAt: p.created, ...(p.failure ? { failureReason: p.failure } : {}),
     };
+  }
+
+  /* When the status stopped changing (paid, failed or cancelled), from the timeline. */
+  function completedAt(p) {
+    if (p.status === 'pending') return null;
+    const last = p.events.find((e) => ['Payment received', 'Payment failed', 'Payment cancelled'].includes(e.title));
+    return last ? last.time : null;
+  }
+
+  /* Round 12: payments made through a payment link show the link and the checkout the customer opened. */
+  function linkSection(p) {
+    const hit = Portal.data.paymentLinkFor ? Portal.data.paymentLinkFor(p.id) : null;
+    if (!hit) return null;
+    const { link, payment } = hit;
+    const u = Portal.data.paymentLinkUsage(link);
+    const ways = Portal.data.paymentLinkWays;
+    return el('section', { className: 'drawer__section' }, [
+      el('div', { className: 'field__row' }, [el('h3', { className: 'drawer__section-title', text: 'Payment link & customer' }), Portal.badge(payment.status === 'created' ? 'open' : payment.status, payment.status === 'created' ? 'Checkout created' : undefined)]),
+      kv([
+        ['Customer name', payment.name || el('span', { className: 'u-muted', text: 'Not given' })],
+        ['Customer email', el('a', { className: 'inline-link', text: payment.customer, attrs: { href: `mailto:${payment.customer}` } })],
+        ['Checkout opened', fmt.dateTime(payment.opened)],
+        ['Checkout amount', `${fmt.money(payment.amount)} ${payment.currency}`],
+        ['Try', `#${payment.try}`],
+      ]),
+      el('hr', { className: 'drawer__rule' }),
+      kv([
+        ['Payment link', el('span', { className: 'chips' }, [el('b', { text: link.title }), Portal.badge(link.status === 'active' ? 'active' : 'disabled', link.status === 'active' ? 'Active' : 'Switched off')])],
+        ['Link created', fmt.dateTime(link.created)],
+        ['Amount on the link', link.amountMode === 'fixed' ? `${fmt.money(link.amount)} ${link.currency} (fixed)` : `Customer types it (${link.currency})`],
+        ['Way of paying', ways[link.way].label],
+        ['Link usage', `${u.paid} paid of ${u.opened} opened · ${fmt.money(u.received)} ${link.currency} received`],
+        ['Link', Portal.copyable(link.url, { label: 'Copy link' })],
+      ]),
+      el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: 'payment-links.html' } }, ['Open payment links', iconEl('arrow-right')]),
+    ]);
   }
 
   function detailBody(p) {
@@ -133,8 +175,10 @@
           ['Provider reference', Portal.copyable(p.providerRef)],
           ['Customer', p.customer],
           ['Created', fmt.dateTime(p.created)],
+          ...(completedAt(p) ? [[p.status === 'paid' || p.status === 'refunded' ? 'Completed' : 'Closed', fmt.dateTime(completedAt(p))]] : []),
         ]),
       ]),
+      linkSection(p),
       el('section', { className: 'drawer__section' }, [
         el('h3', { className: 'drawer__section-title', text: 'Amounts' }),
         kv([

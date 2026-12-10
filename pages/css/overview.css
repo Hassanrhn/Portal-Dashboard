@@ -125,3 +125,10 @@
 .hc__skeleton .skeleton--bar { height: 40px; border-radius: var(--radius-10); }
 .hc__skeleton .skeleton--text { width: 60%; height: 36px; }
 .hc__content { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; }
+
+/* Round 12: checkout design suggestion (dismissible, remembered per browser). */
+.ov-promo { display: flex; align-items: center; gap: var(--space-12) var(--space-16); padding: var(--space-12) var(--space-12) var(--space-12) var(--card-pad); }
+.ov-promo[hidden] { display: none; }
+.ov-promo__icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: var(--radius-8); background: var(--accent-subtle); color: var(--accent-text); }
+.ov-promo__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+@media (max-width: 600px) { .ov-promo { flex-wrap: wrap; } .ov-promo__text { flex-basis: calc(100% - 96px); } }

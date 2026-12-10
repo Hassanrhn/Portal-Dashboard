@@ -18,7 +18,7 @@ Screenshots of the previous Partner Portal (portal-dev), captured November 2026,
 
 ## December 2026 update
 
-A newer capture of the old Partner Portal, December 2026, in [`2026-12-update/`](2026-12-update/). It adds pages the November set did not have: Checkout design, Payment links, receipts with the payment link and customer, the webhook endpoint editor with event subscriptions, the delivery queue, Developer settings with the key pop-ups, and the API documentation tabs (ForumPay, Cards and orders, Interlace cards, Widget). Kept as old design data only; they are not part of the redesign.
+A newer capture of the old Partner Portal, December 2026, in [`2026-12-update/`](2026-12-update/). It adds pages the November set did not have: Checkout design, Payment links, receipts with the payment link and customer, the webhook endpoint editor with event subscriptions, the delivery queue, Developer settings with the key pop-ups, and the API documentation tabs (ForumPay, Cards and orders, Interlace cards, Widget). Round 12 of the redesign used these screenshots as the reference for what the live portal has: everything they show that the prototype lacked was rebuilt in the design system (see `docs/DESIGN-PROCESS.md`, Round 12). The Payment sandbox (2), the card program B2B screens (13 to 15) and the local API key override (28) were intentionally not rebuilt. The images themselves stay old design data.
 
 | # | Page | Screenshot |
 | --- | --- | --- |

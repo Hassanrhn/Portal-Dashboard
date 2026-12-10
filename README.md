@@ -6,11 +6,11 @@ The same three documents, with flow diagrams, open as standalone pages from the 
 
 A redesign prototype of Portal, the partner dashboard for The Orange Card's payment orchestration platform. It is static HTML, CSS and JS: no framework, and no build step apart from design tokens and the documentation pages.
 
-- **Preview:** open `index.html` in a browser. It links to the 16 dashboard pages, the sign-in page and the design system site (`design-system/preview/index.html`).
+- **Preview:** open `index.html` in a browser. It links to the 18 dashboard pages, the sign-in page and the design system site (`design-system/preview/index.html`).
 - **Continue the work:** read [`docs/HANDOFF.md`](docs/HANDOFF.md) for structure, rules, the shared API and page status, then [`docs/FRONTEND.md`](docs/FRONTEND.md) for the details.
 - **Design system:** see [`design-system/README.md`](design-system/README.md) for tokens, components and how a token change spreads through the system.
 - **Testing:** see [`docs/TESTING.md`](docs/TESTING.md).
-- **Product context:** see [`PROJECT_DESCRIPTION.md`](PROJECT_DESCRIPTION.md). The previous version's screenshots are in `Last version design/`.
+- **Product context:** see [`PROJECT_DESCRIPTION.md`](PROJECT_DESCRIPTION.md). The previous version's screenshots are in `Last version design/`; round 12 added what the December 2026 screenshots of the live portal show (Payment links, Checkout design, webhook wildcards and delivery queue, allowed offerings, the ForumPay guide). The version before that is in `archive/v1-round11/`.
 
 ## Folder map
 
@@ -19,12 +19,13 @@ index.html            Review hub
 docs/                 HANDOFF, FRONTEND, API, DESIGN-PROCESS, TESTING
 design-system/        tokens/*.json, css/ (portal.css, components incl. avatar, column-filter, notifications, otp),
                       js/, preview/ (design system site: index.html, preview-*.js, preview.css)
-pages/                16 dashboard pages (incl. notifications.html) plus login.html,
+pages/                18 dashboard pages (incl. notifications.html) plus login.html,
                       and doc-product/doc-frontend/doc-backend.html (generated from docs/*.md)
   js/                 layout.js, notifications.js, notifications-page.js, create-payment.js, settings-otp.js,
                       one script per page, data/*.js sample data
 tools/                check-page.js, check-overflow.js, build-docs.mjs
 archive/v0/           First prototype, for reference
+archive/v1-round11/   Frozen export of the round 11 version, before the round 12 gap fill
 ```
 
 ## Commands

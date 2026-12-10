@@ -58,9 +58,9 @@ archive/v0/                 previous overview prototype and v0.1 tokens, for ref
 | Card, KPI strip, usage meter (green, orange at 75%, red at 90%) | `card.css`, `feedback.css`, `app-shell.css` | `[data-progress]` |
 | Table with column filters, sort arrows and pagination; scrolls sideways at ≤860px | `table.css`, `column-filter.css`, `toolbar.css` | `Portal.dataTable()` |
 | Copy with check icon and "Copied" bubble | `table.css` | `[data-copy]`, `Portal.copyable()`, `Portal.copyText()` |
-| Drawer, pop-up (`drawer--modal`), bottom sheet, dialog, confirm, leave guard | `drawer.css`, `dialog.css` | `Portal.drawer.open()`, `Portal.confirm()`, `Portal.leaveGuard()` |
+| Drawer, pop-up (`drawer--modal`), bottom sheet, dialog, confirm, leave guard. Drawer divider `.drawer__rule`; open dialogs are a flex column so a tall body scrolls and the footer stays visible (round 12) | `drawer.css`, `dialog.css` | `Portal.drawer.open()`, `Portal.confirm()`, `Portal.leaveGuard()` |
 | Menu, contextual right-click menu | `menu.css` | `Portal.menu`, `shell.js` |
-| Toast, note, banner, empty state, skeleton | `feedback.css`, `skeleton.css` | `Portal.toast()`, `Portal.lazy` |
+| Toast, note (`.note`, `.note--warning` added in round 12), banner, empty state, skeleton | `feedback.css`, `skeleton.css` | `Portal.toast()`, `Portal.lazy` |
 | App bar, sidebar, tab bar | `app-shell.css`, `nav.css` | `pages/js/layout.js`, `shell.js` |
 | Notifications bell, panel, rows | `notifications.css` | `pages/js/notifications.js` |
 | One-time passcodes (live code, backup codes, support code) | `otp.css` | `pages/js/settings-otp.js` |

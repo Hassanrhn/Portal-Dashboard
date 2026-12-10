@@ -149,6 +149,8 @@ graph TD
   Payments --> P3[Payouts]
   Payments --> P4[Refunds]
   Payments --> P5[Balances]
+  Payments --> P6[Payment links]
+  Payments --> P7[Checkout design]
 
   Cards --> C1[Program overview]
   Cards --> C2[Cardholders]
@@ -182,6 +184,8 @@ graph TD
 | Overview | Home → Overview |
 | Transactions / Receipt | Payments → Transactions, with Payment detail as a side drawer |
 | Payments (Sandbox) | Removed — replaced by Test mode and Developers → API explorer |
+| Payment Links (Dec 2026 portal) | Payments → Payment links (round 12) |
+| Checkout Design (Dec 2026 portal) | Payments → Checkout design (round 12) |
 | Card program → Axys / Hypercard / Interlace | Cards section, with issuer as a filter; Issuers page for connection status |
 | Webhooks | Developers → Webhooks |
 | API documentation | Developers → Docs |
@@ -196,7 +200,7 @@ graph TD
 | **Onboarding checklist** | Create test key → make test payment → add webhook and send test event → request go-live |
 | **Failed payment investigation** | Alert on Overview → filtered Transactions → detail drawer with reason, timeline and provider response → retry or contact support |
 | **Refund and cancel** | Actions on payment detail with confirmation showing amount and fee |
-| **API key lifecycle** | Name → scope (Payments, Cards, specific offerings) → reveal secret once → rotate or revoke with confirmation and last-used info |
+| **API key lifecycle** | Name → scope (Payments, Cards, Reports, Widget) → allowed offerings (Unlimited, a provider's `PROVIDER.*`, or single offerings; editable later) → reveal secret once → rotate or revoke with confirmation and last-used info |
 | **Webhook debugging** | Send test event, inspect request and response, retry dead-lettered deliveries |
 | **Team and roles** | Invite members as admin, developer, finance or viewer; finance never sees keys |
 | **Global search (Cmd+K)** | Paste a request ID, order reference, card ID or email and jump to the record |

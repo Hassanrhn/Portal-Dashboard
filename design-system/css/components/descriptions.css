@@ -43,6 +43,7 @@
 .note { display: flex; gap: var(--space-8); padding: var(--space-10) var(--space-12); border-radius: var(--radius-8); background: var(--status-info-bg); color: var(--status-info-fg); font-size: var(--font-size-13); }
 .note--danger { background: var(--status-danger-bg); color: var(--status-danger-fg); }
 .note--success { background: var(--status-success-bg); color: var(--status-success-fg); }
+.note--warning { background: var(--status-warning-bg); color: var(--status-warning-fg); }
 .note svg { width: var(--size-16); height: var(--size-16); margin-top: 1px; }
 
 /* Simple bordered list of rows (label left, meta right) */

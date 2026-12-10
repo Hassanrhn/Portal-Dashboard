@@ -22,6 +22,8 @@
     'CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN',
     'CROSSMINT.PAYMENT_API.START_PAYMENT.REFUND',
     'CROSSMINT.PAYMENT_API.START_PAYMENT.QUERY',
+    'CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN',
+    'CROSSMINT.ONRAMP.EXTERNAL_WALLET.QUERY',
     'FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN',
     'FORUMPAY.PAYMENT_API.START_PAYMENT.CANCEL',
     'FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT',
@@ -33,7 +35,7 @@
   const apiKeys = [
     { id: 'pk_live_8c21d0b94f2a', name: 'Production checkout', env: 'live', scopes: ['payments'], offerings: [], ips: ['34.120.18.0/24'], created: '2026-06-02T09:14:00Z', lastUsed: ago(2), status: 'active' },
     { id: 'pk_live_3c51b2c4ba78', name: 'Card program backend', env: 'live', scopes: ['payments', 'cards'], offerings: [], ips: [], created: '2026-08-19T13:40:00Z', lastUsed: ago(14), status: 'active' },
-    { id: 'pk_live_b180d98bee5b', name: 'Widget', env: 'live', scopes: ['payments'], offerings: ['BLOCKCHAIN_RAIL.PAYMENT_API.TRANSFER.PAYIN', 'CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN', 'FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN'], ips: [], created: '2026-09-03T08:02:00Z', lastUsed: ago(95), status: 'active' },
+    { id: 'pk_live_b180d98bee5b', name: 'integrated-widget-partner-example', env: 'live', scopes: ['payments', 'widget'], offerings: ['BLOCKCHAIN_RAIL.*', 'CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN', 'CROSSMINT.ONRAMP.EXTERNAL_WALLET.QUERY', 'FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN'], ips: [], created: '2026-09-03T08:02:00Z', lastUsed: ago(95), status: 'active' },
     { id: 'pk_live_44ba2a1efa11', name: 'Finance reporting job', env: 'live', scopes: ['reports'], offerings: [], ips: ['52.14.201.7'], created: '2026-07-11T16:25:00Z', lastUsed: ago(60 * 21), status: 'active' },
     { id: 'pk_live_9eabd3b4b082', name: 'Cloudflare worker', env: 'live', scopes: ['payments'], offerings: ['FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT'], ips: [], created: '2026-04-28T10:10:00Z', lastUsed: ago(60 * 24 * 38), status: 'revoked' },
     { id: 'pk_test_51f0c7e2d913', name: 'Local development', env: 'test', scopes: ['payments', 'cards'], offerings: [], ips: [], created: '2026-11-02T11:30:00Z', lastUsed: ago(40), status: 'active' },
@@ -42,13 +44,30 @@
   ];
 
   /* Webhook endpoints and deliveries --------------------------------------------------- */
+  /* Event types, grouped by object (round 12). Subscriptions may also use wildcards:
+     "*" = everything, including types added later; "card.*" = every card event. */
   const WEBHOOK_EVENTS = {
-    Payments: ['payment.created', 'payment.status_updated', 'refund.status_updated', 'payout.status_updated'],
-    Cards: ['card_order.status_updated', 'cardholder.status_updated'],
+    payment: { area: 'payments', types: ['payment.created', 'payment.status_updated'] },
+    refund: { area: 'payments', types: ['refund.status_updated'] },
+    payout: { area: 'payments', types: ['payout.status_updated'] },
+    partner_balance: { area: 'payments', types: ['partner_balance.entry_recorded'] },
+    widget_session: { area: 'payments', types: ['widget_session.status_updated'] },
+    onramp_session: { area: 'payments', types: ['onramp_session.status_updated'] },
+    cardholder: { area: 'cards', types: ['cardholder.status_updated'] },
+    card: { area: 'cards', types: ['card.status_updated', 'card.activated', 'card.otp_code'], sensitive: ['card.otp_code'] },
+    card_transaction: { area: 'cards', types: ['card_transaction.updated'] },
+    card_order: { area: 'cards', types: ['card_order.status_updated'] },
+    card_deposit: { area: 'cards', types: ['card_deposit.status_updated'] },
   };
+  const ALL_TYPES = Object.values(WEBHOOK_EVENTS).flatMap((g) => g.types);
+  /** Concrete event types a subscription list covers ("*" and "group.*" expand). */
+  function expandEvents(list) {
+    if (list.includes('*')) return [...ALL_TYPES];
+    return ALL_TYPES.filter((t) => list.includes(t) || list.includes(`${t.slice(0, t.lastIndexOf('.'))}.*`));
+  }
   // Payment IDs that exist in data/payments.js, so links to transactions.html?payment= resolve.
   const PAYMENT_IDS = ['req_8f3a91c2e7', 'req_77b0d415aa', 'req_c19e2f0b63', 'req_5d4410ee09', 'req_2ab9c3d871', 'req_e04b7a19c5', 'req_91fd02c6b8'];
-  const OBJECT_PREFIX = { payment: 'req_', refund: 'rf_', payout: 'po_', card_order: 'co_', cardholder: 'ch_' };
+  const OBJECT_PREFIX = { payment: 'req_', refund: 'rf_', payout: 'po_', card_order: 'co_', cardholder: 'ch_', card: 'card_', card_transaction: 'ctx_', card_deposit: 'cd_', partner_balance: 'pbe_', widget_session: 'ws_', onramp_session: 'ors_' };
 
   function eventPayload(type, objectId, created) {
     const kind = type.split('.')[0];
@@ -58,12 +77,18 @@
       payout: { payoutId: objectId, status: 'PAID', amount: '150.00', currency: 'USDT', offeringId: 'FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT' },
       card_order: { cardOrderId: objectId, issuer: 'Axys', status: 'SHIPPED' },
       cardholder: { cardholderId: objectId, issuer: 'Interlace', status: 'VERIFIED' },
+      card: type === 'card.otp_code' ? { cardId: objectId, otp: '••••••', expiresInSeconds: 300 } : { cardId: objectId, issuer: 'Hypercard', status: type === 'card.activated' ? 'ACTIVE' : 'FROZEN', last4: '4417' },
+      card_transaction: { transactionId: objectId, cardId: 'card_7c21e0', status: 'SETTLED', amount: '18.40', currency: 'USD', merchant: 'Careem' },
+      card_deposit: { depositId: objectId, cardId: 'card_7c21e0', status: 'COMPLETED', amount: '100.00', currency: 'USDT' },
+      partner_balance: { entryId: objectId, kind: 'CREDIT', amount: '24.27', currency: 'USD', balanceAfter: '18240.55' },
+      widget_session: { sessionId: objectId, reference: 'invoice-1001', status: 'PAID', amount: '25.00', currency: 'USD' },
+      onramp_session: { sessionId: objectId, reference: 'smoke-ext-1796811978', status: 'PAID', amount: '10.00', currency: 'USD', wallet: '0x1d16…5bCe' },
     }[kind];
     return { type, createdAt: created, data };
   }
 
   function buildDelivery(endpoint, index, { failing }) {
-    const types = endpoint.events;
+    const types = expandEvents(endpoint.events);
     const type = types[index % types.length];
     const kind = type.split('.')[0];
     const objectId = kind === 'payment' ? pick(PAYMENT_IDS) : `${OBJECT_PREFIX[kind]}${hex(10)}`;
@@ -89,8 +114,9 @@
   }
 
   const endpointSeeds = [
-    { url: 'https://api.theorangecard.com/webhooks/portal', description: 'Production order service', events: [...WEBHOOK_EVENTS.Payments], status: 'active', created: '2026-05-14T10:00:00Z' },
-    { url: 'https://cards.theorangecard.com/hooks/issuing', description: 'Card program lifecycle', events: [...WEBHOOK_EVENTS.Cards], status: 'failing', created: '2026-08-20T09:30:00Z' },
+    { url: 'https://api.theorangecard.com/webhooks/portal', description: 'Production order service', events: ['payment.created', 'payment.status_updated', 'refund.status_updated', 'payout.status_updated'], status: 'active', created: '2026-05-14T10:00:00Z' },
+    { url: 'https://cards.theorangecard.com/hooks/issuing', description: 'Card program lifecycle', events: ['cardholder.status_updated', 'card.*', 'card_order.status_updated'], status: 'failing', created: '2026-08-20T09:30:00Z' },
+    { url: 'https://api-test.theorangecard.com/wbhk-processor', description: 'Migrated from the single partner webhook', events: ['*'], status: 'active', created: '2026-11-02T08:00:00Z' },
     { url: 'https://widget.theorangecard.com/hooks/upstream', description: 'Checkout widget status sync', events: ['payment.status_updated', 'refund.status_updated'], status: 'disabled', created: '2026-09-04T15:12:00Z' },
   ];
 
@@ -165,6 +191,7 @@
     offerings,
     apiKeys,
     webhookEvents: WEBHOOK_EVENTS,
+    expandWebhookEvents: expandEvents,
     webhookEndpoints,
     events,
     apiRequests,

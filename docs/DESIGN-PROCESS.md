@@ -31,7 +31,7 @@ Portal is the partner dashboard for The Orange Card's payment orchestration plat
 
 The old portal worked, but it was hard to trust in a payments context: three product names, an ambiguous Live/Sandbox state, all-caps text, orange on everything, and metrics without context. The redesign keeps the brand orange, moves to a calm neutral interface inspired by Gumloop's dashboard, and organises the product by task.
 
-The current prototype has 16 dashboard pages (the 15 sidebar pages plus Notifications) and the original sign-in page, a token-based design system with light and dark themes and a design system site, and documentation for backend (`docs/API.md`) and frontend (`docs/FRONTEND.md`). It went through nine feedback rounds; section 2 describes where they landed.
+The current prototype has 18 dashboard pages (the 17 sidebar pages plus Notifications) and the original sign-in page, a token-based design system with light and dark themes and a design system site, and documentation for backend (`docs/API.md`) and frontend (`docs/FRONTEND.md`). It went through eleven feedback rounds and a round 12 gap fill from the December 2026 screenshots of the live portal; section 2 describes where they landed. The round 11 version is frozen, untouched, in `archive/v1-round11/`.
 
 ## 2. Current state at a glance
 
@@ -53,10 +53,10 @@ The current prototype has 16 dashboard pages (the 15 sidebar pages plus Notifica
 ```flow
 title: Design process timeline
 (Review the old portal) -> Set seven principles -> Tokens v0.1 -> First pass prototype -> Figma moodboard -> Design system v1.0 -> Keep the original sign-in -> Build out every page
-|rounds 2 to 11| Feedback round -> Change the prototype, system and docs
+|rounds 2 to 12| Feedback round -> Change the prototype, system and docs
 [More feedback?]
   |yes| @Feedback round
-  |no| (Current version, round 11)
+  |no| (Current version, round 12)
 ```
 
 | Step | What happened | Output |
@@ -78,7 +78,9 @@ title: Design process timeline
 | 15 | Feedback round 8 | Mobile and tablet: scrolling tables, tab bar, hamburger, 16px fields, notifications |
 | 16 | Feedback round 9 | Mobile polish, leave guard for unsaved changes, one-time passcodes |
 | 17 | Feedback round 10 | Page skeleton while loading, Digital Assets Center wordmark, Niwan partner line |
-| 18 | Feedback round 11 (current) | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
+| 18 | Feedback round 11 | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
+| 19 | Export of round 11 | The whole prototype (pages, design system, docs) copied unchanged to `archive/v1-round11/` |
+| 20 | Round 12 (current): gap fill from the live portal | 30 December screenshots compared with the prototype; every missing feature, text and pop-up added in the design system: Checkout design, Payment links, payment link on the receipt, webhook wildcards and delivery queue, allowed offerings and Widget scope on keys, the ForumPay guide |
 
 ## 4. Baseline: the old portal
 
@@ -320,7 +322,7 @@ After v1.0 we built the rest of the product:
 | Logo as text only, on one line | DIGITAL ASSETS (Black) + CENTER (Light) on one line; the collapsed mark is a plain "D" with no box. |
 | Smaller logo on mobile sign-in and sign-up | 10px on phones. |
 
-### Round 11 (current): cardholder cards on Overview
+### Round 11: cardholder cards on Overview
 
 The product manager asked for a faster way to reach users' card numbers, card orders and cards from the main page. It was reviewed as images first, with no code changes, then built.
 
@@ -337,6 +339,26 @@ The product manager asked for a faster way to reach users' card numbers, card or
 | Borderless icons, eye on the right under Freeze, remove Hide | Copy and Freeze top right, the eye under Freeze, all borderless; the Hide (blur) button is gone |
 
 Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end call (`POST /cards/{cardId}/details`, `cards:reveal`), see `docs/API.md` 8.6. The phone layout of the panel is still to design; for now it stacks under the chart.
+
+### Round 12 (current): what the live portal has that the prototype did not
+
+The team reported that the redesign did not match the portal partners use today. We saved 30 screenshots of the live portal from December 2026 (`Last version design/2026-12-update/`), froze the round 11 prototype in `archive/v1-round11/`, and compared the two screen by screen. Everything the live portal shows that the prototype lacked was added, rebuilt with the design system rather than copied.
+
+| Seen in the live portal (screenshot) | Round 12 decision |
+| --- | --- |
+| Checkout Design page: theme, corners, brand, card payment page, links, live preview, server snippet (08 to 10) | New page **Payments → Checkout design**. Five theme tiles, three corner radio cards, display name (60), accent with picker, hex and seven swatches, logo (none, upload ≤ 24 KB, https link), card payment page (Platform default, Our branded page, Crossmint's page), support and terms links. A live preview repaints on each change; the design-system save bar shows Reset and Save design only when something changed |
+| "Crypto for buyers without crypto" with feature flags and on-ramp sessions (08) | First card on Checkout design: the two flags as badges (set by the platform team, read only), the on-ramp explanation and a sortable, filterable sessions table |
+| "Make the checkout yours" banner on Overview (01) | A dismissible suggestion card at the top of Overview with Customize design. Hiding it is remembered in this browser only |
+| Payment Links page: new link form and your links with Payments and Switch off (11, 12) | New page **Payments → Payment links**. The form validates title and amount; the ways of paying follow the currency. Each link shows "n paid of m opened", amount received and status; Payments expands a table of checkouts with a link to the transaction; Switch off asks first. A new link opens a "Your link is ready" pop-up with Copy link |
+| Receipt: Payment link & customer, Completed time (06, 07) | The payment drawer on Transactions gets a **Payment link & customer** section (customer name or "Not given", email, checkout opened, amount, try number, link, status, amount on the link, way of paying, usage, link URL with copy, Open payment links) and a Completed or Closed time. `?open=` opens a payment straight from Payment links |
+| Webhook edit: status radio, 100-character description, presets, "Everything" and object wildcards, OTP marker (17, 18) | The add and edit drawer now has Enabled / Disabled with its warning, presets (All events, Payments only, Cards only, Clear), "Everything (including event types added later) `*`", one `object.*` box per object, and 11 objects of event types including cards, card transactions, deposits, balance entries, widget and on-ramp sessions. `card.otp_code` carries an OTP badge |
+| Global delivery queue with filters, attempts and Retry delivery (16, 19) | A **Delivery queue** table under the endpoints: status and endpoint ID filters, Refresh queue, attempts as "n / 5", next try or delivered time, last HTTP response, Retry delivery on dead letters |
+| API keys: Widget API scope, 100-character label, "Edit allowed offerings" with Unlimited and provider groups, "I have copied this key" (28 to 30) | Widget scope; label up to 100; the create drawer and a new **Edit allowed offerings** pop-up share one picker: Unlimited, or providers with "(all offerings)" and single offerings (including the Crossmint on-ramp). The table shows Unlimited or the first entry and a count. The reveal checkbox reads "I have copied this key and stored it safely" |
+| API documentation: ForumPay guide with tabs, Copy as Markdown and 12 sections (20 to 27) | Docs gains guide links, Copy as Markdown and the full ForumPay guide: how the API is organised, find what you can use, price it, three ForumPay options, statuses, follow, cancel, withdrawal, fees, widget, errors and retries with the rate limit, and the go-live review checklist |
+| Payments (Sandbox) and the card program "B2B auth required" screens (02, 13 to 15) | Not rebuilt. Test mode, the New payment pop-up, the Docs explorer and the Issuers page already replace them (section 10) |
+| Local session API key override (28) | Not rebuilt. It stores a raw key in the browser; the explorer uses the session in Test mode instead |
+
+Two rules from earlier rounds changed: wildcard webhook subscriptions are now allowed as an explicit, labelled choice (round 1 had removed them), and offering limits on keys became editable after creation.
 
 ## 9. Key decisions and rationale
 
@@ -355,7 +377,7 @@ Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end
 | **Drawers for details** instead of detail pages | Separate receipt page | The list keeps its filters and scroll; investigation is faster |
 | **Issuers as filters**, plus one Issuers page for connection status | One page per issuer | Principle 5. The Issuers page turns the old dead ends into a fix: it explains the missing `CARDS` scope and links to create a key with that scope |
 | **Overflow menus** for row actions | Buttons per row | One menu replaces four buttons; Delete moves away from the pointer and is confirmed |
-| **Explicit event lists** instead of `*` | Wildcard subscriptions | Users see what they get; new event types are opt-in |
+| **Explicit event lists by default; `*` and `object.*` as a labelled choice** (round 12) | Explicit lists only (rounds 1 to 11); wildcards only | The live portal offers wildcards and partners rely on them. The form names what they include ("including event types added later") and greys out the boxes they already cover, so the choice stays visible |
 | **Reveal-once secrets** | Show keys any time | Standard practice; limits damage from a shoulder-surf or a leaked screen |
 | **Payout approval over 1,000** by a second person | No approval; approval for every payout | Protects larger irreversible crypto transfers without slowing small ones |
 | **Success rate with counts** ("32.7%, 16 of 49 payments") | Rate only | Fixes the old 64% vs 16 of 49 contradiction and shows sample size |
@@ -368,6 +390,9 @@ Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end
 | **Ask before leaving unsaved changes** | Silently discard; autosave | Settings changes are deliberate; a pop-up offers Save and leave, Leave without saving or Stay |
 | **Cardholder cards beside the chart on Overview** | A separate Cards page only; a table of cards on Overview | Support usually needs one cardholder's card quickly. Search and ← → reach it in seconds, and the card shows what the cardholder sees |
 | **Full card number only on request, for 30 seconds** | Always visible; never visible | Lets support help a cardholder while keeping card data out of sight, storage and logs. Every view and copy is audited, and only Admins have `cards:reveal` (proposal) |
+| **Checkout design as its own page with a live preview** (round 12) | A tab in Settings | It is a brand task with many visual choices; a side-by-side preview shows the effect of each one before anything is saved |
+| **Payment links under Payments** (round 12) | Under Developers; inside Transactions | Links need no integration, so non-developers use them; their payments also appear in Transactions and webhooks |
+| **One offering picker for create and edit** (round 12) | Offerings only at create time | Teams often need to narrow a key after it is live; the same Unlimited / provider / offering structure is used both times |
 | **Static HTML prototype, no framework** | React prototype | Anyone can open and review it; the production team chooses the framework later |
 
 ## 10. Old to new, page by page
@@ -375,9 +400,11 @@ Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end
 | Old page | New location | What changed |
 | --- | --- | --- |
 | Login ("Digital Asset Center") | Sign in (`login.html`) | Kept as the original v0.14 design on request; now redirects to Overview in the demo |
-| Merchant overview | Home → Overview | Range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter; cardholder cards panel beside the chart (search, ← →, Copy, Freeze, show number, flip) |
+| Merchant overview | Home → Overview | "Make the checkout yours" suggestion (round 12); range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter; cardholder cards panel beside the chart (search, ← →, Copy, Freeze, show number, flip) |
 | Transactions | Payments → Transactions | Request ID first and copyable; search by request ID, reference, email or provider reference; status segments with counts; route, method and date filters; column filters; right-aligned amounts with currency; pagination; CSV export |
-| Receipt ("Status lookup") | Payment drawer on Transactions | Timeline, failure reason, amounts with fee and net, provider reference, webhooks sent, raw response, copy buttons, refund, cancel, "Ask support" for failures |
+| Receipt ("Status lookup") | Payment drawer on Transactions | Timeline, failure reason, completed time, payment link & customer, amounts with fee and net, provider reference, webhooks sent, raw response, copy buttons, refund, cancel, "Ask support" for failures |
+| Checkout Design | Payments → Checkout design | Round 12: same choices as the live page, in design-system controls, with a live preview, the on-ramp flags and sessions, and the widget server snippet |
+| Payment Links | Payments → Payment links | Round 12: new link form with validation, usage per link, expandable payments with links to transactions, Switch off with a confirm, ready pop-up with Copy link |
 | Payments (Sandbox) | Removed | Replaced by the Test mode switch, the app bar's New payment pop-up and the Docs API explorer (Test only) |
 | — | Payments → Payouts | New: balances, approval queue, payout timeline, new payout with address validation and network fees, approve, reject, cancel |
 | — | Payments → Refunds | New: refund history, KPIs, refund-a-payment flow |
@@ -387,12 +414,12 @@ Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end
 | — | Cards → Cardholders | New: KYC filters, avatars, flags, profile drawer with cards, freeze and unfreeze, suspend, add cardholder |
 | — | Cards → Card orders | New: status timeline, tracking, retry or cancel, new order |
 | — | Reports | New: exports, monthly statements, reconciliation of provider settlements |
-| Webhooks (two entry points) | Developers → Webhooks (one entry point) | Endpoint count "3 of 10"; event chips instead of `*`; one overflow menu per row; detail drawer with masked signing secret (reveal for 10 s), rotate, deliveries, retry, test event; 7-day success rate |
-| Developer settings → API keys list | Developers → API keys | Live/Test filter, scopes, offering restrictions, IP allowlist, created and last used, reveal-once secret, rotate with 24-hour overlap, revoke with confirmation |
+| Webhooks (two entry points) | Developers → Webhooks (one entry point) | Endpoint count "4 of 10"; event chips, with `*` shown as "All events"; status, presets and wildcards in the form; global delivery queue (round 12); one overflow menu per row; detail drawer with masked signing secret (reveal for 10 s), rotate, deliveries, retry, test event; 7-day success rate |
+| Developer settings → API keys list | Developers → API keys | Live/Test filter, scopes (Payments, Cards, Reports, Widget), allowed offerings editable after creation, IP allowlist, created and last used, reveal-once secret, rotate with 24-hour overlap, revoke with confirmation |
 | Developer settings → key override | Removed | Security risk |
 | Developer settings → redirect URL | Settings → Checkout | Success and cancel URLs with allowed return domains |
 | — | Developers → Event logs | New: API request log with masked keys and live tail; events with delivery status |
-| API documentation | Developers → Docs | Go-live checklist, offerings table, guides, code tabs (cURL, Node, Python, signature check), API explorer in Test mode |
+| API documentation | Developers → Docs | Go-live checklist, Copy as Markdown, the ForumPay guide (round 12), widget guide, offerings table, code tabs (cURL, Node, Python, signature check), API explorer in Test mode |
 | — | Team ("Invite your team") | New: members, roles, invites, permissions matrix |
 | — | Settings | New: organization, security (2FA requirement, session timeout, IP allowlist, one-time passcodes, sessions), checkout redirects, notifications, appearance (Light, Dark, System), close account; warns before leaving unsaved changes |
 | — | Notifications | New: bell with unread count in the app bar, panel or sheet with the latest items, full page with filters, mark read or unread, delete |
@@ -407,7 +434,7 @@ title: Information architecture
 (Sign in, 2FA, OAuth, reset or accept invite) -> Portal shell: sidebar, breadcrumbs, ⌘K search, bell, Test mode, + New payment
 [Which area?]
   |Home| Overview
-  |Payments| {Transactions: payment drawer, refund, cancel; Payouts: approval queue; Refunds}
+  |Payments| {Transactions: payment drawer, refund, cancel; Payouts: approval queue; Refunds; Payment links; Checkout design}
   |Cards| {Cardholders: cards, freeze, suspend; Card orders; Issuers: connection, test, Cards scope}
   |Reports| {Exports; Statements; Reconciliation}
   |Developers| {API keys; Webhooks; Event logs: requests and events; Docs: API guide, Product, Frontend, Backend}
@@ -422,6 +449,9 @@ title: Shortcuts between pages
 (A signal on one page)
 [Where does it start?]
   |Overview: failed payment| Transactions, filtered to Failed -> |ask support| Contact support
+  |Overview: checkout suggestion| Checkout design
+  |Payment links: a link payment| Transactions, that payment's drawer
+  |Transaction: paid through a link| Payment links
   |Issuers: missing scope| API keys, ?scope=cards
   |Docs: checklist steps| {API keys; Webhooks}
   |Bell: any notification| The record's deep link
@@ -528,6 +558,27 @@ title: Go-live checklist
 ```
 
 ```flow
+title: Make a payment link and follow it (round 12)
+(Payments -> Payment links) -> Fill title, currency, amount or "customer types it", way of paying
+[Valid?]
+  |no| Field errors; focus the first -> @Fill title, currency, amount or "customer types it", way of paying
+  |yes| Make link -> Your link is ready: Copy link -> Send it to the customer
+-> Customer opens it -> Checkout created; usage "0 paid of 1 opened"
+[Paid?]
+  |yes| Usage updates; the payment shows in Transactions with Payment link & customer
+  |no| Customer opens it again (try #2) or the partner switches the link off
+```
+
+```flow
+title: Brand the checkout (round 12)
+(Overview: Make the checkout yours, or Payments -> Checkout design) -> Pick theme, corners, name, accent, logo, card page, links
+-> Live preview repaints; save bar: Unsaved changes
+[Save design?]
+  |Reset| Back to the saved design
+  |Save| Validated (hex colour, https links, logo ≤ 24 KB) -> New checkouts use it; open ones keep their look
+```
+
+```flow
 title: Unsaved changes and the leave guard
 (Change a setting) -> Save bar: Unsaved changes, Discard or Save
 [Leave the page?]
@@ -621,6 +672,8 @@ From `PROJECT_DESCRIPTION.md` and the work since:
 6. **Payout threshold.** Is 1,000 per payout the right threshold, and should it be configurable?
 7. **Alerts.** The bell and Notifications page are built with sample data. Which events should notify, and should notifications also go by email or push?
 8. **Header contrast.** White on orange-600 is below AA for small text. Keep it, darken the orange, or switch to dark text?
+9. **Public API paths (round 12).** The live ForumPay guide uses `POST /payments/{requestId}/cancel`, `POST /payments/payouts`, `GET /payments/options` and `GET /payments/quote`; the Portal spec uses `POST /payments/cancel`, `POST /payouts` and `GET /offerings`. Which set is canonical? See `docs/API.md` 15.2.
+10. **Offering limits.** The live portal says a key's offering limit only records intent and is not enforced yet. The design shows it as enforced (`403 OFFERING_NOT_ALLOWED`). When will enforcement ship?
 
 ## 16. Next steps for research
 

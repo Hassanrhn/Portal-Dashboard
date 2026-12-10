@@ -10,7 +10,7 @@ node tools/check-page.js "$PWD/pages/transactions.html" /tmp/tx-m mobile shot
 ```bash
 node tools/check-page.js "$PWD/design-system/preview/index.html#otp" /tmp/ds dark   # design system pages by hash
 node tools/check-page.js "$PWD/pages/settings.html" /tmp/st 'click:#tab-security'  # click through before the shot
-node tools/check-overflow.js                                                       # 390px overflow on all 16 dashboard pages and the 3 doc pages
+node tools/check-overflow.js                                                       # 390px overflow on all 18 dashboard pages and the 3 doc pages
 ```
 
 - The script prints `no errors`, or each console error, warning or CSP violation.

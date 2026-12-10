@@ -34,6 +34,9 @@ Every example below is taken from the sample data shapes in the prototype. Field
    - [8.18 User preferences](#818-user-preferences)
    - [8.19 Notifications](#819-notifications)
    - [8.20 Two-factor and one-time passcodes](#820-two-factor-and-one-time-passcodes)
+   - [8.21 Payment links](#821-payment-links)
+   - [8.22 Checkout design, widget and on-ramp sessions](#822-checkout-design-widget-and-on-ramp-sessions)
+   - [8.23 Partner API paths used in the ForumPay guide](#823-partner-api-paths-used-in-the-forumpay-guide)
 9. [Webhook events](#9-webhook-events)
 10. [Webhook signatures](#10-webhook-signatures)
 11. [Validation rules](#11-validation-rules)
@@ -1334,12 +1337,13 @@ Page: `api-keys.html` (`?scope=cards` opens Create with Cards preselected). Data
 {
   "object": "api_key",
   "keyId": "pk_live_b180d98bee5b",
-  "name": "Widget",
+  "name": "integrated-widget-partner-example",
   "environment": "live",
-  "scopes": ["payments"],
+  "scopes": ["payments", "widget"],
   "offerings": [
-    "BLOCKCHAIN_RAIL.PAYMENT_API.TRANSFER.PAYIN",
-    "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN",
+    "BLOCKCHAIN_RAIL.*",
+    "CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN",
+    "CROSSMINT.ONRAMP.EXTERNAL_WALLET.QUERY",
     "FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN"
   ],
   "ipAllowlist": [],
@@ -1353,6 +1357,9 @@ Page: `api-keys.html` (`?scope=cards` opens Create with Cards preselected). Data
 ```
 
 The secret is never part of this object.
+
+- `scopes`: `payments`, `cards`, `reports`, `widget` (round 12; lets the key open checkout and on-ramp sessions, 8.22).
+- `offerings` (round 12): an empty list means **Unlimited**: the key reaches every offering the account is granted, including ones granted later. Otherwise each entry is an exact offering ID or a provider wildcard `PROVIDER.*` (all of that provider's offerings, including later ones). A call outside the list fails with `403 OFFERING_NOT_ALLOWED`.
 
 #### `GET /api-keys?environment=live`
 
@@ -1387,11 +1394,11 @@ Response `201`, the only time the full secret is returned:
 
 - `secret` is the full header value (`keyId.secret`).
 - Responses that carry a secret send `Cache-Control: no-store`.
-- Rules: name 1 to 60 characters; at least one scope; offerings must exist and be enabled; up to 20 IPv4 addresses or CIDR ranges.
+- Rules: name 1 to 100 characters (round 12, matching the live API); at least one scope; offerings must exist and be enabled, or be `PROVIDER.*` for a provider the account has; up to 20 IPv4 addresses or CIDR ranges.
 
 #### `PATCH /api-keys/{keyId}`
 
-Rename only: `{ "name": "Checkout v2" }`. Scopes are fixed after creation; create a new key to change them.
+Rename, or change allowed offerings (round 12, the "Edit allowed offerings" pop-up): `{ "name": "Checkout v2" }` or `{ "offerings": ["FORUMPAY.*"] }` (`[]` = Unlimited). Takes effect on the next request; recent auth required for `offerings`. Scopes are fixed after creation; create a new key to change them.
 
 #### `POST /api-keys/{keyId}/rotate`
 
@@ -1428,7 +1435,8 @@ Limits: at most 10 endpoints per environment; at most 5 delivery attempts with b
   "endpointId": "we_1a2b3c4d5e6f70",
   "url": "https://cards.theorangecard.com/hooks/issuing",
   "description": "Card program lifecycle",
-  "events": ["card_order.status_updated", "cardholder.status_updated"],
+  "events": ["cardholder.status_updated", "card.*", "card_order.status_updated"],
+  "enabled": true,
   "status": "FAILING",
   "secretHint": "whsec_••••••••••••7Qx2",
   "stats7d": { "delivered": 12, "failed": 4, "successRate": 75.0, "lastDeliveryAt": "2026-11-27T11:52:00Z" },
@@ -1436,26 +1444,29 @@ Limits: at most 10 endpoints per environment; at most 5 delivery attempts with b
 }
 ```
 
-`events` lists exact event types. There is no `*` wildcard: the dashboard shows "All payment events" when every payment event is selected, but stores the explicit list, so new event types are never sent to an endpoint that did not ask for them.
+`events` lists exact event types, an object wildcard `object.*` (every event of that object, including types added later) or `*` (every event, including types added later). Round 12: the live portal supports wildcards, so the API keeps them; the dashboard makes them an explicit, labelled choice and greys out the types a wildcard already covers. `card.otp_code` is sensitive (it carries a one-time passcode); it is sent only to endpoints that list it, `card.*` or `*`, and the dashboard marks it OTP.
+
+Other fields: `description` up to 100 characters (empty string clears it); `url` up to 500 characters; `enabled` (`true`/`false`). Disabling an endpoint stops new deliveries and drops deliveries waiting for a retry. `status` (`ACTIVE`, `FAILING`, `DISABLED`) is computed.
 
 #### Endpoints
 
 | Method and path | Notes |
 | --- | --- |
-| `GET /webhooks` | List with the count ("3 of 10 endpoints") |
-| `POST /webhooks` | Body `{ "url", "description", "events" }`. Returns the endpoint plus `secret` (`whsec_…`) once. `409 ENDPOINT_LIMIT_REACHED` at 10 |
+| `GET /webhooks` | List with the count ("4 of 10 endpoints") |
+| `POST /webhooks` | Body `{ "url", "description", "events", "enabled" }`. Returns the endpoint plus `secret` (`whsec_…`) once. `409 ENDPOINT_LIMIT_REACHED` at 10 |
 | `GET /webhooks/{endpointId}` | Endpoint detail |
-| `PATCH /webhooks/{endpointId}` | URL, description, events, or `status` (`ACTIVE`/`DISABLED`) |
+| `PATCH /webhooks/{endpointId}` | URL, description, events, or `enabled` |
 | `DELETE /webhooks/{endpointId}` | Stops all deliveries permanently. `204` |
 | `POST /webhooks/{endpointId}/secret/reveal` | Recent auth. Returns `{ "secret": "whsec_…" }`. The dashboard shows it for 10 seconds, then masks it again |
 | `POST /webhooks/{endpointId}/secret/rotate` | Recent auth. Returns the new secret. Deliveries are signed with both the old and new secret for 24 hours |
 | `GET /webhooks/{endpointId}/deliveries` | Filters: `status` (`delivered`, `retrying`, `dead`), `event`, `created_from`, `created_to` |
+| `GET /webhooks/deliveries?status=&endpointId=` | Round 12: the global delivery queue across endpoints, newest first. `status`: `pending`, `retrying`, `delivered`, `dead`. Each row has `attempts`/`maxAttempts`, `nextAttemptAt` (null when halted or delivered), `deliveredAt` and the last `httpStatus` |
 | `GET /webhooks/deliveries/{deliveryId}` | Delivery with request headers, payload, response status, response body (first 4 KB) and attempt history |
 | `POST /webhooks/deliveries/{deliveryId}/retry` | Resends now. Allowed for `RETRYING` and `DEAD` |
 | `POST /webhooks/{endpointId}/test` | Body `{ "event": "payment.status_updated" }`. Sends a sample payload marked `"test": true` and returns the delivery |
-| `GET /webhooks/event-types` | The catalogue grouped as Payments and Cards, for the event picker |
+| `GET /webhooks/event-types` | The catalogue grouped by object (section 9), with `sensitive: true` on `card.otp_code`, for the event picker |
 
-URL rules: `https` only, public hostname, no `localhost`, no IP literals in private ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7), up to 2,048 characters, unique per environment. The server must resolve the hostname at delivery time and refuse private addresses as well, to prevent SSRF through DNS rebinding.
+URL rules: `https` only, public hostname, no `localhost`, no IP literals in private ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7), up to 500 characters, unique per environment. The server must resolve the hostname at delivery time and refuse private addresses as well, to prevent SSRF through DNS rebinding.
 
 Delivery object:
 
@@ -1869,6 +1880,94 @@ POST /me/2fa/totp returns the secret, pending for 10 minutes -> Scan the QR code
   |yes| TOTP enabled -> POST /me/2fa/backup-codes: 10 codes shown once -> (Change written to the audit log)
 ```
 
+### 8.21 Payment links
+
+Page: `payment-links.html` (round 12). Data file: `pages/js/data/payment-links.js`. Key + session. Permissions `payments:read`, `payments:write`.
+
+A payment link is a reusable checkout URL. Each time a customer opens it, a payment (checkout) is created with `metadata.paymentLink` set to the link ID, so link payments appear in `GET /payments`, in webhooks and on the receipt.
+
+```json
+{
+  "object": "payment_link",
+  "linkId": "plk_7f21c0a9e4",
+  "title": "Invoice 1001",
+  "description": "Website design, November",
+  "currency": "USD",
+  "amountMode": "FIXED",
+  "amount": "25.00",
+  "paymentWay": "CHOOSE",
+  "url": "https://pay.theorangecard.com/l/plk_7f21c0a9e4",
+  "status": "ACTIVE",
+  "usage": { "opened": 4, "paid": 2, "received": "50.00" },
+  "createdAt": "2026-11-20T09:12:00Z"
+}
+```
+
+- `amountMode`: `FIXED` (needs `amount`) or `CUSTOMER` (the customer types it; `amount` is null).
+- `paymentWay`: `CHOOSE` (customer picks), `CARD`, `CARD_USDC` (card, settled as USDC), `FORUMPAY` (crypto), `BANK`. Which ways are allowed depends on `currency`.
+- `status`: `ACTIVE` or `INACTIVE`.
+
+| Method and path | Notes |
+| --- | --- |
+| `POST /payment-links` | Body `{ "title" (1 to 80), "description" (≤ 200), "currency", "amountMode", "amount", "paymentWay" }`. `Idempotency-Key` required. Returns the link with `url` |
+| `GET /payment-links?status=active` | `active`, `inactive` or all. Newest first |
+| `GET /payment-links/{linkId}` | One link |
+| `GET /payment-links/{linkId}/payments` | Checkouts made from the link: `requestId`, `customer { name, email }`, `openedAt`, `amount`, `status`, `attempt` |
+| `POST /payment-links/{linkId}/deactivate` | Switch off: new visitors see "This link is no longer active"; checkouts already open can finish |
+| `POST /payment-links/{linkId}/activate` | Switch on again |
+
+On the payment object, `metadata.paymentLink` is `{ "linkId", "title", "attempt" }`, and `customer` gains an optional `name`. `completedAt` (or `closedAt` for failed and cancelled) is returned for the receipt.
+
+### 8.22 Checkout design, widget and on-ramp sessions
+
+Page: `checkout-design.html` (round 12). Data file: `pages/js/data/checkout.js`. Session for the design; key with the `widget` scope for sessions.
+
+#### `GET /checkout/design` and `PUT /checkout/design`
+
+```json
+{
+  "theme": "midnight",
+  "corners": "rounded",
+  "displayName": "Niwan",
+  "accent": "#2f6bff",
+  "logo": { "type": "none" },
+  "cardPage": "default",
+  "supportUrl": "https://niwan.example/support",
+  "termsUrl": "https://niwan.example/terms",
+  "updatedAt": "2026-12-08T10:00:00Z"
+}
+```
+
+Rules: `theme` one of `midnight`, `ocean`, `forest`, `ember`, `graphite`; `corners` `rounded`, `soft`, `sharp`; `displayName` ≤ 60; `accent` `#rrggbb`; `logo` `{ "type": "none" }`, `{ "type": "upload", "data": "data:image/png;base64,…" }` (PNG, JPEG or WebP, ≤ 24 KB, the server re-encodes it) or `{ "type": "url", "url": "https://…" }`; `cardPage` `default`, `ours`, `provider`; links `https` only. New checkouts use the saved design; open ones keep theirs. Permission `settings:manage`.
+
+#### `GET /checkout/features`
+
+`{ "onrampByCard": true, "buyFirstThenPay": false }`. Set by the platform team; read only in the dashboard.
+
+#### Widget and on-ramp sessions
+
+| Method and path | Notes |
+| --- | --- |
+| `POST /widget/sessions` | From the partner server. Body `{ "referenceId", "amount", "currency", "customer"?, "returnUrl"? }`. Returns `{ "sessionId", "url", "expiresAt" }`; open `url` in the browser |
+| `GET /widget/sessions/{id}` | Status `CREATED`, `PENDING`, `PAID`, `EXPIRED`, `CANCELLED` |
+| `POST /widget/sessions/{id}/cancel` | Cancel before payment |
+| `GET /widget/methods` | Ways of paying available for an amount and currency |
+| `POST /widget/onramp-sessions` | Card → crypto to an external wallet (`CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN`) |
+| `GET /widget/onramp-sessions` | The on-ramp sessions table: `created`, `reference`, `amount`, `currency`, `wallet` (masked), `status` |
+
+### 8.23 Partner API paths used in the ForumPay guide
+
+The Docs page (round 12) shows the paths of the live ForumPay guide. They overlap with this spec under different names. Until one set is chosen (15.1, question 11), both are listed:
+
+| Live guide | This spec | Notes |
+| --- | --- | --- |
+| `GET /payments/options` | `GET /offerings` | Options also return min, max and currencies per offering |
+| `GET /payments/quote?offeringId=&amount=&currency=` | none | Price and fees before creating a payment |
+| `POST /payments/{requestId}/cancel` | `POST /payments/cancel` (body `requestId`) | `200` cancelled, `409` already final, `501` the provider cannot cancel, `503` provider unavailable |
+| `POST /payments/payouts` | `POST /payouts` | ForumPay withdrawal |
+
+Rate limit in the guide: 100 requests per minute per key; on `429`, `500` or `503` retry with backoff and the same `Idempotency-Key`.
+
 ## 9. Webhook events
 
 Every event has the same envelope:
@@ -1907,6 +2006,16 @@ title: Webhook delivery with retries and dead letter
 | `payout.status_updated` | Payments | A payout changes status (including approval) |
 | `card_order.status_updated` | Cards | A card order changes status |
 | `cardholder.status_updated` | Cards | KYC or cardholder status changes |
+| `partner_balance.updated` | Balances | A balance entry is posted (round 12) |
+| `widget_session.status_updated` | Checkout | A checkout (widget) session changes status (round 12) |
+| `onramp_session.status_updated` | Checkout | An on-ramp session changes status (round 12) |
+| `card.status_updated` | Cards | A card is frozen, unfrozen, blocked or expires (round 12) |
+| `card.activated` | Cards | A physical card is activated (round 12) |
+| `card.otp_code` | Cards | An issuer one-time passcode for the cardholder. **Sensitive**: carries a code; subscribe only if you forward it to the cardholder (round 12) |
+| `card_transaction.created`, `card_transaction.status_updated` | Cards | A card authorisation or settlement (round 12) |
+| `card_deposit.status_updated` | Cards | A top-up of a card balance (round 12) |
+
+Wildcards: `object.*` subscribes to every type of one object, `*` to everything; both include types added later.
 
 Payload examples (from `developers.js`):
 
@@ -2093,6 +2202,12 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | GET | `/api-keys` | session | `keys:manage` |
 | POST | `/api-keys`, `/api-keys/{id}/rotate`, `/revoke` | session | `keys:manage` |
 | PATCH | `/api-keys/{id}` | session | `keys:manage` |
+| GET | `/payment-links`, `/payment-links/{id}`, `/payment-links/{id}/payments` | key + session | `payments:read` |
+| POST | `/payment-links`, `/payment-links/{id}/deactivate`, `/activate` | key + session | `payments:write` |
+| GET | `/checkout/design`, `/checkout/features` | session | any |
+| PUT | `/checkout/design` | session | `settings:manage` |
+| GET, POST | `/widget/sessions`, `/widget/sessions/{id}`, `/cancel`, `/widget/methods`, `/widget/onramp-sessions` | key (`widget` scope) + session | `payments:write` |
+| GET | `/webhooks/deliveries` (global queue) | session | `webhooks:manage` |
 | GET | `/webhooks`, `/webhooks/{id}`, `/deliveries`, `/webhooks/deliveries/{id}`, `/webhooks/event-types` | session | `webhooks:manage` |
 | POST | `/webhooks`, `/secret/reveal`, `/secret/rotate`, `/test`, `/webhooks/deliveries/{id}/retry` | session | `webhooks:manage` |
 | PATCH, DELETE | `/webhooks/{id}` | session | `webhooks:manage` |
@@ -2129,6 +2244,8 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 8. **Payout threshold.** Is 1,000 per payout correct, and per currency or in USD equivalent? Is there a daily limit as well?
 9. **2FA enforcement.** When the organization requires 2FA, can a member turn TOTP off, and do backup codes count as a second factor for `POST /auth/reauth`?
 10. **Notifications retention.** How long are notifications kept, and are deletes soft (hidden per user) or hard?
+11. **Partner API paths (round 12).** Which is canonical: the live guide's `/payments/options`, `/payments/{requestId}/cancel`, `/payments/payouts`, or this spec's `/offerings`, `/payments/cancel`, `/payouts`? See 8.23.
+12. **Offering enforcement (round 12).** The live portal says offering limits on keys are recorded but not enforced yet. The dashboard shows `403 OFFERING_NOT_ALLOWED`. When is it enforced?
 
 ### 15.2 Proposals that need backend sign-off
 
@@ -2150,6 +2267,10 @@ These are new or changed contracts the dashboard already relies on in the protot
 | 12 | `GET /api-keys/scopes`, or keep scopes in the frontend | [16](#16-replacing-the-sample-data) | Create key |
 | 13 | `hasCard`, `expand=primaryCard` and `last4` search on `GET /cards/cardholders` | [8.2](#82-overview), [8.6](#86-cardholders-and-cards) | Overview cardholder panel |
 | 14 | `POST /cards/{cardId}/details`, the `cards:reveal` permission, issuer secure display or pass-through | [8.6](#86-cardholders-and-cards) | Eye, Copy and card back on Overview |
+| 15 | Payment link object, `usage` totals and `GET /payment-links/{id}/payments` | [8.21](#821-payment-links) | Payment links page and the receipt link section |
+| 16 | `PATCH /api-keys/{id}` with `offerings`, `[]` = Unlimited, `PROVIDER.*` | [8.10](#810-api-keys) | Edit allowed offerings |
+| 17 | Global `GET /webhooks/deliveries` with `status` and `endpointId` | [8.11](#811-webhooks) | Delivery queue |
+| 18 | `enabled` instead of writable `status` on endpoints; URL ≤ 500 | [8.11](#811-webhooks) | Status radio in the endpoint form |
 
 ## 16. Replacing the sample data
 
@@ -2173,10 +2294,12 @@ Each sample file sets part of `window.Portal.data`. Replace each one with calls 
 | | `cards.countries`, `networkOf` | None (frontend constants) | |
 | `pages/js/data/developers.js` | `offerings` | `GET /offerings` | List of IDs → objects with `offeringId` |
 | | `apiKeys` | `GET /api-keys` | `id` → `keyId`; `env` → `environment`; `ips` → `ipAllowlist`; `created` → `createdAt`; `lastUsed` → `lastUsedAt` |
-| | `webhookEvents` | `GET /webhooks/event-types` | |
 | | `webhookEndpoints` | `GET /webhooks`, `GET /webhooks/{id}/deliveries` | `id` → `endpointId`; `secret` is **not** in the list; use `secretHint` and the reveal call; `deliveries[].code` → `httpStatus`, `.time` → `createdAt`, `.duration` → `durationMs` |
+| | `webhookEvents` (round 12 shape: `{ object: { area, types, sensitive? } }`), `expandWebhookEvents` | `GET /webhooks/event-types`; the server expands wildcards | The frontend helper only shows what a wildcard covers |
 | | `events` | `GET /events` | `created` → `createdAt`; `delivered`, `total` → `deliveries.delivered`, `.total` |
 | | `apiRequests`, `simulateRequest` | `GET /logs/requests`, `GET /logs/requests/stream` | `duration` → `durationMs`; `keyId` arrives masked |
+| `pages/js/data/payment-links.js` | `paymentLinks`, `paymentLinkWays`, `paymentLinkUsage`, `paymentLinkFor` | `GET /payment-links`, `GET /payment-links/{id}/payments`; `paymentLinkFor(requestId)` → `metadata.paymentLink` on the payment | `id` → `linkId`; `mode` `fixed`/`customer` → `amountMode`; `way` → `paymentWay` (uppercase); usage computed by the server |
+| `pages/js/data/checkout.js` | `checkout.design`, `checkout.features`, `checkout.onrampSessions` | `GET /checkout/design`, `GET /checkout/features`, `GET /widget/onramp-sessions` | `THEMES`, `CORNERS`, `ACCENTS`, `CARD_PAGES` stay in the frontend; `created` → `createdAt` |
 | `pages/js/data/reports.js` | `reports.exports` | `GET /reports/exports` | `id` → `exportId`; `created` → `createdAt`; row counts come from `rowCount`, not from counting sample rows |
 | | `reports.statements` | `GET /reports/statements` | Unchanged apart from uppercase status |
 | | `reports.batches` | `GET /reports/settlements` | `id` → `batchId`; `items[].paymentId` → `requestId`; `items[].ref` → `referenceId`; `kind` becomes an uppercase code |
