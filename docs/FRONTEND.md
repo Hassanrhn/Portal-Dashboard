@@ -1087,7 +1087,6 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 - The custom select enhances `select.select` by patching `HTMLSelectElement.prototype.value` so page code keeps working; a framework port should use a proper listbox component instead.
 - The sign-in page (`login.html`) is the original v0.14 design. It does not use the design system and keeps its own inline script and styles, so it does not follow the CSP rules above; it needs its own pass before production.
 - No automated tests beyond the screenshot and overflow scripts.
-- Leftovers from the stacked-table layout, safe to remove: `labelTables()` in `components.js` still writes `data-label` on cells, and `dataTable` still builds the hidden "Filter columns" button and sheet (`column-filter__sheet-btn`, `openFilterSheet`). `app-shell.css` also keeps unused `.workspace` and `.sidebar__row` rules.
 - Payment links, checkout design and the delivery queue are in-memory: a saved design, a new link or a retried delivery is lost on reload. Linked https logos are not previewed (CSP).
 - Only tested in recent Chromium; Safari and Firefox need a pass (especially `<dialog>`, backdrop blur and clipboard).
 

@@ -59,11 +59,10 @@
     ]);
   }
 
-  function radioCard(name, value, title, desc, checked, demo) {
+  function radioCard(name, value, title, desc, checked) {
     return el('label', { className: 'radio-card' }, [
       el('input', { attrs: { type: 'radio', name, value, checked } }),
       el('span', { className: 'radio-card__body' }, [
-        demo || null,
         el('span', { className: 'radio-card__title', text: title }),
         el('span', { className: 'radio-card__desc', text: desc }),
       ]),

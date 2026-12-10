@@ -444,11 +444,7 @@
     const pager = el('div', { className: 'pagination' }, [range, el('div', { className: 'pagination__controls' }, [pageLabel, prev, next])]);
     const emptyBox = el('div', { className: 'empty', attrs: { hidden: true } });
     const chips = el('div', { className: 'chips column-filter__chips', attrs: { role: 'group', 'aria-label': 'Column filters' } });
-    const sheetCount = el('span', { className: 'btn__dot', attrs: { hidden: true } });
-    const sheetButton = btn('Filter columns', { size: 'sm', iconName: 'filter', onClick: openFilterSheet, attrs: { 'aria-haspopup': 'dialog' } });
-    sheetButton.classList.add('column-filter__sheet-btn');
-    sheetButton.appendChild(sheetCount);
-    const bar = filterable.length ? el('div', { className: 'column-filter__bar' }, [sheetButton, chips]) : null;
+    const bar = filterable.length ? el('div', { className: 'column-filter__bar' }, [chips]) : null;
     host.append(...[bar, wrap, emptyBox, pager].filter(Boolean));
 
     let rows = []; // rows from the page (already page-filtered)
@@ -481,8 +477,6 @@
           el('button', { className: 'chip__remove', attrs: { type: 'button', 'aria-label': `Remove ${c.label} filter` }, on: { click: () => setFilter(i, null) } }, [iconEl('x')]),
         ]);
       }), ...(active.size > 1 ? [btn('Clear all', { variant: 'ghost', size: 'sm', onClick: clearFilters })] : []));
-      sheetCount.textContent = String(active.size);
-      sheetCount.hidden = !active.size;
       bar.classList.toggle('is-empty', !active.size);
       bar.classList.toggle('has-rows', rows.length > 0 || active.size > 0);
     }
@@ -509,26 +503,6 @@
       });
       form.addEventListener('click', (event) => event.stopPropagation());
       showFilterPopover(trigger, form);
-    }
-
-    /* Bottom sheet (phones, where the header row is hidden) ------------------------------- */
-    function openFilterSheet() {
-      const sets = filterable.map((i) => ({ i, fields: filterFields(columns[i], active.get(i), rowsFor(i), rows, `cfs-${uid}-${i}`) }));
-      const drawer = Portal.drawer.open({
-        title: 'Filter columns',
-        subtitle: `${Portal.fmt.count(view.length)} of ${Portal.fmt.count(rows.length)} rows shown`,
-        body: sets.map(({ i, fields }) => el('section', { className: 'drawer__section' }, [el('h3', { className: 'drawer__section-title', text: columns[i].label }), ...fields.nodes])),
-        footer: [
-          btn('Clear all', { onClick: () => { drawer.close(); clearFilters(); } }),
-          btn('Apply', { variant: 'primary', onClick: () => {
-            const results = sets.map(({ fields }) => fields.read());
-            if (results.some((r) => r.error)) return;
-            sets.forEach(({ i }, k) => { if (results[k].value === null) active.delete(i); else active.set(i, results[k].value); });
-            drawer.close();
-            update();
-          } }),
-        ],
-      });
     }
 
     /* Rendering ------------------------------------------------------------------- */

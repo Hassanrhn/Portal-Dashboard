@@ -174,12 +174,8 @@
    * Returns { node, read, validate }; read() is [] for Unlimited.
    */
   function offeringPicker(selected, prefix) {
-    const mode = (value, title, desc, checked) => el('label', { className: 'radio-card' }, [
-      el('input', { attrs: { type: 'radio', name: `${prefix}-mode`, value, checked } }),
-      el('span', { className: 'radio-card__body' }, [el('span', { className: 'radio-card__title', text: title }), el('span', { className: 'radio-card__desc', text: desc })]),
-      el('span', { className: 'radio-card__dot', attrs: { 'aria-hidden': 'true' } }),
-    ]);
-    const modes = el('div', { className: 'radio-cards radio-cards--2' }, [
+    const mode = (value, title, desc, checked) => radioCard(`${prefix}-mode`, value, title, desc, checked);
+    const modes = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Allowed offerings' } }, [
       mode('all', 'Unlimited', 'Every offering your account is granted, also ones added later.', !selected.length),
       mode('pick', 'Only the ones I choose', 'Calls to anything else fail with 403.', selected.length > 0),
     ]);
