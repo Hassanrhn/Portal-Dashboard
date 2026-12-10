@@ -1,0 +1,62 @@
+/*
+ * Document reader: two columns, a sticky scrollspy table of contents (a select at ≤1100px) and a ~760px content column.
+ * Shared by docs.html (API guide) and the generated doc-product / doc-frontend / doc-backend pages
+ * (pages/js/doc-reader.js drives the TOC). Tokens only.
+ */
+.docs { display: grid; grid-template-columns: calc(var(--size-256) * 0.75) minmax(0, 1fr); gap: var(--space-48); align-items: start; }
+.docs__toc { position: sticky; top: calc(var(--layout-appbar-height) + var(--space-24)); display: grid; gap: var(--space-8); min-width: 0; }
+.docs__toc-select { display: none; }
+.docs__toc-title { padding-left: var(--space-10); color: var(--text-secondary); font-size: var(--type-meta-size); }
+.docs__toc-list { display: grid; gap: var(--space-2); list-style: none; margin: 0; padding: 0; border-left: var(--border-width) solid var(--border-default); }
+.docs__toc-link {
+  position: relative; display: flex; align-items: center; min-height: var(--nav-item-height);
+  padding: var(--space-4) var(--space-10); color: var(--text-secondary); font-size: var(--font-size-13); line-height: var(--font-leading-snug); text-decoration: none;
+  transition: color var(--motion-fast) var(--motion-ease);
+}
+.docs__toc-link::before { content: ""; position: absolute; left: calc(var(--border-width) * -1); top: var(--space-4); bottom: var(--space-4); width: var(--space-2); background: transparent; transition: background-color var(--motion-fast) var(--motion-ease); }
+.docs__toc-link:hover { color: var(--text-primary); }
+.docs__toc-link.is-active { color: var(--text-primary); font-weight: var(--font-weight-medium); }
+.docs__toc-link.is-active::before { background: var(--text-primary); }
+
+.docs__content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-48); max-width: calc(var(--size-256) * 3 - var(--space-8)); min-width: 0; }
+.docs__content.prose { gap: var(--space-40); }
+
+/* Documents switcher and source line (generated doc pages) */
+.doc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12) var(--space-24); margin-bottom: var(--space-32); padding-bottom: var(--space-24); border-bottom: var(--border-width) solid var(--border-default); }
+.doc-switch { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.doc-switch .segmented__option { border: var(--border-width) solid transparent; }
+.doc-switch .segmented__option[aria-current="page"] { border-color: var(--segmented-active-border); background: var(--segmented-active-bg); color: var(--text-primary); }
+.doc-bar__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
+.doc-bar__meta svg { width: var(--size-16); height: var(--size-16); color: var(--text-tertiary); }
+.doc-bar__meta .u-mono { overflow-wrap: anywhere; }
+.doc-bar__dot { color: var(--text-tertiary); }
+
+@media (max-width: 1100px) {
+  .docs { grid-template-columns: minmax(0, 1fr); gap: var(--space-24); }
+  .docs__toc { top: calc(var(--layout-appbar-height) + var(--space-8)); z-index: 5; padding: var(--space-8) 0; background: var(--bg-app); }
+  .docs__toc-select { display: block; }
+  .docs__toc-title, .docs__toc nav { display: none; }
+}
+@media (max-width: 600px) {
+  .doc-bar { margin-bottom: var(--space-16); padding-bottom: var(--space-16); }
+  .doc-switch { display: flex; width: 100%; }
+  .doc-switch .segmented__option { flex: 1; justify-content: center; }
+  .doc-bar__dot { display: none; }
+  .doc-bar__meta > span { flex-basis: 100%; }
+  .doc-bar__meta > svg { display: none; }
+}
+
+/* Standalone document pages (opened from the review hub): a slim top bar instead of the dashboard chrome */
+.doc-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--space-16); height: var(--layout-appbar-height); padding: 0 var(--space-24); border-bottom: var(--border-width) solid var(--border-default); background: var(--bg-app); }
+.doc-top__brand { display: flex; align-items: center; gap: var(--space-12); margin-right: auto; color: var(--text-primary); }
+.doc-top__brand .logo { --logo-size: 16px; }
+.doc-top__label { padding-left: var(--space-12); border-left: var(--border-width) solid var(--border-default); color: var(--text-secondary); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); }
+.doc-top__back { display: inline-flex; align-items: center; gap: var(--space-4); color: var(--text-secondary); font-size: var(--font-size-13); transition: color var(--motion-fast) var(--motion-ease); }
+.doc-top__back:hover { color: var(--text-primary); }
+.doc-top__back svg { width: 14px; height: 14px; transition: transform var(--motion-base) var(--motion-spring); }
+.doc-top__back:hover svg { transform: translateX(-3px); }
+@media (max-width: 600px) {
+  .doc-top { padding: 0 var(--space-16); gap: var(--space-12); }
+  .doc-top__label { display: none; }
+  .doc-top__brand .logo { --logo-size: 12px; }
+}
