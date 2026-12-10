@@ -150,7 +150,7 @@ graph TD
   Payments --> P4[Refunds]
   Payments --> P5[Balances]
   Payments --> P6[Payment links]
-  Payments --> P7[Checkout design]
+  Payments --> P7[Checkout]
 
   Cards --> C1[Program overview]
   Cards --> C2[Cardholders]
@@ -185,7 +185,7 @@ graph TD
 | Transactions / Receipt | Payments → Transactions, with Payment detail as a side drawer |
 | Payments (Sandbox) | Removed — replaced by Test mode and Developers → API explorer |
 | Payment Links (Dec 2026 portal) | Payments → Payment links (round 12) |
-| Checkout Design (Dec 2026 portal) | Payments → Checkout design (round 12) |
+| Checkout Design (Dec 2026 portal) | Payments → Checkout (round 12; renamed in v2) |
 | Card program → Axys / Hypercard / Interlace | Cards section, with issuer as a filter; Issuers page for connection status |
 | Webhooks | Developers → Webhooks |
 | API documentation | Developers → Docs |

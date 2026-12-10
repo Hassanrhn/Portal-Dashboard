@@ -78,13 +78,34 @@
     $('[data-filter="status"] [data-value="active"]').click();
     render();
     list.querySelector(`[data-link="${link.id}"]`)?.classList.add('is-new');
-    const copy = await Portal.confirm({
-      title: 'Your link is ready',
-      message: 'Send it to your customer. It never expires; switch it off when you are done.',
-      details: [['Title', link.title], ['Amount', describeAmount(link)], ['Link', link.url]],
-      confirmLabel: 'Copy link', cancelLabel: 'Done',
-    });
-    if (copy) { await Portal.copyText(link.url); Portal.toast('Link copied'); }
+    readyDialog(link);
+  }
+
+  /** "Your link is ready" (v2): every row has its own copy button; Copy all and Done in the footer. */
+  function readyDialog(link) {
+    const rows = [['Title', link.title], ['Amount', describeAmount(link)], ['Link', link.url, true]];
+    const titleId = 'pl-ready-title';
+    const done = btn('Done', { variant: 'primary', attrs: { 'data-dialog-close': '' } });
+    const copyAll = btn('Copy all', { iconName: 'copy', onClick: async () => {
+      await Portal.copyText(rows.map(([k, v]) => `${k}: ${v}`).join('\n'));
+      Portal.toast('Title, amount and link copied');
+    } });
+    const dialog = el('dialog', { className: 'dialog', attrs: { 'aria-labelledby': titleId } }, [
+      el('div', { className: 'dialog__head' }, [el('h2', { className: 'dialog__title', text: 'Your link is ready', attrs: { id: titleId } })]),
+      el('div', { className: 'dialog__body' }, [
+        el('p', { text: 'Send it to your customer. It never expires; switch it off when you are done.' }),
+        el('dl', { className: 'pl-ready' }, rows.map(([k, v, mono]) => el('div', { className: 'pl-ready__row' }, [
+          el('dt', { text: k }),
+          el('dd', { className: mono ? 'u-mono' : '', text: v, attrs: { title: v } }),
+          el('button', { className: 'copy__btn', attrs: { type: 'button', 'data-copy': v, 'aria-label': `Copy ${k.toLowerCase()}` } }, [iconEl('copy', 'icon-copy'), iconEl('check', 'icon-check')]),
+        ]))),
+      ]),
+      el('div', { className: 'dialog__foot' }, [copyAll, done]),
+    ]);
+    dialog.addEventListener('close', () => dialog.remove());
+    document.body.appendChild(dialog);
+    Portal.dialog.open(dialog);
+    done.focus();
   }
   form.addEventListener('submit', submit);
 

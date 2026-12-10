@@ -227,6 +227,61 @@
     }
   };
 
+  /**
+   * One-line chip list with overflow (v2): chipList(items, { max, mono, title, render }).
+   * Shows the first `max` items as chips and a "+n" chip. Hovering, focusing or clicking "+n"
+   * opens a small list of the rest (Esc or a click elsewhere closes it). Items are strings,
+   * or { text, title } objects. Use it wherever a cell or card could hold more chips than fit.
+   */
+  let openChipPop = null;
+  function closeChipPop() {
+    if (!openChipPop) return;
+    openChipPop.pop.remove();
+    openChipPop.button.setAttribute('aria-expanded', 'false');
+    openChipPop = null;
+  }
+  Portal.chipList = function chipList(items, { max = 2, mono = false, title = 'More', className = '' } = {}) {
+    const { el } = Portal;
+    const norm = items.map((i) => (typeof i === 'string' ? { text: i } : i));
+    const chip = (i) => el('span', { className: `chip${mono ? ' chip--mono' : ''}${i.className ? ` ${i.className}` : ''}`, text: i.text, attrs: { title: i.title || i.text } });
+    const shown = norm.slice(0, max).map(chip);
+    const rest = norm.slice(max);
+    const wrap = el('span', { className: `chips chips--line ${className}`.trim() }, shown);
+    if (!rest.length) return wrap;
+    const popId = `chip-pop-${Math.random().toString(36).slice(2, 8)}`;
+    const more = el('button', { className: 'chip chip--more', text: `+${rest.length}`, attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': popId, 'aria-label': `${rest.length} more: ${rest.map((r) => r.text).join(', ')}` } });
+    const open = () => {
+      if (openChipPop?.button === more) return;
+      closeChipPop();
+      const pop = el('div', { className: 'chip-pop', attrs: { id: popId, role: 'tooltip' } }, [
+        el('div', { className: 'chip-pop__title', text: `${title} (${rest.length})` }),
+        el('ul', {}, rest.map((r) => el('li', { className: mono ? 'u-mono' : '', text: r.text }))),
+      ]);
+      Portal.showOnTop(pop);
+      const box = more.getBoundingClientRect();
+      const below = box.bottom + 6 + pop.offsetHeight <= window.innerHeight;
+      pop.style.top = `${Math.max(8, below ? box.bottom + 6 : box.top - pop.offsetHeight - 6)}px`;
+      pop.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - pop.offsetWidth - 8))}px`;
+      more.setAttribute('aria-expanded', 'true');
+      openChipPop = { pop, button: more, pinned: false };
+    };
+    more.addEventListener('mouseenter', open);
+    more.addEventListener('focus', open);
+    more.addEventListener('mouseleave', () => { if (openChipPop?.button === more && !openChipPop.pinned) closeChipPop(); });
+    more.addEventListener('blur', () => { if (openChipPop?.button === more) closeChipPop(); });
+    more.addEventListener('click', (event) => {
+      event.stopPropagation(); // never opens the row's drawer
+      if (openChipPop?.button === more && openChipPop.pinned) { closeChipPop(); return; }
+      open();
+      openChipPop.pinned = true;
+    });
+    wrap.appendChild(more);
+    return wrap;
+  };
+  document.addEventListener('click', () => closeChipPop());
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && openChipPop) closeChipPop(); });
+  window.addEventListener('scroll', () => closeChipPop(), true);
+
   /* Option icons: currencies get their mark or flag, issuers their card network, and known
      routes, methods, topics and roles a matching icon. Override with <option data-icon> or data-flag. */
   const CURRENCY_FLAGS = { USD: 'US', AED: 'AE', EUR: 'EU', GBP: 'GB', SAR: 'SA' };

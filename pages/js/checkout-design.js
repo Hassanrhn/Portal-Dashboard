@@ -1,5 +1,7 @@
 /*
- * Checkout design (round 12): the hosted checkout buyers pay on.
+ * Checkout (round 12, redesigned in v2): the hosted checkout buyers pay on.
+ *   v2: one "Look and feel" card with five numbered steps, a browser-framed preview and a
+ *   collapsed developer section.
  *   - On-ramp card: feature flags set by the platform team + on-ramp sessions table.
  *   - Form: theme, corners, brand (display name, accent, logo), card payment page, links.
  *   - Live preview repaints on every change; the save bar (Reset / Save design) appears when dirty.
@@ -48,6 +50,8 @@
     const swatch = el('span', { className: 'cd-theme__swatch', attrs: { 'aria-hidden': 'true' } });
     swatch.style.setProperty('--from', t.from);
     swatch.style.setProperty('--to', t.to);
+    // A tiny checkout drawn inside each swatch: a header line, two method rows and a pay button
+    swatch.append(el('span', { className: 'cd-theme__mini' }, [el('i'), el('i'), el('i'), el('b')]), el('span', { className: 'cd-theme__check' }, [iconEl('check')]));
     return el('label', { className: 'cd-theme' }, [
       el('input', { attrs: { type: 'radio', name: 'theme', value: t.id, checked: t.id === C.design.theme } }),
       swatch,
@@ -68,7 +72,12 @@
   }
 
   $('[data-themes]').replaceChildren(...C.THEMES.map(themeOption));
-  $('[data-corners]').replaceChildren(...C.CORNERS.map((c) => radioCard('corners', c.id, c.label, c.desc, c.id === C.design.corners, el('span', { className: `cd-corner-demo cd-corner-demo--${c.id}`, attrs: { 'aria-hidden': 'true' } }))));
+  // Corners: each option shows a field and a Pay button drawn with that radius
+  $('[data-corners]').replaceChildren(...C.CORNERS.map((c) => el('label', { className: 'cd-corner' }, [
+    el('input', { attrs: { type: 'radio', name: 'corners', value: c.id, checked: c.id === C.design.corners } }),
+    el('span', { className: `cd-corner__demo cd-corner__demo--${c.id}`, attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'cd-corner__field' }), el('span', { className: 'cd-corner__btn', text: 'Pay' })]),
+    el('span', { className: 'cd-corner__text' }, [el('b', { text: c.label }), el('span', { className: 't-meta', text: c.desc })]),
+  ])));
   $('[data-card-pages]').replaceChildren(...C.CARD_PAGES.map((p) => radioCard('cardPage', p.id, p.label, p.desc, p.id === C.design.cardPage)));
 
   const accent = $('#cd-accent');
@@ -156,7 +165,15 @@
     if (HEX.test(v.accent)) picker.value = v.accent.toLowerCase();
     $('[data-logo-upload]').hidden = v.logoMode !== 'upload';
     logoUrl.hidden = v.logoMode !== 'url';
-    $('[data-preview-state]').textContent = dirty && dirty.isDirty() ? 'Not saved yet' : 'Saved design';
+    const unsaved = dirty && dirty.isDirty();
+    const state = $('[data-preview-state]');
+    state.textContent = unsaved ? 'Not saved yet' : 'Saved design';
+    state.className = `badge ${unsaved ? 'badge--warning' : 'badge--plain'}`;
+    const swatch = el('span', { className: 'cd-applied__dot', attrs: { 'aria-hidden': 'true' } });
+    swatch.style.setProperty('--swatch', hex);
+    const page = C.CARD_PAGES.find((x) => x.id === v.cardPage);
+    $('[data-applied]').replaceChildren(...[theme.label, `${corners.label} corners`, [swatch, hex], page ? page.label : null].filter(Boolean)
+      .map((t) => el('span', { className: 'chip' }, Array.isArray(t) ? t : [t])));
   }
 
   /* Validation + save ------------------------------------------------------------------ */

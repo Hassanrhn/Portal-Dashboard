@@ -29,6 +29,7 @@ Related: [how we designed Portal](DESIGN-PROCESS.md) and the [API specification]
    - [Documentation pages and flow diagrams](#813-documentation-pages-and-flow-diagrams)
    - [Overview cardholder cards](#814-overview-cardholder-cards)
    - [Round 12 additions](#815-round-12-additions)
+   - [Portal v2 changes](#816-portal-v2-changes)
 9. [Responsive rules](#9-responsive-rules)
 10. [Accessibility checklist](#10-accessibility-checklist)
 11. [Security rules](#11-security-rules)
@@ -146,6 +147,7 @@ tools/
   check-overflow.js           Finds horizontal overflow at phone width on every dashboard page
 archive/v0/                   v0.1 tokens and the first prototype, for reference only
 archive/v1-round11/           Frozen export of the round 11 version. Do not edit
+archive/v1-round12/           Frozen export of the round 12 version. Do not edit
 ```
 
 ## 3. Design tokens
@@ -365,6 +367,7 @@ const row = Portal.el('li', { className: 'rows__item' }, [
 | `Portal.dialog.open(dialog)` / `.close(dialog)` | Same, in code |
 | `[data-progress="0-100"]` | Progress fill and level (`ok`, `warning` at 75%, `danger` at 90%) |
 | `Portal.animateSwap(node)` | A short fade-and-rise (`.is-swapping`) for content replaced in place |
+| `Portal.chipList(items, { max, mono, title })` | v2. One-line chip list: the first `max` items as chips, then a `+n` button. Hover, focus or click opens a small list of the rest (`.chip-pop`, in the top layer); Esc, scroll or a click elsewhere closes it, and clicks never reach the row. Items are strings or `{ text, title }`. Used for issuer currencies and events, webhook events, key scopes and allowed offerings |
 | `Portal.showOnTop(node)` | Appends a floating layer to `<body>` and shows it as a `popover`, so it sits in the top layer above open dialogs and drawers. Used by dropdown lists, menus, column-filter popovers and the notifications panel |
 | `Portal.optionIcon(option)` | The icon for an `<option>`: a flag for USD, AED, EUR, GBP, SAR; the USDT or USDC mark; Visa or Mastercard for issuers (Axys, Hypercard, Interlace); line icons for routes, methods, networks, support topics, roles and report types. `data-icon="name"` or `data-flag="AE"` override it |
 | `Portal.initComponents(scope)` | Initialise the above inside new markup |
@@ -864,6 +867,20 @@ Round 12 added what the December 2026 screenshots of the live portal show (`Last
 - `drawer.css`: `.drawer__rule`, a divider between groups in a drawer section.
 - `descriptions.css`: `.note--warning`, the warning colour variant of `.note`.
 
+### 8.16 Portal v2 changes
+
+Round 12 is frozen in `archive/v1-round12/`. v2 changes:
+
+- **Badges** (`badge.css`): transparent, `1px dashed` in `color-mix(currentColor 60%)`, text in the status colour, no dot and no pulse. `.badge--plain` is neutral text. **Chips** (`descriptions.css`): transparent with a dashed `--border-strong` line; `.chip--filter` keeps a solid line.
+- **Amount hero** (`descriptions.css`): `.amount-hero > .badge { margin-left: auto }` puts the status at the right edge in every drawer that has one.
+- **Confirm pop-up** (`drawer.css`): `.confirm__details` is a single `minmax(0, 1fr)` column and `dd` wraps (`overflow-wrap: anywhere`).
+- **Chip lists**: `Portal.chipList()` (5.2) with `.chips--line`, `.chip--more` and `.chip-pop`. Chips in a line are capped at 200px with an ellipsis.
+- **Payment links**: `readyDialog(link)` replaces the confirm. Rows `.pl-ready__row` (label, value, `copy__btn`), footer Copy all and Done.
+- **Checkout** (`checkout-design.*`): the label is "Checkout". The form is one card of `.cd-step` rows (180px label column, controls). Theme tiles `.cd-theme__swatch` with `.cd-theme__mini` and `.cd-theme__check`; corners `.cd-corner` with `.cd-corner__demo--{rounded,soft,sharp}`; card pages are one column. The preview is `.cd-stage` → `.cd-browser` → `.ckp`, then `.cd-applied` chips; the badge shows "Not saved yet" in warning colour while dirty. The developer snippet is `<details class="cd-dev">`.
+- **Issuers**: `.issuer__lead` truncates the program, `.issuer__stats` has a bottom divider, chips use `chipList` (3 currencies, 1 event).
+- **API keys**: `offeringPicker()` now returns the v2 picker: `.radio-cards` for Unlimited / Only the ones I choose, a search field, `.og` sections with an `.og__all` switch, a count, `.check.og__item` rows and `.og-summary`. Turning a provider's switch on ticks its offerings and remembers what was ticked before. `editOfferings()` opens `Portal.drawer`.
+- **Webhooks**: the Events column is `chipList(events, { max: 1 })`; `*` is one chip "All events *".
+
 ## 9. Responsive rules
 
 | Breakpoint | Changes |
@@ -1090,3 +1107,4 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 | 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan · Partner ID #126751" in the sidebar; active phone tab without a background pill; smaller wordmark on phones. |
 | 10.1 | Overview cardholder cards panel beside the volume chart (`overview-cards.js`): search with ↑ ↓ Enter Esc and `/`, ← → between cardholders, Copy and Freeze on the card, the eye under Freeze, flip for number, expiry and CVV; `overview-data.js` merges into `Portal.data`. |
 | 12 | Round 11 frozen in `archive/v1-round11/`. Gap fill from the December 2026 live portal: Checkout design and Payment links pages, Payment link & customer and completed time on the receipt (`?open=`), Overview checkout promo, webhook status, presets, `*` / `object.*` wildcards and the delivery queue, Widget scope and the offering picker with Edit allowed offerings, the ForumPay guide with Copy as Markdown. DS: dialog flex column, `.drawer__rule`, `.note--warning`. |
+| v2 | Round 12 frozen in `archive/v1-round12/`. Outlined text-only badges and dashed chips, status at the right of the amount, `Portal.chipList` with "+n" pop-ups (issuers, webhooks, keys), the link-ready pop-up with copy per row, Copy all and Done, "Checkout" label and the redesigned Checkout page, allowed offerings in a side panel with search and provider switches, confirm details wrap. |

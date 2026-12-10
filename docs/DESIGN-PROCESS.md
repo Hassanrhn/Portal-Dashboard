@@ -53,10 +53,10 @@ The current prototype has 18 dashboard pages (the 17 sidebar pages plus Notifica
 ```flow
 title: Design process timeline
 (Review the old portal) -> Set seven principles -> Tokens v0.1 -> First pass prototype -> Figma moodboard -> Design system v1.0 -> Keep the original sign-in -> Build out every page
-|rounds 2 to 12| Feedback round -> Change the prototype, system and docs
+|rounds 2 to 12, then v2| Feedback round -> Change the prototype, system and docs
 [More feedback?]
   |yes| @Feedback round
-  |no| (Current version, round 12)
+  |no| (Current version, Portal v2)
 ```
 
 | Step | What happened | Output |
@@ -80,7 +80,8 @@ title: Design process timeline
 | 17 | Feedback round 10 | Page skeleton while loading, Digital Assets Center wordmark, Niwan partner line |
 | 18 | Feedback round 11 | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
 | 19 | Export of round 11 | The whole prototype (pages, design system, docs) copied unchanged to `archive/v1-round11/` |
-| 20 | Round 12 (current): gap fill from the live portal | 30 December screenshots compared with the prototype; every missing feature, text and pop-up added in the design system: Checkout design, Payment links, payment link on the receipt, webhook wildcards and delivery queue, allowed offerings and Widget scope on keys, the ForumPay guide |
+| 20 | Round 12: gap fill from the live portal | 30 December screenshots compared with the prototype; every missing feature, text and pop-up added in the design system: Checkout design, Payment links, payment link on the receipt, webhook wildcards and delivery queue, allowed offerings and Widget scope on keys, the ForumPay guide. Frozen in `archive/v1-round12/` |
+| 21 | Portal v2 (current) | Review of round 12: outlined badges, status on the right of the amount, copy on every row of the link pop-up, "Checkout" in the sidebar, a cleaner Checkout page, "+n" chip lists, allowed offerings in a side panel |
 
 ## 4. Baseline: the old portal
 
@@ -340,7 +341,7 @@ The product manager asked for a faster way to reach users' card numbers, card or
 
 Built in `pages/js/overview-cards.js`. Full numbers need a new, audited back-end call (`POST /cards/{cardId}/details`, `cards:reveal`), see `docs/API.md` 8.6. The phone layout of the panel is still to design; for now it stacks under the chart.
 
-### Round 12 (current): what the live portal has that the prototype did not
+### Round 12: what the live portal has that the prototype did not
 
 The team reported that the redesign did not match the portal partners use today. We saved 30 screenshots of the live portal from December 2026 (`Last version design/2026-12-update/`), froze the round 11 prototype in `archive/v1-round11/`, and compared the two screen by screen. Everything the live portal shows that the prototype lacked was added, rebuilt with the design system rather than copied.
 
@@ -359,6 +360,21 @@ The team reported that the redesign did not match the portal partners use today.
 | Local session API key override (28) | Not rebuilt. It stores a raw key in the browser; the explorer uses the session in Test mode instead |
 
 Two rules from earlier rounds changed: wildcard webhook subscriptions are now allowed as an explicit, labelled choice (round 1 had removed them), and offering limits on keys became editable after creation.
+
+### Portal v2 (current): review of round 12
+
+Round 12 is frozen in `archive/v1-round12/`. The review of its screenshots asked for these changes; all are made in the design system first, so every page picks them up.
+
+| Feedback | v2 decision |
+| --- | --- |
+| Badges with a coloured fill are too heavy | Every status badge is now outlined with a dashed line in its status colour, text only: no fill and no dot. Chips (currencies, events, scopes, offerings) get the same dashed outline. Filter chips keep a solid line because they can be removed |
+| "Paid" should sit at the right, level with the amount | `.amount-hero > .badge` sits at the right edge in every drawer that opens with an amount: payments, payouts, refunds, card orders, settlements, the payout review and the create-payment summary |
+| "Your link is ready": add Done and copy on every item | A dedicated pop-up: Title, Amount and Link each have their own copy button; the link stays on one line with an ellipsis. Footer: Copy all (title, amount and link as text) and Done (primary). Long values in every other confirm pop-up now wrap instead of spilling out |
+| "Checkout design" is too long in the sidebar | Renamed to **Checkout** in the sidebar, breadcrumb, page title, hub and links. The file stays `checkout-design.html` so old links keep working |
+| The Checkout form should be cleaner and more creative | One "Look and feel" card with five numbered steps (theme, corners, brand, card page, links), label on the left and controls on the right. Theme tiles draw a tiny checkout inside each gradient; corner options draw a field and a Pay button with that radius. The preview sits in a browser window on a dotted canvas, with chips for the applied choices. The server snippet is a collapsed "Open a checkout from your server" section |
+| Issuer cards: spacing, and too many chips | The issuer header keeps one line (the program name truncates, full name on hover), the stats sit above a divider, and sections have even spacing. Currencies show three and events one, then a "+n" chip; hovering, focusing or clicking it opens the rest |
+| Edit allowed offerings is not right as a pop-up | It opens in the right-hand side panel, like Create key. Two choices first (Unlimited, or only the ones I choose), then search and one section per provider with an "All, incl. new ones" switch, a live "n of m" count and a summary line |
+| Webhook events column: too many chips | One event, then "+n" with the rest in a small list. `*` shows as one chip, "All events *" |
 
 ## 9. Key decisions and rationale
 
@@ -390,6 +406,8 @@ Two rules from earlier rounds changed: wildcard webhook subscriptions are now al
 | **Ask before leaving unsaved changes** | Silently discard; autosave | Settings changes are deliberate; a pop-up offers Save and leave, Leave without saving or Stay |
 | **Cardholder cards beside the chart on Overview** | A separate Cards page only; a table of cards on Overview | Support usually needs one cardholder's card quickly. Search and ← → reach it in seconds, and the card shows what the cardholder sees |
 | **Full card number only on request, for 30 seconds** | Always visible; never visible | Lets support help a cardholder while keeping card data out of sight, storage and logs. Every view and copy is audited, and only Admins have `cards:reveal` (proposal) |
+| **Outlined, text-only badges** (v2) | Filled badges with a dot | Calmer tables; colour and the word still carry the status; the dashed line keeps badges apart from buttons and chips with solid borders |
+| **"+n" chip lists** (v2) | Wrapping every chip | Rows keep one height and cards keep their layout however many events, currencies or offerings there are; the rest is one hover or tap away |
 | **Checkout design as its own page with a live preview** (round 12) | A tab in Settings | It is a brand task with many visual choices; a side-by-side preview shows the effect of each one before anything is saved |
 | **Payment links under Payments** (round 12) | Under Developers; inside Transactions | Links need no integration, so non-developers use them; their payments also appear in Transactions and webhooks |
 | **One offering picker for create and edit** (round 12) | Offerings only at create time | Teams often need to narrow a key after it is live; the same Unlimited / provider / offering structure is used both times |
@@ -403,7 +421,7 @@ Two rules from earlier rounds changed: wildcard webhook subscriptions are now al
 | Merchant overview | Home → Overview | "Make the checkout yours" suggestion (round 12); range control (7, 30, 90 days); volume with currency (USD equivalent), period and change; success rate with counts; paid payments with failed or pending; scrubbable volume chart; share bars with values instead of donuts; recent payments with status filter; cardholder cards panel beside the chart (search, ← →, Copy, Freeze, show number, flip) |
 | Transactions | Payments → Transactions | Request ID first and copyable; search by request ID, reference, email or provider reference; status segments with counts; route, method and date filters; column filters; right-aligned amounts with currency; pagination; CSV export |
 | Receipt ("Status lookup") | Payment drawer on Transactions | Timeline, failure reason, completed time, payment link & customer, amounts with fee and net, provider reference, webhooks sent, raw response, copy buttons, refund, cancel, "Ask support" for failures |
-| Checkout Design | Payments → Checkout design | Round 12: same choices as the live page, in design-system controls, with a live preview, the on-ramp flags and sessions, and the widget server snippet |
+| Checkout Design | Payments → Checkout | Round 12, redesigned in v2: same choices as the live page, in design-system controls, with a live preview, the on-ramp flags and sessions, and the widget server snippet |
 | Payment Links | Payments → Payment links | Round 12: new link form with validation, usage per link, expandable payments with links to transactions, Switch off with a confirm, ready pop-up with Copy link |
 | Payments (Sandbox) | Removed | Replaced by the Test mode switch, the app bar's New payment pop-up and the Docs API explorer (Test only) |
 | — | Payments → Payouts | New: balances, approval queue, payout timeline, new payout with address validation and network fees, approve, reject, cancel |
@@ -434,7 +452,7 @@ title: Information architecture
 (Sign in, 2FA, OAuth, reset or accept invite) -> Portal shell: sidebar, breadcrumbs, ⌘K search, bell, Test mode, + New payment
 [Which area?]
   |Home| Overview
-  |Payments| {Transactions: payment drawer, refund, cancel; Payouts: approval queue; Refunds; Payment links; Checkout design}
+  |Payments| {Transactions: payment drawer, refund, cancel; Payouts: approval queue; Refunds; Payment links; Checkout}
   |Cards| {Cardholders: cards, freeze, suspend; Card orders; Issuers: connection, test, Cards scope}
   |Reports| {Exports; Statements; Reconciliation}
   |Developers| {API keys; Webhooks; Event logs: requests and events; Docs: API guide, Product, Frontend, Backend}
@@ -449,7 +467,7 @@ title: Shortcuts between pages
 (A signal on one page)
 [Where does it start?]
   |Overview: failed payment| Transactions, filtered to Failed -> |ask support| Contact support
-  |Overview: checkout suggestion| Checkout design
+  |Overview: checkout suggestion| Checkout
   |Payment links: a link payment| Transactions, that payment's drawer
   |Transaction: paid through a link| Payment links
   |Issuers: missing scope| API keys, ?scope=cards
@@ -571,7 +589,7 @@ title: Make a payment link and follow it (round 12)
 
 ```flow
 title: Brand the checkout (round 12)
-(Overview: Make the checkout yours, or Payments -> Checkout design) -> Pick theme, corners, name, accent, logo, card page, links
+(Overview: Make the checkout yours, or Payments -> Checkout) -> Pick theme, corners, name, accent, logo, card page, links
 -> Live preview repaints; save bar: Unsaved changes
 [Save design?]
   |Reset| Back to the saved design

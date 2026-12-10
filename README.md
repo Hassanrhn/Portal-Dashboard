@@ -10,7 +10,7 @@ A redesign prototype of Portal, the partner dashboard for The Orange Card's paym
 - **Continue the work:** read [`docs/HANDOFF.md`](docs/HANDOFF.md) for structure, rules, the shared API and page status, then [`docs/FRONTEND.md`](docs/FRONTEND.md) for the details.
 - **Design system:** see [`design-system/README.md`](design-system/README.md) for tokens, components and how a token change spreads through the system.
 - **Testing:** see [`docs/TESTING.md`](docs/TESTING.md).
-- **Product context:** see [`PROJECT_DESCRIPTION.md`](PROJECT_DESCRIPTION.md). The previous version's screenshots are in `Last version design/`; round 12 added what the December 2026 screenshots of the live portal show (Payment links, Checkout design, webhook wildcards and delivery queue, allowed offerings, the ForumPay guide). The version before that is in `archive/v1-round11/`.
+- **Product context:** see [`PROJECT_DESCRIPTION.md`](PROJECT_DESCRIPTION.md). The previous version's screenshots are in `Last version design/`; round 12 added what the December 2026 screenshots of the live portal show (Payment links, Checkout design, webhook wildcards and delivery queue, allowed offerings, the ForumPay guide). This is Portal v2; the earlier versions are in `archive/v1-round11/` and `archive/v1-round12/`.
 
 ## Folder map
 
@@ -26,6 +26,7 @@ pages/                18 dashboard pages (incl. notifications.html) plus login.h
 tools/                check-page.js, check-overflow.js, build-docs.mjs
 archive/v0/           First prototype, for reference
 archive/v1-round11/   Frozen export of the round 11 version, before the round 12 gap fill
+archive/v1-round12/   Frozen export of the round 12 version, before Portal v2
 ```
 
 ## Commands

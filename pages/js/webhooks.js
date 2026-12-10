@@ -89,10 +89,8 @@
 
   /* Endpoints table ---------------------------------------------------------------------- */
   function eventChips(events) {
-    if (events.includes('*')) return el('span', { className: 'chips' }, [el('span', { className: 'chip chip--mono', text: '*', attrs: { title: 'Everything, including event types added later' } }), el('span', { className: 'chip', text: 'All events' })]);
-    const shown = events.slice(0, 2).map((e) => el('span', { className: 'chip chip--mono', text: e }));
-    const rest = events.length - 2;
-    return el('span', { className: 'chips' }, [...shown, rest > 0 ? el('span', { className: 'chip', text: `+${rest}`, attrs: { title: events.slice(2).join(', ') } }) : null]);
+    if (events.includes('*')) return Portal.chipList([{ text: 'All events  *', title: 'Everything, including event types added later' }], { max: 1 });
+    return Portal.chipList(events, { max: 1, mono: true, title: 'Also subscribed' });
   }
 
   const table = Portal.dataTable($('[data-table]'), {

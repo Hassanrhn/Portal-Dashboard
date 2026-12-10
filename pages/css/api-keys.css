@@ -1,17 +1,35 @@
 /* API keys page specifics. Tokens only. */
 .stack--tight { display: grid; gap: var(--space-12); }
-/* Offering restriction: an indented list under its checkbox, no box of its own. */
-.offering-list { display: grid; gap: var(--space-8); margin-top: var(--space-12); padding-left: var(--space-24); }
-.offering-list[hidden] { display: none; }
-.offering-list .u-mono { overflow-wrap: anywhere; }
 /* Work-around: shared stacked-table rule outranks td.cell-actions, so row actions sit left on phones. */
 @media (max-width: 600px) { .table-card .table tbody td.cell-actions { justify-content: flex-end; } .table td .chips { justify-content: flex-end; } }
-/* Allowed offerings picker (round 12): provider groups inside one inset box. */
-.offering-groups { display: grid; gap: var(--space-12); padding: var(--space-12) var(--space-16); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); background: var(--bg-inset); }
-.offering-group { display: grid; gap: var(--space-8); }
-.offering-group + .offering-group { padding-top: var(--space-12); border-top: var(--border-width) solid var(--border-subtle); }
-.offering-group .offering-list { margin-top: 0; }
-.offering-group .check { font-size: var(--font-size-13); }
-.offering-groups.is-covered, .offering-group .check:has(input:disabled) { color: var(--text-tertiary); }
-.offering-group .check:has(input:disabled) { cursor: not-allowed; }
-.dialog--wide { width: min(640px, calc(100vw - var(--space-32))); }
+
+/* Allowed offerings picker (v2): Unlimited or "only the ones I choose", then search and one
+   section per provider with an "All, incl. new ones" switch, a live count and a summary line. */
+.og-picker { display: grid; gap: var(--space-12); }
+.og-picker[hidden] { display: none; }
+.og-list { display: grid; gap: var(--space-8); }
+.og { border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); background: var(--bg-surface); transition: border-color var(--motion-fast) var(--motion-ease); }
+.og[hidden] { display: none; }
+.og.is-on { border-color: var(--accent-ring); }
+.og__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-10) var(--space-12); border-bottom: var(--border-width) solid var(--border-subtle); }
+.og__title { display: flex; align-items: center; gap: var(--space-8); min-width: 0; font-size: var(--font-size-13); }
+.og__count { color: var(--text-tertiary); font-size: var(--font-size-12); font-variant-numeric: tabular-nums; }
+.og.is-on .og__count { color: var(--accent-text); }
+.og__all { display: inline-flex; align-items: center; gap: var(--space-8); flex: none; color: var(--text-secondary); font-size: var(--font-size-12); cursor: pointer; }
+/* The provider switch: a checkbox drawn as a small toggle */
+.og__all input { appearance: none; position: relative; width: 28px; height: 16px; margin: 0; border-radius: var(--radius-full); background: var(--border-strong); cursor: pointer; transition: background var(--motion-fast) var(--motion-ease); }
+.og__all input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--bg-surface); transition: transform var(--motion-fast) var(--motion-ease); }
+.og__all input:checked { background: var(--accent-solid); }
+.og__all input:checked::after { transform: translateX(12px); }
+.og__all input:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+.og__items { display: grid; padding: var(--space-4); }
+.og__item.check { display: flex; align-items: center; gap: var(--space-10); min-width: 0; padding: var(--space-6) var(--space-8); border-radius: var(--radius-6); font-size: var(--font-size-12); cursor: pointer; }
+.og__item.check[hidden] { display: none; }
+.og__item:hover { background: var(--bg-hover); }
+.og__item input { flex: none; margin: 0; }
+.og__name { min-width: 0; font-family: var(--type-family-mono); font-size: var(--font-size-11); overflow-wrap: anywhere; }
+.og__prefix { color: var(--text-tertiary); }
+.og.is-all .og__item { color: var(--text-tertiary); cursor: default; }
+.og.is-all .og__item:hover { background: none; }
+.og-summary { margin: 0; color: var(--text-secondary); font-size: var(--font-size-12); overflow-wrap: anywhere; }
+.og-summary:empty { display: none; }

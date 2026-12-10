@@ -524,7 +524,7 @@
     promo.querySelector('[data-promo-close]').addEventListener('click', () => {
       promo.hidden = true;
       try { window.localStorage.setItem(KEY, 'hidden'); } catch (e) { /* ignore */ }
-      Portal.toast('Suggestion hidden. Checkout design is under Payments.', { icon: 'check-circle' });
+      Portal.toast('Suggestion hidden. Checkout is under Payments.', { icon: 'check-circle' });
     });
   }
 })();

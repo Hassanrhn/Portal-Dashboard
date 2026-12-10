@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
-  <title>Checkout design · Portal</title>
+  <title>Checkout · Portal</title>
   <link rel="stylesheet" href="../design-system/css/portal.css">
   <link rel="stylesheet" href="css/checkout-design.css">
   <script src="../design-system/js/theme.js"></script>
@@ -29,7 +29,7 @@
     <main class="page" id="main">
       <div class="page__head">
         <div>
-          <h1 class="t-title">Checkout design</h1>
+          <h1 class="t-title">Checkout</h1>
           <p class="page__sub">Your buyers pay on a hosted checkout page. Choose its colours, corners, name and logo here and watch the preview change as you go. Who may embed it and where buyers are sent afterwards are set by the platform team.</p>
         </div>
         <div class="page__actions">
@@ -54,27 +54,27 @@
       </section>
 
       <div class="cd-layout">
-        <form class="stack cd-form" data-design-form novalidate aria-label="Checkout design">
-          <!-- Theme -->
-          <section class="card" aria-labelledby="theme-title">
-            <div class="card__head"><div><h2 class="card__title" id="theme-title">Theme</h2><p class="t-meta">The colours behind the checkout. Your accent colour is mixed into any of them.</p></div></div>
-            <div class="card__body">
-              <div class="cd-themes" role="radiogroup" aria-labelledby="theme-title" data-themes></div>
-            </div>
+        <form class="card cd-form" data-design-form novalidate aria-labelledby="look-title">
+          <div class="card__head">
+            <div><h2 class="card__title" id="look-title">Look and feel</h2><p class="t-meta">Five choices. The preview on the right follows every change; nothing reaches buyers until you save.</p></div>
+          </div>
+
+          <!-- 1 Theme -->
+          <section class="cd-step" aria-labelledby="theme-title">
+            <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">1</span><div><h3 class="cd-step__title" id="theme-title">Theme</h3><p class="t-meta">The colours behind the checkout. Your accent is mixed in.</p></div></div>
+            <div class="cd-themes" role="radiogroup" aria-labelledby="theme-title" data-themes></div>
           </section>
 
-          <!-- Corners -->
-          <section class="card" aria-labelledby="corners-title">
-            <div class="card__head"><div><h2 class="card__title" id="corners-title">Corners</h2><p class="t-meta">How round the cards, buttons and fields on the checkout are.</p></div></div>
-            <div class="card__body">
-              <div class="radio-cards cd-corners" role="radiogroup" aria-labelledby="corners-title" data-corners></div>
-            </div>
+          <!-- 2 Corners -->
+          <section class="cd-step" aria-labelledby="corners-title">
+            <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">2</span><div><h3 class="cd-step__title" id="corners-title">Corners</h3><p class="t-meta">How round cards, buttons and fields are.</p></div></div>
+            <div class="cd-corners" role="radiogroup" aria-labelledby="corners-title" data-corners></div>
           </section>
 
-          <!-- Brand -->
-          <section class="card" aria-labelledby="brand-title">
-            <div class="card__head"><div><h2 class="card__title" id="brand-title">Brand</h2><p class="t-meta">Your name, accent colour and logo.</p></div></div>
-            <div class="card__body form-grid form-grid--2">
+          <!-- 3 Brand -->
+          <section class="cd-step" aria-labelledby="brand-title">
+            <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">3</span><div><h3 class="cd-step__title" id="brand-title">Brand</h3><p class="t-meta">Your name, accent colour and logo.</p></div></div>
+            <div class="cd-brand">
               <div class="field">
                 <label class="field__label" for="cd-name">Display name</label>
                 <input class="input" id="cd-name" name="displayName" maxlength="60" autocomplete="off" placeholder="Payment" aria-describedby="cd-name-help">
@@ -85,11 +85,11 @@
                 <div class="cd-accent">
                   <input class="cd-accent__picker" type="color" id="cd-accent-picker" value="#2f6bff" aria-label="Pick accent colour" tabindex="-1">
                   <input class="input input--mono" id="cd-accent" name="accent" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#2f6bff" aria-describedby="cd-accent-help">
+                  <div class="cd-swatches" role="group" aria-label="Suggested accent colours" data-swatches></div>
                 </div>
-                <div class="cd-swatches" role="group" aria-label="Suggested accent colours" data-swatches></div>
-                <p class="field__help" id="cd-accent-help">For example #2f6bff. Empty uses #2f6bff.</p>
+                <p class="field__help" id="cd-accent-help">A hex colour like #2f6bff. Empty uses #2f6bff.</p>
               </div>
-              <div class="field span-2">
+              <div class="field">
                 <label class="field__label" for="cd-logo">Logo</label>
                 <div class="cd-logo">
                   <select class="select" id="cd-logo" name="logoMode" aria-describedby="cd-logo-help">
@@ -104,56 +104,58 @@
                   </span>
                   <input class="input" type="url" id="cd-logo-url" name="logoUrl" maxlength="300" placeholder="https://yourcompany.com/logo.png" aria-label="Logo image link" data-logo-url hidden>
                 </div>
-                <p class="field__help" id="cd-logo-help">Upload a PNG, JPEG or WebP of at most 24 KB, or link to an https image on your own host.</p>
+                <p class="field__help" id="cd-logo-help">PNG, JPEG or WebP up to 24 KB, or an https link on your own host.</p>
               </div>
             </div>
           </section>
 
-          <!-- Card payment page -->
-          <section class="card" aria-labelledby="cardpage-title">
-            <div class="card__head"><div><h2 class="card__title" id="cardpage-title">Card payment page</h2><p class="t-meta">Where a buyer pays by card. You can also choose per payment when you start it from the API (<code>crossmintPage</code>).</p></div></div>
-            <div class="card__body">
-              <div class="radio-cards cd-corners" role="radiogroup" aria-labelledby="cardpage-title" data-card-pages></div>
-            </div>
+          <!-- 4 Card payment page -->
+          <section class="cd-step" aria-labelledby="cardpage-title">
+            <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">4</span><div><h3 class="cd-step__title" id="cardpage-title">Card payment page</h3><p class="t-meta">Where a buyer pays by card. The API can override it per payment (<code>crossmintPage</code>).</p></div></div>
+            <div class="radio-cards cd-pages" role="radiogroup" aria-labelledby="cardpage-title" data-card-pages></div>
           </section>
 
-          <!-- Links -->
-          <section class="card" aria-labelledby="links-title">
-            <div class="card__head"><div><h2 class="card__title" id="links-title">Links</h2><p class="t-meta">Shown at the bottom of the checkout.</p></div></div>
-            <div class="card__body form-grid form-grid--2">
+          <!-- 5 Links -->
+          <section class="cd-step" aria-labelledby="links-title">
+            <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">5</span><div><h3 class="cd-step__title" id="links-title">Links</h3><p class="t-meta">Shown at the bottom of the checkout. Empty uses the platform's.</p></div></div>
+            <div class="form-grid form-grid--2">
               <div class="field">
                 <label class="field__label" for="cd-support">Support link</label>
-                <input class="input" type="url" id="cd-support" name="supportUrl" maxlength="300" placeholder="https://yourcompany.com/help" aria-describedby="cd-support-help">
-                <p class="field__help" id="cd-support-help">Leave empty to use the platform's.</p>
+                <input class="input" type="url" id="cd-support" name="supportUrl" maxlength="300" placeholder="https://yourcompany.com/help">
               </div>
               <div class="field">
                 <label class="field__label" for="cd-terms">Terms link</label>
-                <input class="input" type="url" id="cd-terms" name="termsUrl" maxlength="300" placeholder="https://yourcompany.com/terms" aria-describedby="cd-terms-help">
-                <p class="field__help" id="cd-terms-help">Leave empty to use the platform's.</p>
+                <input class="input" type="url" id="cd-terms" name="termsUrl" maxlength="300" placeholder="https://yourcompany.com/terms">
               </div>
             </div>
           </section>
         </form>
 
-        <aside class="stack cd-side" aria-label="Preview and integration">
-          <section class="card" aria-labelledby="preview-title">
-            <div class="card__head"><h2 class="card__title" id="preview-title">Live preview</h2><span class="badge badge--plain" data-preview-state>Saved design</span></div>
-            <div class="card__body">
-              <div class="ckp" data-preview aria-label="Checkout preview" role="img"></div>
-              <p class="t-meta cd-note">A sketch of the buyer's checkout with your choices applied. Save to use it on new checkouts. Checkouts that are already open keep the look they started with.</p>
+        <aside class="cd-side" aria-label="Preview and integration">
+          <section class="cd-stage" aria-labelledby="preview-title">
+            <div class="cd-stage__head">
+              <h2 class="card__title" id="preview-title">Live preview</h2>
+              <span class="badge badge--plain" data-preview-state>Saved design</span>
             </div>
+            <div class="cd-browser">
+              <div class="cd-browser__bar" aria-hidden="true"><span class="cd-browser__dots"><i></i><i></i><i></i></span><span class="cd-browser__url"><i data-icon="lock"></i>pay.the-block.com/invoice-1001</span></div>
+              <div class="cd-browser__page">
+                <div class="ckp" data-preview aria-label="Checkout preview" role="img"></div>
+              </div>
+            </div>
+            <div class="cd-applied" data-applied aria-label="Applied choices"></div>
+            <p class="t-meta cd-note">Saving changes new checkouts only. Checkouts already open keep the look they started with.</p>
           </section>
 
-          <section class="card" aria-labelledby="server-title">
-            <div class="card__head"><h2 class="card__title" id="server-title">Open a checkout from your server</h2></div>
+          <details class="card cd-dev">
+            <summary class="cd-dev__summary"><i data-icon="code"></i><span><b>Open a checkout from your server</b><span class="t-meta">POST /widget/sessions with a key that has the WIDGET scope</span></span><i data-icon="chevron-down" class="cd-dev__chev"></i></summary>
             <div class="card__body stack cd-server">
               <p>Use an API key with the <code>WIDGET</code> scope (create one on <a class="inline-link" href="api-keys.html">API keys</a>). Send it as <code>X-Api-Key</code>.</p>
               <div data-widget-sample></div>
               <p class="t-meta">The answer carries a <code>url</code>. Send your buyer there. Sending the same reference again returns the same session. Other calls: <code>GET /widget/sessions</code>, <code>GET /widget/sessions/{id}</code>, <code>POST /widget/sessions/{id}/cancel</code> and <code>GET /widget/methods?currency=USD</code>.</p>
-              <p class="t-meta">Step-by-step guide for showing the checkout in a window on your own page, with the webhooks and a complete example: <a class="inline-link" href="docs.html#widget">Docs → Widget</a>.</p>
-              <p class="t-meta">Where buyers go after paying is the browser redirect URL in <a class="inline-link" href="settings.html">Settings → Checkout</a>.</p>
+              <p class="t-meta">Step by step, with webhooks and a full example: <a class="inline-link" href="docs.html#widget">Docs → Widget</a>. Where buyers go after paying: <a class="inline-link" href="settings.html">Settings → Checkout</a>.</p>
             </div>
-          </section>
+          </details>
         </aside>
       </div>
 

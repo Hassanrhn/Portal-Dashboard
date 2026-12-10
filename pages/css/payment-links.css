@@ -25,3 +25,12 @@
   .pl-link__usage { text-align: left; }
   .pl-link__actions { grid-column: 1 / -1; flex-wrap: wrap; }
 }
+
+/* "Your link is ready" (v2): label, value (one line, ellipsis), copy button per row */
+.pl-ready { display: grid; margin: var(--space-12) 0 0; border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); }
+.pl-ready__row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); padding: var(--space-10) var(--space-12); }
+.pl-ready__row + .pl-ready__row { border-top: var(--border-width) solid var(--border-subtle); }
+.pl-ready dt { color: var(--text-secondary); font-size: var(--font-size-13); }
+.pl-ready dd { overflow: hidden; margin: 0; font-size: var(--font-size-13); text-overflow: ellipsis; white-space: nowrap; }
+.pl-ready dd.u-mono { font-size: var(--font-size-12); }
+.pl-ready .copy__btn { opacity: 1; }
