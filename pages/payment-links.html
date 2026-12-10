@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-env="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Payment links · Portal</title>
+  <link rel="stylesheet" href="../design-system/css/portal.css">
+  <link rel="stylesheet" href="css/payment-links.css">
+  <script src="../design-system/js/theme.js"></script>
+  <script src="../design-system/js/icons.js" defer></script>
+  <script src="../design-system/js/dom.js" defer></script>
+  <script src="js/layout.js" defer></script>
+  <script src="js/notifications.js" defer></script>
+  <script src="../design-system/js/components.js" defer></script>
+  <script src="../design-system/js/patterns.js" defer></script>
+  <script src="../design-system/js/lazy.js" defer></script>
+  <script src="js/data/payments.js" defer></script>
+  <script src="js/data/payment-links.js" defer></script>
+  <script src="js/payment-links.js" defer></script>
+  <script src="js/create-payment.js" defer></script>
+  <script src="../design-system/js/shell.js" defer></script>
+</head>
+<body data-page="payment-links">
+<div class="app" data-app>
+  <div class="main">
+    <main class="page" id="main">
+      <div class="page__head">
+        <div>
+          <h1 class="t-title">Payment links</h1>
+          <p class="page__sub">Make a link for one customer without any integration: a fixed amount or one they type, and if you like one way of paying. The link never expires; switch it off when you are done. Every payment made through it shows up below, in your transactions, and in your webhooks (with <code>metadata.paymentLink</code>).</p>
+        </div>
+        <div class="page__actions">
+          <a class="btn btn--lg" href="checkout-design.html"><i data-icon="edit"></i>Checkout</a>
+        </div>
+      </div>
+
+      <!-- New link -------------------------------------------------------------------------->
+      <section class="card" aria-labelledby="new-link-title">
+        <div class="card__head"><h2 class="card__title" id="new-link-title">New link</h2></div>
+        <form class="card__body form-grid form-grid--2" data-link-form novalidate>
+          <div class="field">
+            <label class="field__label" for="pl-title">Title</label>
+            <input class="input" id="pl-title" name="title" maxlength="80" autocomplete="off" placeholder="Invoice 1001" aria-describedby="pl-title-help" required>
+            <p class="field__help" id="pl-title-help">What the customer sees, e.g. Invoice 1001.</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="pl-currency">Currency</label>
+            <select class="select" id="pl-currency" name="currency" aria-describedby="pl-currency-help">
+              <option>USD</option><option>USDT</option><option>USDC</option><option>AED</option>
+            </select>
+            <p class="field__help" id="pl-currency-help">For example USD or USDT.</p>
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="pl-desc">Description (optional)</label>
+            <textarea class="input textarea" id="pl-desc" name="description" rows="2" maxlength="300" placeholder="Website redesign, first milestone"></textarea>
+          </div>
+          <div class="field">
+            <p class="field__label" id="pl-amount-label">Amount</p>
+            <div class="pl-amount-mode" role="radiogroup" aria-labelledby="pl-amount-label">
+              <label class="check"><input type="radio" name="amountMode" value="fixed" checked><span>I set it</span></label>
+              <label class="check"><input type="radio" name="amountMode" value="customer"><span>The customer types it</span></label>
+            </div>
+            <input class="input u-num" id="pl-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="25.00" aria-labelledby="pl-amount-label" aria-describedby="pl-amount-help">
+            <p class="field__help" id="pl-amount-help">The customer pays exactly this.</p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="pl-way">Way of paying</label>
+            <select class="select" id="pl-way" name="way" aria-describedby="pl-way-help" data-way></select>
+            <p class="field__help" id="pl-way-help">Leave on "Customer chooses" to show every way you have, or fix one (the customer then goes straight to it). Only ways switched on for your account in this environment are listed. For example, ForumPay appears once it is enabled for you; the card options (Card, then USDC) appear for USD links when the platform team turns on card-to-crypto.</p>
+          </div>
+          <div class="span-2 pl-form__foot">
+            <button class="btn btn--primary" type="submit" data-make><i data-icon="link"></i>Make link</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Your links ------------------------------------------------------------------------>
+      <section class="card pl-list" data-lazy="links" aria-busy="true" aria-labelledby="links-title">
+        <div class="card__head">
+          <h2 class="card__title" id="links-title">Your links</h2>
+          <div class="segmented segmented--sm" role="radiogroup" aria-label="Link status" data-segmented data-filter="status">
+            <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="active">Active <span class="segmented__count" data-count="active"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="off">Switched off <span class="segmented__count" data-count="off"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
+          </div>
+        </div>
+        <div data-skeleton class="skeleton-list" data-rows="4"></div>
+        <ul class="pl-links" data-lazy-content data-links></ul>
+      </section>
+    </main>
+  </div>
+</div>
+</body>
+</html>

@@ -18,7 +18,7 @@ Screenshots of the previous Partner Portal (portal-dev), captured November 2026,
 
 ## December 2026 update
 
-A newer capture of the old Partner Portal, December 2026, in [`2026-12-update/`](2026-12-update/). It adds pages the November set did not have: Checkout design, Payment links, receipts with the payment link and customer, the webhook endpoint editor with event subscriptions, the delivery queue, and the API documentation tabs (ForumPay, Cards and orders, Interlace cards, Widget). Kept as old design data only; they are not part of the redesign.
+A newer capture of the old Partner Portal, December 2026, in [`2026-12-update/`](2026-12-update/). It adds pages the November set did not have: Checkout design, Payment links, receipts with the payment link and customer, the webhook endpoint editor with event subscriptions, the delivery queue, Developer settings with the key pop-ups, and the API documentation tabs (ForumPay, Cards and orders, Interlace cards, Widget). Round 12 of the redesign used these screenshots as the reference for what the live portal has: everything they show that the prototype lacked was rebuilt in the design system (see `docs/DESIGN-PROCESS.md`, Round 12). The Payment sandbox (2), the card program B2B screens (13 to 15) and the local API key override (28) were intentionally not rebuilt. The images themselves stay old design data.
 
 | # | Page | Screenshot |
 | --- | --- | --- |
@@ -42,3 +42,15 @@ A newer capture of the old Partner Portal, December 2026, in [`2026-12-update/`]
 | 18 | Webhooks: edit endpoint, event list | ![Webhooks: edit endpoint, event list](2026-12-update/18-webhooks-edit-endpoint-events.png) |
 | 19 | Webhooks: delivery queue | ![Webhooks: delivery queue](2026-12-update/19-webhooks-delivery-queue.png) |
 | 20 | API documentation — ForumPay payments | ![API documentation — ForumPay payments](2026-12-update/20-api-documentation-forumpay.png) |
+| 21 | API documentation — offerings fields and pricing a quote | ![API documentation — offerings fields and pricing a quote](2026-12-update/21-api-docs-offerings-and-quote.png) |
+| 22 | API documentation — the three ForumPay options and payment link | ![API documentation — the three ForumPay options and payment link](2026-12-update/22-api-docs-forumpay-options.png) |
+| 23 | API documentation — direct crypto payment and create errors | ![API documentation — direct crypto payment and create errors](2026-12-update/23-api-docs-direct-crypto-payment.png) |
+| 24 | API documentation — follow a payment, cancel an unpaid deposit | ![API documentation — follow a payment, cancel an unpaid deposit](2026-12-update/24-api-docs-follow-and-cancel.png) |
+| 25 | API documentation — send a withdrawal | ![API documentation — send a withdrawal](2026-12-update/25-api-docs-withdrawal.png) |
+| 26 | API documentation — fees, errors and retries | ![API documentation — fees, errors and retries](2026-12-update/26-api-docs-fees-and-errors.png) |
+| 27 | API documentation — checklist before going live | ![API documentation — checklist before going live](2026-12-update/27-api-docs-go-live-checklist.png) |
+| 28 | Developer settings | ![Developer settings](2026-12-update/28-developer-settings.png) |
+| 29 | Developer settings — API key generated (key redacted) | ![Developer settings — API key generated (key redacted)](2026-12-update/29-developer-settings-api-key-generated.png) |
+| 30 | Developer settings — edit allowed offerings | ![Developer settings — edit allowed offerings](2026-12-update/30-developer-settings-edit-allowed-offerings.png) |
+
+The API key in screenshot 29 is covered before saving, so no secret is stored in the repository.

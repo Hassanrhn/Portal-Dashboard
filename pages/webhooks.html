@@ -83,6 +83,20 @@
           <div data-skeleton class="skeleton-list" data-rows="3"></div>
           <div data-lazy-content data-table></div>
         </section>
+
+        <section class="card table-card" data-lazy="queue" aria-busy="true" aria-labelledby="queue-title">
+          <div class="toolbar">
+            <h2 class="card__title" id="queue-title">Delivery queue</h2>
+            <select class="select select--sm" aria-label="Delivery status" data-queue-filter="status">
+              <option value="">All statuses</option><option value="delivered">Delivered</option><option value="retrying">Retrying</option><option value="dead">Dead letter</option>
+            </select>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input input--mono" type="search" placeholder="Endpoint ID (we_…), blank for all" aria-label="Endpoint ID" maxlength="40" data-queue-filter="endpoint"></div>
+            <span class="toolbar__spacer"></span>
+            <button class="btn btn--sm" type="button" data-queue-refresh><i data-icon="rotate"></i>Refresh queue</button>
+          </div>
+          <div data-skeleton class="skeleton-list" data-rows="5"></div>
+          <div data-lazy-content data-queue></div>
+        </section>
       </div>
     </main>
   </div>

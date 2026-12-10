@@ -30,7 +30,7 @@ design-system/               Tokens, CSS components, shared JS (see design-syste
   js/                        theme, icons, dom, components, patterns, lazy, shell
   preview/index.html         Design system site (#button, #table, #otp…)
   preview/preview-*.js       Gallery pages: kit (helpers), foundations, components, patterns
-pages/                       One HTML file per screen (16 dashboard pages plus login.html)
+pages/                       One HTML file per screen (18 dashboard pages plus login.html)
   doc-*.html                 GENERATED from docs/*.md by tools/build-docs.mjs. Do not edit by hand
   js/doc-reader.js           Sticky table of contents with scrollspy (docs.html and doc-*.html)
   notifications.html         Full notifications list
@@ -47,6 +47,8 @@ tools/check-page.js          Screenshot plus console and CSP error check
 tools/check-overflow.js      Horizontal overflow check at 390px on every dashboard page
 tools/build-docs.mjs         Markdown → doc pages, with flow diagrams. Run: node tools/build-docs.mjs
 archive/v0/                  Old prototypes, for reference only
+archive/v1-round11/          Frozen export of the round 11 version (pages, design system, docs). Do not edit
+archive/v1-round12/          Frozen export of the round 12 version. Do not edit
 ```
 
 ## Rules (keep these)
@@ -140,18 +142,20 @@ Full reference: `docs/FRONTEND.md` section 5.
 
 | Page | File | Status |
 | --- | --- | --- |
-| Overview | overview.html | Done: Metrics, volume chart, cardholder cards panel (search, ← →, Copy, Freeze, show number, flip), routes, recent payments. Panel phone layout to design |
-| Transactions | transactions.html | Done: Filters, column filters and sorting, CSV export, payment drawer, refund, cancel (reference implementation) |
+| Overview | overview.html | Done: "Make the checkout yours" suggestion (dismissible), metrics, volume chart, cardholder cards panel (search, ← →, Copy, Freeze, show number, flip), routes, recent payments. Panel phone layout to design |
+| Transactions | transactions.html | Done: Filters, column filters and sorting, CSV export, payment drawer (with completed time and Payment link & customer), refund, cancel (reference implementation). `?open=<requestId>` opens a payment |
 | Payouts | payouts.html | Done: Balances, approval rule over 1,000, new payout with address validation |
+| Payment links | payment-links.html | Done (round 12, v2): new link form, ready pop-up with copy per row, Copy all and Done, usage per link, payments per link with links to Transactions, Switch off / on |
+| Checkout | checkout-design.html | Done (round 12, redesigned in v2): on-ramp flags and sessions, one Look and feel card in five steps (theme, corners, brand, card page, links), browser-framed live preview, collapsed server snippet, save bar |
 | Refunds | refunds.html | Done: Refund history, refund-a-payment flow |
 | Cardholders | cardholders.html | Done: KYC filters, profile drawer, freeze cards, add cardholder |
 | Card orders | card-orders.html | Done: Status timeline, tracking, retry or cancel, new order |
-| Issuers | issuers.html | Done: Connection status, test connection, CARDS scope guidance |
+| Issuers | issuers.html | Done: Connection status, "+n" chip lists, test connection, CARDS scope guidance |
 | Reports | reports.html | Done: Exports, statements, reconciliation |
-| API keys | api-keys.html | Done: Scopes, reveal-once secret, rotate, revoke, ?scope=cards |
-| Webhooks | webhooks.html | Done: Endpoints (max 10), signing secret, deliveries, retry, test event |
+| API keys | api-keys.html | Done: Scopes (incl. Widget), allowed offerings (Unlimited, provider wildcards) at create and in the Edit allowed offerings side panel, reveal-once secret, rotate, revoke, ?scope=cards |
+| Webhooks | webhooks.html | Done: Endpoints (max 10), status, presets, `*` and `object.*` wildcards, signing secret, deliveries, global delivery queue with filters and retry, test event |
 | Event logs | event-logs.html | Done: API requests (masked key), live tail, events |
-| Docs | docs.html | Done: Go-live checklist, guides, code tabs, API explorer (Test only). Sidebar group: API guide, Product, Frontend, Backend |
+| Docs | docs.html | Done: Go-live checklist, Copy as Markdown, ForumPay guide (options, quote, cancel, withdrawal, fees, errors and retries, review checklist), widget guide, code tabs, API explorer (Test only). Sidebar group: API guide, Product, Frontend, Backend |
 | Documentation | doc-product.html, doc-frontend.html, doc-backend.html | Done: standalone pages linked from the review hub only (not the dashboard sidebar); generated from `docs/DESIGN-PROCESS.md`, `docs/FRONTEND.md` and `docs/API.md` with flow diagrams; sticky TOC, Documents switcher |
 | Team | team.html | Done: Members, roles, invites, permissions matrix |
 | Settings | settings.html | Done: Organization, security (with one-time passcodes), checkout redirects, notifications, appearance (Light, Dark, System), save bar, leave guard |
@@ -159,9 +163,9 @@ Full reference: `docs/FRONTEND.md` section 5.
 | Contact support | support.html | Done: New request, tickets, system status |
 | Sign in | login.html | Original prototype; only a demo redirect and a smaller theme toggle were added |
 
-16 dashboard pages plus sign in. Every dashboard page has the app bar (with the "+" Create payment pop-up and the bell), the sidebar, and the tab bar on phones.
+18 dashboard pages plus sign in. This is Portal v2. Round 11 and round 12 are frozen in `archive/v1-round11/` and `archive/v1-round12/`. Every dashboard page has the app bar (with the "+" Create payment pop-up and the bell), the sidebar, and the tab bar on phones.
 
-**Deep links:** `transactions.html?payment=<id>&status=&q=`, `payouts.html?payout=`, `refunds.html?refund=`, `cardholders.html?issuer=&kyc=&cardholder=`, `card-orders.html?new=1&cardholder=`, `api-keys.html?scope=cards`, `reports.html?tab=statements`, `settings.html?tab=security`, `support.html?request=<id>`.
+**Deep links:** `transactions.html?payment=<id>&status=&q=`, `payouts.html?payout=`, `refunds.html?refund=`, `cardholders.html?issuer=&kyc=&cardholder=`, `card-orders.html?new=1&cardholder=`, `api-keys.html?scope=cards`, `transactions.html?q=&range=0&open=<requestId>`, `reports.html?tab=statements`, `settings.html?tab=security`, `support.html?request=<id>`.
 
 **Next steps:**
 1. Wire `Portal.request()` to the real API, and add its host to CSP `connect-src`.

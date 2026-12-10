@@ -515,4 +515,16 @@
   });
 
   setRangeLabels();
+
+  /* Round 12: "Make the checkout yours" suggestion. Hiding it is a per-browser convenience. */
+  const promo = document.querySelector('[data-promo]');
+  if (promo) {
+    const KEY = 'portal.promo.checkout-design';
+    try { if (window.localStorage.getItem(KEY) === 'hidden') promo.hidden = true; } catch (e) { /* storage blocked: keep showing */ }
+    promo.querySelector('[data-promo-close]').addEventListener('click', () => {
+      promo.hidden = true;
+      try { window.localStorage.setItem(KEY, 'hidden'); } catch (e) { /* ignore */ }
+      Portal.toast('Suggestion hidden. Checkout is under Payments.', { icon: 'check-circle' });
+    });
+  }
 })();

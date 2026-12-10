@@ -31,3 +31,18 @@
   .checklist__actions { grid-column: 2; flex-wrap: wrap; }
 }
 .docs .kv .u-mono { min-width: 0; overflow-wrap: anywhere; }
+
+/* Round 12: guide links, offering anatomy, sub-headings, comparison tables */
+.docs__guides { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-24); }
+.docs__guide { height: 28px; padding: 0 var(--space-12); font-size: var(--font-size-13); color: var(--text-secondary); text-decoration: none; }
+.docs__guide:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.docs__guide.is-current { border-color: var(--accent-solid); background: var(--accent-subtle); color: var(--accent-text); }
+.docs__sub { margin-top: var(--space-8); font-size: var(--font-size-14); font-weight: var(--font-weight-semibold); }
+.docs__anatomy { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4) var(--space-8); padding: var(--space-12) var(--space-16); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); background: var(--bg-inset); }
+.docs__anatomy > span { display: grid; gap: 2px; }
+.docs__anatomy b { font-size: var(--font-size-13); font-weight: var(--font-weight-medium); }
+.docs__anatomy small { color: var(--text-secondary); font-size: var(--font-size-12); }
+.docs__compare tbody th { background: transparent; color: var(--text-secondary); font-size: var(--font-size-13); font-weight: var(--font-weight-regular); text-align: left; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.docs__section .table td, .docs__compare tbody th { vertical-align: top; }
+.docs__section .table td { white-space: normal; }
+.docs__section .table .u-mono { overflow-wrap: anywhere; }

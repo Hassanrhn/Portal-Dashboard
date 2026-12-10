@@ -128,6 +128,15 @@ export function isValidSignature(rawBody, timestamp, signature, secret) {
   const fresh = Math.abs(Date.now() / 1000 - Number(timestamp)) < 300; // reject replays older than 5 minutes
   return ok && fresh;
 }`],
+    /* Round 12: ForumPay guide samples (JSON shown as the API sends it). */
+    quote: ['GET /payments/quote', 'GET /payments/quote?action=PAYIN&amount=25.00&currency=USD'],
+    optionA: ['POST /payments (payment link)', JSON.stringify({ offeringId: 'FORUMPAY.PAYMENT_LINK.CRYPTOCURRENCY.PAYIN', requestId: 'ORDER-2001', referenceId: 'INV-2001', amount: '25.00', currency: 'USD', providerParams: { redirectUrl: 'https://shop.example/order/2001/done', cancelUrl: 'https://shop.example/order/2001/cancelled' } }, null, 2)],
+    optionAnext: ['Response: next', '"next": [ { "type": "REDIRECT", "url": "https://widget.forumpay.com/pay/order?id=…" } ]'],
+    optionB: ['POST /payments (direct crypto)', JSON.stringify({ offeringId: 'FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN', requestId: 'ORDER-3001', referenceId: 'INV-3001', amount: '25.00', currency: 'USD', providerParams: { paymentType: 'USDT_POLYGON', clientIp: '203.0.113.42' } }, null, 2)],
+    optionBnext: ['Response: next', `"next": [ ${JSON.stringify({ type: 'DISPLAY_ADDRESS', address: '0x5b65a9688a0196f5e575c549a35dbecac83d8541', chain: 'POLYGON', chainName: 'Polygon', amount: '25.05' }, null, 2).replace(/\n/g, '\n  ')} ]`],
+    read: ['GET /payments/{requestId}', JSON.stringify({ requestId: 'ORDER-3001', referenceId: 'INV-3001', offeringId: 'FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN', gatewayKey: 'FORUMPAY', method: 'CRYPTO', amount: '25.00', currency: 'USD', chain: null, status: 'PAID', createdAt: '2026-10-02T14:59:38.681Z', completedAt: '2026-10-02T15:07:19.526Z' }, null, 2)],
+    payout: ['POST /payments/payouts', JSON.stringify({ offeringId: 'FORUMPAY.WALLET_API.START_PAYOUT.PAYOUT', requestId: 'WD-7001', referenceId: 'PAYROLL-7001', amount: '50.000000', currency: 'USDT', chain: 'POLYGON', providerParams: { destinationAddress: '0xd05726cC4830827D54DfC826f458184865858541' } }, null, 2)],
+    widget: ['POST /widget/sessions', JSON.stringify({ reference: 'invoice-1001', amount: '25.00', currency: 'USD' }, null, 2)],
   };
   document.querySelectorAll('[data-sample]').forEach((host) => {
     const [label, code] = SAMPLES[host.dataset.sample];
@@ -245,4 +254,31 @@ export function isValidSignature(rawBody, timestamp, signature, secret) {
   syncEndpoint();
   syncEnv();
 
+
+  /* Copy as Markdown (round 12): the guide's text, headings, lists, tables and code, for pasting into a ticket or an AI tool. */
+  function toMarkdown(root) {
+    const out = [];
+    const text = (n) => n.textContent.replace(/\s+/g, ' ').trim();
+    root.querySelectorAll('.docs__section').forEach((section) => {
+      if (section.id === 'go-live' || section.id === 'explorer') return;
+      section.querySelectorAll(':scope > h2, :scope > h3, :scope > p, :scope > ul, :scope > .note, :scope .table, :scope .code pre, :scope > .docs__anatomy').forEach((n) => {
+        if (n.matches('h2')) out.push(`## ${text(n)}`);
+        else if (n.matches('h3')) out.push(`### ${text(n)}`);
+        else if (n.matches('ul')) out.push([...n.children].map((li) => `- ${text(li)}`).join('\n'));
+        else if (n.matches('.note')) out.push(`> ${text(n)}`);
+        else if (n.matches('pre')) out.push(`\`\`\`\n${n.textContent.trim()}\n\`\`\``);
+        else if (n.matches('.docs__anatomy')) out.push('`PROVIDER.PRODUCT.VARIANT.ACTION`, for example `FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN`');
+        else if (n.matches('.table')) {
+          const rows = [...n.querySelectorAll('tr')].map((tr) => `| ${[...tr.children].map((c) => text(c).replace(/\|/g, '\\|')).join(' | ')} |`);
+          if (rows.length) rows.splice(1, 0, `|${' --- |'.repeat(n.querySelector('tr').children.length)}`);
+          out.push(rows.join('\n'));
+        } else out.push(text(n));
+      });
+    });
+    return `# ${document.querySelector('.t-title').textContent.trim()}\n\nBase URL https://pay-api.the-block.com · X-Api-Key: <keyId>.<secret>\n\n${out.filter(Boolean).join('\n\n')}\n`;
+  }
+  document.querySelector('[data-copy-markdown]')?.addEventListener('click', async () => {
+    await Portal.copyText(toMarkdown(document.querySelector('.docs__content')));
+    Portal.toast('Guide copied as Markdown');
+  });
 })();

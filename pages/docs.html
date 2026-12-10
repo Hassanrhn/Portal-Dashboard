@@ -31,13 +31,21 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Docs</h1>
-          <p class="page__sub">Everything you need to integrate the Payments API, from your first test call to going live.</p>
+          <p class="page__sub">Everything you need to integrate the Payments API, from your first test call to going live. ForumPay is the worked example: what to call, in what order, and what each choice means.</p>
         </div>
         <div class="page__actions">
+          <button class="btn btn--lg" type="button" data-copy-markdown><i data-icon="copy"></i>Copy as Markdown</button>
           <a class="btn btn--lg" href="api-keys.html"><i data-icon="key"></i>API keys</a>
           <a class="btn btn--lg" href="#explorer" data-toc-jump><i data-icon="terminal"></i>Try the API</a>
         </div>
       </div>
+
+      <nav class="docs__guides" aria-label="Guides">
+        <a class="chip docs__guide is-current" href="#organised" data-toc-jump aria-current="true">ForumPay payments</a>
+        <a class="chip docs__guide" href="#cards" data-toc-jump>Cards &amp; orders</a>
+        <a class="chip docs__guide" href="issuers.html">Interlace cards</a>
+        <a class="chip docs__guide" href="#widget" data-toc-jump>Widget (pay in a window)</a>
+      </nav>
 
       <div class="docs">
         <aside class="docs__toc" aria-label="On this page">
@@ -48,12 +56,21 @@
             <ol class="docs__toc-list" data-toc>
               <li><a class="docs__toc-link" href="#go-live">Go-live checklist</a></li>
               <li><a class="docs__toc-link" href="#authentication">Authentication</a></li>
-              <li><a class="docs__toc-link" href="#offerings">Offerings</a></li>
-              <li><a class="docs__toc-link" href="#create-payment">Create a payment</a></li>
+              <li><a class="docs__toc-link" href="#organised">How the API is organised</a></li>
+              <li><a class="docs__toc-link" href="#offerings">Find out what you can use</a></li>
+              <li><a class="docs__toc-link" href="#quote">Price it before you charge</a></li>
+              <li><a class="docs__toc-link" href="#create-payment">Take a deposit</a></li>
+              <li><a class="docs__toc-link" href="#forumpay-options">Your three ForumPay options</a></li>
               <li><a class="docs__toc-link" href="#statuses">Statuses</a></li>
+              <li><a class="docs__toc-link" href="#follow">Follow a payment to its outcome</a></li>
+              <li><a class="docs__toc-link" href="#cancel">Cancel an unpaid deposit</a></li>
+              <li><a class="docs__toc-link" href="#withdrawal">Send a withdrawal</a></li>
+              <li><a class="docs__toc-link" href="#fees">Fees: who pays what</a></li>
               <li><a class="docs__toc-link" href="#webhooks">Webhooks</a></li>
               <li><a class="docs__toc-link" href="#cards">Cards</a></li>
-              <li><a class="docs__toc-link" href="#errors">Errors</a></li>
+              <li><a class="docs__toc-link" href="#widget">Widget: pay in a window</a></li>
+              <li><a class="docs__toc-link" href="#errors">Errors and retries</a></li>
+              <li><a class="docs__toc-link" href="#review">Checklist before you go live</a></li>
               <li><a class="docs__toc-link" href="#explorer">API explorer</a></li>
             </ol>
           </nav>
@@ -94,10 +111,29 @@
             <p class="t-meta">Test and Live keys are separate. Create them on <a class="docs__link" href="api-keys.html">API keys</a>. Keep secrets on your server; never ship them in a browser or mobile app.</p>
           </section>
 
+          <!-- Round 12: How the API is organised -------------------------------------------->
+          <section class="docs__section" id="organised" aria-labelledby="organised-title">
+            <h2 class="t-heading" id="organised-title">How the API is organised</h2>
+            <p>You integrate with us, not with ForumPay or any other payment provider. Several providers sit behind one API, one key and one set of statuses. Everything you can do is an <b>offering</b>, named in four parts:</p>
+            <div class="docs__anatomy" role="img" aria-label="FORUMPAY is the provider, PAYMENT_API the product, START_PAYMENT the variant, PAYIN the action">
+              <span><b class="u-mono">FORUMPAY</b><small>provider</small></span><span aria-hidden="true">.</span>
+              <span><b class="u-mono">PAYMENT_API</b><small>product</small></span><span aria-hidden="true">.</span>
+              <span><b class="u-mono">START_PAYMENT</b><small>variant</small></span><span aria-hidden="true">.</span>
+              <span><b class="u-mono">PAYIN</b><small>action</small></span>
+            </div>
+            <p>The last part is the action: <code>PAYIN</code> (a deposit), <code>PAYOUT</code> (a withdrawal), <code>CANCEL</code>, <code>REFUND</code>, <code>QUERY</code>. The first three name the product, and everything one product can do shares them.</p>
+            <div class="note note--warning"><i data-icon="alert"></i><span>An offering is the whole contract: which currencies and networks it takes, the minimum, which extra fields it needs, and what your customer has to do next. <b>Read offerings from the API at runtime; never hard-code them.</b></span></div>
+            <h3 class="docs__sub">The IDs you handle</h3>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">The IDs you handle</caption><thead><tr><th scope="col">ID</th><th scope="col">Who makes it</th><th scope="col">What for</th></tr></thead><tbody><tr><td><span class="u-mono">offeringId</span></td><td>Us</td><td>Which product you are using</td></tr><tr><td><span class="u-mono">requestId</span></td><td>You</td><td>Your unique ID for this payment, and how you read it back</td></tr><tr><td><span class="u-mono">referenceId</span></td><td>You</td><td>Your own order or invoice number; stored and echoed back</td></tr></tbody></table></div></div>
+            <p class="t-meta">Keep every <code>requestId</code> unique across all your payments, deposits and withdrawals alike. A prefix such as <code>ORDER-</code> or <code>WD-</code> makes that easy.</p>
+          </section>
+
           <!-- 3. Offerings -------------------------------------------------------------------->
           <section class="docs__section" id="offerings" aria-labelledby="offerings-title">
-            <h2 class="t-heading" id="offerings-title">Offerings</h2>
-            <p>Everything you can do is an offering, named <code>PROVIDER.PRODUCT.VARIANT.ACTION</code>. The action is one of PAYIN, PAYOUT, CANCEL, REFUND or QUERY.</p>
+            <h2 class="t-heading" id="offerings-title">Find out what you can use</h2>
+            <p><code>GET /payments/options</code> lists the offerings switched on for your key, with what each one needs. The same list is below for your account.</p>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Offering fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Notes</th></tr></thead><tbody><tr><td><span class="u-mono">assets</span></td><td><span class="u-mono">array</span></td><td>The currencies (and, for crypto, the chain) you may send, with min and max where declared</td></tr><tr><td><span class="u-mono">clientAction</span></td><td><span class="u-mono">string[]</span></td><td><b>What your customer has to do.</b> It decides the UI you build.</td></tr><tr><td><span class="u-mono">fields</span></td><td><span class="u-mono">array</span></td><td>What goes in <code>providerParams</code>: REQUIRED, OPTIONAL, or required only when a condition holds (REQUIRED_IF with <code>when</code>). Anything not listed is rejected.</td></tr><tr><td><span class="u-mono">related</span></td><td><span class="u-mono">object</span></td><td>The other actions on this product. No CANCEL here means it cannot be cancelled.</td></tr></tbody></table></div></div>
+            <p class="t-meta"><b>Cache this for minutes.</b> It rarely changes, and it counts against your rate limit.</p>
             <div class="note"><i data-icon="info"></i><span>An offering is the whole contract: currencies, minimums and extra fields. Read offerings from <code>GET /offerings</code> at runtime and never hard-code them.</span></div>
             <div class="card table-card" data-lazy="offerings" aria-busy="true" aria-label="Offerings">
               <div data-skeleton class="skeleton-list" data-rows="5"></div>
@@ -105,9 +141,18 @@
             </div>
           </section>
 
+          <!-- Round 12: Price it ---------------------------------------------------------------->
+          <section class="docs__section" id="quote" aria-labelledby="quote-title">
+            <h2 class="t-heading" id="quote-title">Price it before you charge</h2>
+            <div data-sample="quote"></div>
+            <p>Writes nothing. Answers every offering you could use for that amount, cheapest first.</p>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Quote fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Notes</th></tr></thead><tbody><tr><td><span class="u-mono">eligible</span></td><td><span class="u-mono">boolean</span></td><td>When false, a reason and a ready-to-show message come with it (for example <i>Minimum is 15.00</i>, <i>This asset settles in 2 decimal places</i>).</td></tr><tr><td><span class="u-mono">charged / settled</span></td><td><span class="u-mono">object</span></td><td>What the customer pays, and what arrives.</td></tr><tr><td><span class="u-mono">fee</span></td><td><span class="u-mono">object | null</span></td><td>Percent, fixed and total, where the provider publishes a rate. <b><code>fee: null</code> means the fee is not known, never that it is zero.</b></td></tr></tbody></table></div></div>
+            <p class="t-meta">An unknown currency answers 200 with no options. For a crypto currency, also send <code>chain</code>.</p>
+          </section>
+
           <!-- 4. Create a payment ------------------------------------------------------------->
           <section class="docs__section" id="create-payment" aria-labelledby="create-title">
-            <h2 class="t-heading" id="create-title">Create a payment</h2>
+            <h2 class="t-heading" id="create-title">Take a deposit</h2>
             <p>Send <code>POST /payments</code> with an offering, your own unique <code>requestId</code>, an amount and a currency. The response tells you what the customer does next, such as opening a hosted card page or paying to a deposit address.</p>
             <div class="docs__tabs">
               <div class="tabs" role="tablist" aria-label="Language" data-tabs>
@@ -123,6 +168,42 @@
             <div><button class="btn btn--neutral" type="button" data-create-payment><i data-icon="plus"></i>Create a test payment in Portal</button></div>
           </section>
 
+          <!-- Round 12: ForumPay options -------------------------------------------------------->
+          <section class="docs__section" id="forumpay-options" aria-labelledby="fpo-title">
+            <h2 class="t-heading" id="fpo-title">Your three ForumPay options</h2>
+            <div class="card table-card"><div class="table-wrap"><table class="table docs__compare"><caption class="u-sr-only">ForumPay options compared</caption>
+              <thead><tr><th scope="col"><span class="u-sr-only">Property</span></th><th scope="col">Payment link: crypto</th><th scope="col">Payment link: fiat</th><th scope="col">Direct crypto payment</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Offering</th><td><span class="u-mono">FORUMPAY.PAYMENT_LINK.CRYPTOCURRENCY.PAYIN</span></td><td><span class="u-mono">FORUMPAY.PAYMENT_LINK.FIAT_CURRENCY.PAYIN</span></td><td><span class="u-mono">FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN</span></td></tr>
+                <tr><th scope="row">Customer pays with</th><td>Crypto of their choice, on ForumPay's page</td><td>A card, on ForumPay's page (it buys crypto for them)</td><td>USDT on the network <b>you</b> choose</td></tr>
+                <tr><th scope="row">Invoice</th><td>USD or EUR, min 1.00</td><td>USD or EUR, <b>min 15.00</b></td><td>USD or EUR, min 5.00</td></tr>
+                <tr><th scope="row">You show</th><td>Nothing: you redirect</td><td>Nothing: you redirect</td><td>An address, an exact amount and the network</td></tr>
+                <tr><th scope="row"><span class="u-mono">next[0].type</span></th><td><span class="u-mono">REDIRECT</span></td><td><span class="u-mono">REDIRECT</span></td><td><span class="u-mono">DISPLAY_ADDRESS</span></td></tr>
+                <tr><th scope="row"><span class="u-mono">providerParams</span></th><td><span class="u-mono">redirectUrl</span>, <span class="u-mono">cancelUrl</span> (both optional)</td><td>Same</td><td><span class="u-mono">paymentType</span> and <span class="u-mono">clientIp</span> (both required)</td></tr>
+                <tr><th scope="row">Can be cancelled</th><td>No</td><td>No</td><td>Yes, while unpaid</td></tr>
+                <tr><th scope="row">Choose it when</th><td>You want the least work</td><td>Your customer has no crypto</td><td>You build your own payment screen, or work inside an app</td></tr>
+              </tbody></table></div></div>
+
+            <h3 class="docs__sub">Option A: a payment link</h3>
+            <div data-sample="optionA"></div>
+            <div data-sample="optionAnext"></div>
+            <div class="note note--danger"><i data-icon="alert"></i><span>Send the customer to <code>next[0].url</code> as a full-page redirect or a new tab. <b>Do not put it in an iframe</b>: a hosted payment page may refuse to be framed.</span></div>
+            <p>The link is <b>single-use</b> and its amount cannot be changed. If the customer abandons it, create a new payment with a new <code>requestId</code>. Leave out <code>redirectUrl</code> and <code>cancelUrl</code> and ForumPay's own default applies, so pass yours. <b>Arriving at your <code>redirectUrl</code> is not proof of payment:</b> wait for PAID.</p>
+            <p class="t-meta">For the fiat option, use <code>FORUMPAY.PAYMENT_LINK.FIAT_CURRENCY.PAYIN</code> and an amount of at least 15.00. It can be refused for a customer because of where they are.</p>
+
+            <h3 class="docs__sub">Option B: a direct crypto payment</h3>
+            <div data-sample="optionB"></div>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">paymentType values</caption><thead><tr><th scope="col">paymentType</th><th scope="col">Network</th></tr></thead><tbody><tr><td><span class="u-mono">USDT_TRC20</span></td><td>Tron</td></tr><tr><td><span class="u-mono">USDT</span></td><td>Ethereum</td></tr><tr><td><span class="u-mono">USDT_POLYGON</span></td><td>Polygon: the cheapest for small amounts</td></tr></tbody></table></div></div>
+            <p class="t-meta"><code>clientIp</code> is your customer's public IPv4 address.</p>
+            <div data-sample="optionBnext"></div>
+            <div class="note note--danger"><i data-icon="alert"></i><span><b>Show <code>next[0].amount</code>, never the amount you requested.</b> The customer pays the blockchain network fee on top of your invoice: here 25.05 USDT for a 25.00 USD invoice. A customer who sends 25.00 has underpaid, and an underpayment is never accepted.</span></div>
+            <p>Your payment screen needs: the address, with a copy button and a QR code you generate from it; <code>next[0].amount</code>, labelled as the exact amount to send; the network stated unmissably (<code>next[0].chainName</code>); and the warning <i>"Send only USDT on Polygon to this address. Any other token or network will be lost."</i> We cannot pass ForumPay's own warnings to you, so your page has to carry it.</p>
+            <p class="t-meta">The address expires after about 30 minutes, and the expiry is not returned to you. Cancel the payment if the customer abandons it.</p>
+
+            <h3 class="docs__sub">If the create call fails</h3>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Create call outcomes</caption><thead><tr><th scope="col">You get</th><th scope="col">It means</th><th scope="col">Do</th></tr></thead><tbody><tr><td><span class="u-mono">201</span></td><td>Created</td><td>Act on <span class="u-mono">next[0]</span></td></tr><tr><td><span class="u-mono">409 already exists</span></td><td>That <span class="u-mono">requestId</span> is taken</td><td><b>Read it</b>; never retry with a new <span class="u-mono">requestId</span></td></tr><tr><td><span class="u-mono">422 refused</span></td><td>The provider said no; the payment is FAILED</td><td>Show the reason; fix and start again with a new <span class="u-mono">requestId</span></td></tr><tr><td><span class="u-mono">400</span></td><td>Your request is invalid</td><td>The message names the field</td></tr><tr><td><span class="u-mono">Timeout or 5xx</span></td><td>Unknown: it may exist</td><td>Read it by your <span class="u-mono">requestId</span>; only if it does not exist, send the same request again</td></tr></tbody></table></div></div>
+          </section>
+
           <!-- 5. Statuses --------------------------------------------------------------------->
           <section class="docs__section" id="statuses" aria-labelledby="statuses-title">
             <h2 class="t-heading" id="statuses-title">Statuses</h2>
@@ -133,7 +214,7 @@
                   <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th><th scope="col">Can it still change?</th></tr></thead>
                   <tbody>
                     <tr><td><span class="badge badge--warning">PENDING</span></td><td>Created; the outcome is not known yet</td><td>Yes</td></tr>
-                    <tr><td><span class="badge badge--success">PAID</span></td><td>Funds received and confirmed by the provider</td><td>Only by a refund</td></tr>
+                    <tr><td><span class="badge badge--success">PAID</span></td><td>Deposit received, or withdrawal sent and confirmed on-chain</td><td>Only by a refund or a dispute</td></tr>
                     <tr><td><span class="badge badge--danger">FAILED</span></td><td>The provider refused it or it expired</td><td>No</td></tr>
                     <tr><td><span class="badge">CANCELLED</span></td><td>Cancelled by you or by the provider</td><td>No</td></tr>
                   </tbody>
@@ -142,10 +223,48 @@
             </div>
           </section>
 
+          <!-- Round 12: Follow, cancel, withdraw, fees ------------------------------------------>
+          <section class="docs__section" id="follow" aria-labelledby="follow-title">
+            <h2 class="t-heading" id="follow-title">Follow a payment to its outcome</h2>
+            <div data-sample="read"></div>
+            <p><b>Reading is how you learn the outcome.</b> Reading a PENDING payment asks the provider for its latest state (at most every 15 seconds per payment) and updates it. Poll every 10 to 15 seconds for the first two minutes, then every 30 to 60 seconds, and stop at a final status. Webhooks tell you sooner; see <a class="docs__link" href="#webhooks">Webhooks</a>.</p>
+            <p class="t-meta"><code>GET /payments</code> lists your latest 100 payments, newest first, with no paging. Keep your own records keyed by <code>requestId</code>.</p>
+            <div class="note note--warning"><i data-icon="alert"></i><span><b>Fulfil an order only on a read that says PAID</b>, never on a customer returning to your success page.</span></div>
+          </section>
+
+          <section class="docs__section" id="cancel" aria-labelledby="cancel-title">
+            <h2 class="t-heading" id="cancel-title">Cancel an unpaid deposit</h2>
+            <p><code>POST /payments/{requestId}/cancel</code>, no body. Only the <b>direct crypto payment</b> can be cancelled: check that the offering's <code>related</code> has a CANCEL. A payment link cannot be (ForumPay cannot disable one), nor can a withdrawal.</p>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Cancel answers</caption><thead><tr><th scope="col">Answer</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td><span class="u-mono">200 CANCELLED</span></td><td>Cancelled. Calling it again is safe and answers the same.</td></tr><tr><td><span class="u-mono">409</span></td><td>It is no longer PENDING, or money has already arrived.</td></tr><tr><td><span class="u-mono">501</span></td><td>This product cannot be cancelled.</td></tr><tr><td><span class="u-mono">503</span></td><td>The provider did not answer. Try again.</td></tr></tbody></table></div></div>
+            <p class="t-meta">An abandoned payment otherwise stays PENDING; nothing expires it on our side. In Portal, open the payment on <a class="docs__link" href="transactions.html">Transactions</a> and choose Cancel payment.</p>
+          </section>
+
+          <section class="docs__section" id="withdrawal" aria-labelledby="withdrawal-title">
+            <h2 class="t-heading" id="withdrawal-title">Send a withdrawal</h2>
+            <div data-sample="payout"></div>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Withdrawal fields</caption><thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Notes</th></tr></thead><tbody><tr><td><span class="u-mono">currency</span></td><td><span class="u-mono">string</span></td><td>USDT.</td></tr><tr><td><span class="u-mono">chain</span></td><td><span class="u-mono">string</span></td><td>TRON, ETHEREUM or POLYGON. Note: <b>not</b> the <code>USDT_…</code> names a deposit uses.</td></tr><tr><td><span class="u-mono">amount</span></td><td><span class="u-mono">decimal string</span></td><td>At most 6 decimal places.</td></tr><tr><td><span class="u-mono">destinationAddress</span></td><td><span class="u-mono">string</span></td><td>Must be an address on that network; it is checked for format only.</td></tr></tbody></table></div></div>
+            <p>The answer is 201, <code>status: "PENDING"</code>, <code>next: [{ "type": "NONE" }]</code>: there is nothing for anyone to do. Read it to follow it. <b>A withdrawal is PAID only once it is confirmed on-chain.</b></p>
+            <h3 class="docs__sub">How much you may withdraw</h3>
+            <p>You may withdraw <b>up to what your deposits brought in</b>: available = your PAID deposits − refunds − your withdrawals so far. <b>USD and USDT deposits count together, one to one;</b> EUR deposits do not fund a USDT withdrawal. A PENDING withdrawal already counts as spent; a FAILED or CANCELLED one gives its amount back.</p>
+            <p class="t-meta">Over it, you get <code>400 Payout of … exceeds what this partner can pay out: … available</code> and nothing is sent. Your balance is on <a class="docs__link" href="payouts.html">Payouts</a>.</p>
+            <div class="note note--danger"><i data-icon="alert"></i><span><b>Withdrawals cannot be undone. There is no cancel</b>: once the call succeeds, the transfer is on its way. <b>The address is checked for its format, not for whether it is right.</b> A mistyped address that still looks valid receives the money, and it cannot be recovered; validate it on your side and have your user confirm it. <b>The network fee comes out of the amount:</b> the recipient receives a little less than <code>amount</code>. <b>If the call times out, the money may have gone:</b> read it by <code>requestId</code>, never send it again under a new one. A <code>422 refused</code> means the provider declined it and nothing was sent; the amount is available to you again.</span></div>
+          </section>
+
+          <section class="docs__section" id="fees" aria-labelledby="fees-title">
+            <h2 class="t-heading" id="fees-title">Fees: who pays what</h2>
+            <div class="card table-card"><div class="table-wrap"><table class="table docs__compare"><caption class="u-sr-only">Fees</caption>
+              <thead><tr><th scope="col"><span class="u-sr-only">Fee</span></th><th scope="col">Deposit</th><th scope="col">Withdrawal</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Blockchain network fee</th><td><b>Your customer</b>, on top: it is in <code>next[0].amount</code> on a direct payment, and on ForumPay's page for a link</td><td><b>Out of the amount</b>: the recipient receives <code>amount</code> less the fee</td></tr>
+                <tr><th scope="row">Provider's processing fee</th><td>Per our agreement with you; the quote's <code>fee</code> shows the provider's published rate</td><td>None</td></tr>
+              </tbody></table></div></div>
+            <p class="t-meta">We add no fee of our own to a payment.</p>
+          </section>
+
           <!-- 6. Webhooks --------------------------------------------------------------------->
           <section class="docs__section" id="webhooks" aria-labelledby="webhooks-title">
             <h2 class="t-heading" id="webhooks-title">Webhooks</h2>
-            <p>We send <code>payment.status_updated</code> to each subscribed endpoint when a status changes. Each delivery is signed with your endpoint's signing secret in the <code>X-Signature</code> header (HMAC SHA-256 of the timestamp and raw body). We retry up to 5 times, then dead-letter the event. You can have up to 10 endpoints.</p>
+            <p>We send <code>payment.status_updated</code> to each subscribed endpoint when a status changes. Subscribe to single event types, to every type of one object (<code>card.*</code>), or to everything with <code>*</code>, which also covers types added later. Each delivery is signed with your endpoint's signing secret in the <code>X-Signature</code> header (HMAC SHA-256 of the timestamp and raw body). We retry up to 5 times, then dead-letter the event. You can have up to 10 endpoints.</p>
             <div data-sample="verify"></div>
             <p class="t-meta">Manage endpoints and send test events on <a class="docs__link" href="webhooks.html">Webhooks</a>.</p>
           </section>
@@ -161,9 +280,22 @@
             <p class="t-meta">Add the scope when you create a key on <a class="docs__link" href="api-keys.html">API keys</a>. Finance members never see API keys.</p>
           </section>
 
+          <!-- Round 12: Widget ---------------------------------------------------------------->
+          <section class="docs__section" id="widget" aria-labelledby="widget-title">
+            <h2 class="t-heading" id="widget-title">Widget: pay in a window</h2>
+            <p>The widget is our hosted checkout. Your server opens a session, and your buyer pays on a page that wears your <a class="docs__link" href="checkout-design.html">Checkout</a> look, choosing from every way to pay switched on for you. Use an API key with the <code>WIDGET</code> scope.</p>
+            <div data-sample="widget"></div>
+            <p>The answer carries a <code>url</code>. Send your buyer there (a redirect, a new tab or a window on your page). Sending the same <code>reference</code> again returns the same session. Other calls: <code>GET /widget/sessions</code>, <code>GET /widget/sessions/{id}</code>, <code>POST /widget/sessions/{id}/cancel</code> and <code>GET /widget/methods?currency=USD</code>.</p>
+            <ul class="docs__list">
+              <li><code>widget_session.status_updated</code> follows a session to PAID, EXPIRED or CANCELLED. The payment it creates also sends <code>payment.status_updated</code>.</li>
+              <li><b>On-ramp</b> (when switched on): <code>POST /widget/onramp-sessions</code> with <code>reference</code> and <code>customer.email</code> lets a buyer without crypto buy it by card into their own wallet. Nothing is paid to you. Follow it with <code>onramp_session.status_updated</code>.</li>
+              <li>Payments made through a <a class="docs__link" href="payment-links.html">payment link</a> carry <code>metadata.paymentLink</code> in the payment and in its webhooks.</li>
+            </ul>
+          </section>
+
           <!-- 8. Errors ----------------------------------------------------------------------->
           <section class="docs__section" id="errors" aria-labelledby="errors-title">
-            <h2 class="t-heading" id="errors-title">Errors</h2>
+            <h2 class="t-heading" id="errors-title">Errors and retries</h2>
             <p>Errors return an HTTP status and a JSON body with a stable <code>code</code> and a readable <code>message</code>. Retry only 429 and 5xx, with backoff.</p>
             <div class="card table-card">
               <div class="table-wrap">
@@ -183,6 +315,15 @@
                 </table>
               </div>
             </div>
+            <div class="note note--warning"><i data-icon="alert"></i><span><b>Rate limit: 100 requests per minute.</b> Every call your backend makes counts: cache <code>/payments/options</code>, debounce quotes, and back your polling off. <b>The one retry rule:</b> after a timeout or a 5xx, <b>read</b> the payment by your <code>requestId</code> before anything else. Retrying under a new <code>requestId</code> is how a customer gets charged twice, or a withdrawal is sent twice.</span></div>
+            <p class="t-meta">Also: <code>500</code> unknown (the outcome may not be known; read before you retry), <code>501</code> the product does not support the action (check <code>related</code>), <code>503</code> the provider did not answer (try again).</p>
+          </section>
+
+          <!-- Round 12: Integration review ----------------------------------------------------->
+          <section class="docs__section" id="review" aria-labelledby="review-title">
+            <h2 class="t-heading" id="review-title">Checklist before you go live</h2>
+            <p>Your account manager walks through this list in the go-live review.</p>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Integration checklist</caption><thead><tr><th scope="col">Check</th><th scope="col">What we look for</th></tr></thead><tbody><tr><td>Polling</td><td>Pending payments polled with backoff until a final status.</td></tr><tr><td>Offerings</td><td><code>/payments/options</code> read at runtime and cached; nothing hard-coded.</td></tr><tr><td><span class="u-mono">providerParams</span></td><td>Built from each offering's fields.</td></tr><tr><td>Direct payments</td><td>Show <code>next[0].amount</code>, the network, a QR code and the wrong-network warning.</td></tr><tr><td>Payment pages</td><td>Opened as a redirect or new tab, never framed.</td></tr><tr><td>Fulfilment</td><td>Orders fulfilled only on PAID, never on a returning browser.</td></tr><tr><td>After a timeout</td><td>Read by <code>requestId</code>, never a new one.</td></tr><tr><td>Withdrawals</td><td>Addresses validated and confirmed by your user; your available amount understood.</td></tr><tr><td>Abandoned payments</td><td>Direct payments cancelled.</td></tr></tbody></table></div></div>
           </section>
 
           <!-- 9. API explorer ----------------------------------------------------------------->

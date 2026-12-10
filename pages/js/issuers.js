@@ -75,7 +75,7 @@
       ]),
       el('div', { className: 'issuer__meta' }, [
         el('span', { className: 'issuer__meta-label', text: 'Currencies' }),
-        el('div', { className: 'chips' }, issuer.currencies.map((c) => el('span', { className: 'chip', text: c }))),
+        Portal.chipList(issuer.currencies, { max: 3, title: 'Currencies' }),
       ]),
       el('div', { className: 'issuer__meta' }, [
         el('span', { className: 'issuer__meta-label', text: 'Last webhook received' }),
@@ -84,7 +84,7 @@
       el('div', { className: 'issuer__meta' }, [
         el('span', { className: 'issuer__meta-label', text: 'Subscribed events' }),
         issuer.events.length
-          ? el('div', { className: 'chips' }, issuer.events.map((e) => el('span', { className: 'chip chip--mono', text: e })))
+          ? Portal.chipList(issuer.events, { max: 1, mono: true, title: 'Subscribed events' })
           : el('span', { className: 'u-muted', text: 'None until the key has the CARDS scope' }),
       ]),
       result?.ok ? el('div', { className: 'note note--success' }, [iconEl('check-circle'), el('span', { text: `Connection OK · checked ${fmt.time(result.time)} UTC` })]) : null,
@@ -102,11 +102,11 @@
 
     return el('article', { className: 'card issuer', attrs: { 'aria-labelledby': `issuer-${issuer.name}` } }, [
       el('div', { className: 'card__head' }, [
-        el('div', { className: 'table__lead' }, [
+        el('div', { className: 'table__lead issuer__lead' }, [
           networkMark(issuer.network),
           el('div', {}, [
             el('h2', { className: 'card__title', text: issuer.name, attrs: { id: `issuer-${issuer.name}` } }),
-            el('p', { className: 'issuer__program', text: issuer.program }),
+            el('p', { className: 'issuer__program', text: issuer.program, attrs: { title: issuer.program } }),
           ]),
         ]),
         el('div', { className: 'issuer__head-meta' }, [Portal.badge(issuer.status, STATUS_LABEL[issuer.status]), issuerMenu(issuer)]),

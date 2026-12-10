@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Design system · Portal</title>
+  <link rel="stylesheet" href="../css/portal.css">
+  <link rel="stylesheet" href="preview.css">
+  <script src="../js/theme.js"></script>
+  <script src="../js/icons.js" defer></script>
+  <script src="../js/dom.js" defer></script>
+  <script src="../js/components.js" defer></script>
+  <script src="../js/patterns.js" defer></script>
+  <script src="../js/lazy.js" defer></script>
+  <script src="preview-kit.js" defer></script>
+  <script src="preview-foundations.js" defer></script>
+  <script src="preview-components.js" defer></script>
+  <script src="preview-patterns.js" defer></script>
+  <script src="preview.js" defer></script>
+</head>
+<body>
+<a class="pv-skip" href="#pv-main">Skip to content</a>
+<header class="pv-bar">
+  <button class="btn btn--ghost btn--icon pv-bar__menu" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="pv-side" data-pv-nav-open><i data-icon="menu"></i></button>
+  <a class="pv-bar__brand" href="#colours" aria-label="Digital Assets Center design system, go to Colours">
+    <span class="logo" aria-hidden="true"><span class="logo__word"><span class="logo__bold">DIGITAL ASSETS</span><span class="logo__light">CENTER</span></span></span>
+  </a>
+  <span class="pv-bar__title">Design system <span class="pv-bar__version">v1.0</span></span>
+  <span class="pv-bar__spacer"></span>
+  <a class="btn btn--ghost btn--sm pv-bar__back" href="../../index.html"><i data-icon="chevron-left"></i><span>Back to review hub</span></a>
+  <div class="segmented segmented--sm" role="radiogroup" aria-label="Preview theme" data-segmented data-preview-theme>
+    <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="light"><i data-icon="sun"></i><span class="pv-bar__tab-label">Light</span></button>
+    <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="dark"><i data-icon="moon"></i><span class="pv-bar__tab-label">Dark</span></button>
+  </div>
+</header>
+
+<div class="pv-shell">
+  <nav class="pv-side" id="pv-side" aria-label="Design system">
+    <div class="pv-side__head">
+      <span class="pv-side__title">Browse</span>
+      <button class="btn btn--ghost btn--icon btn--sm pv-side__close" type="button" aria-label="Close navigation" data-pv-nav-close><i data-icon="x"></i></button>
+    </div>
+    <div class="input-group pv-side__filter">
+      <i data-icon="search" class="input-group__icon"></i>
+      <input class="input" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off" spellcheck="false" data-pv-filter>
+    </div>
+    <div class="pv-side__scroll" data-pv-nav></div>
+  </nav>
+  <div class="pv-scrim" data-pv-nav-close></div>
+
+  <div class="pv-content">
+    <button class="pv-jump" type="button" aria-controls="pv-side" aria-expanded="false" data-pv-nav-open>
+      <span class="pv-jump__group" data-pv-jump-group>Foundations</span>
+      <i data-icon="chevron-right"></i>
+      <span class="pv-jump__title" data-pv-jump-title>Colours</span>
+      <i data-icon="chevrons-up-down" class="pv-jump__icon"></i>
+    </button>
+    <main class="pv-main" id="pv-main" tabindex="-1"></main>
+  </div>
+</div>
+</body>
+</html>

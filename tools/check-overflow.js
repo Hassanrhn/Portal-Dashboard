@@ -1,7 +1,7 @@
 // Reports pages whose layout is wider than a 390px phone viewport (horizontal scroll). Usage: node tools/check-overflow.js
 const { chromium, devices } = require('playwright');
 const path = require('path');
-const PAGES = ['notifications', 'overview', 'transactions', 'payouts', 'refunds', 'cardholders', 'card-orders', 'issuers', 'reports', 'api-keys', 'webhooks', 'event-logs', 'docs', 'doc-product', 'doc-frontend', 'doc-backend', 'team', 'settings', 'support'];
+const PAGES = ['notifications', 'overview', 'transactions', 'payouts', 'refunds', 'payment-links', 'checkout-design', 'cardholders', 'card-orders', 'issuers', 'reports', 'api-keys', 'webhooks', 'event-logs', 'docs', 'doc-product', 'doc-frontend', 'doc-backend', 'team', 'settings', 'support'];
 (async () => {
   const browser = await chromium.launch();
   const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });

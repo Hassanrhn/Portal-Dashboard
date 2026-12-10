@@ -89,9 +89,8 @@
 
   /* Endpoints table ---------------------------------------------------------------------- */
   function eventChips(events) {
-    const shown = events.slice(0, 2).map((e) => el('span', { className: 'chip chip--mono', text: e }));
-    const rest = events.length - 2;
-    return el('span', { className: 'chips' }, [...shown, rest > 0 ? el('span', { className: 'chip', text: `+${rest}`, attrs: { title: events.slice(2).join(', ') } }) : null]);
+    if (events.includes('*')) return Portal.chipList([{ text: 'All events  *', title: 'Everything, including event types added later' }], { max: 1 });
+    return Portal.chipList(events, { max: 1, mono: true, title: 'Also subscribed' });
   }
 
   const table = Portal.dataTable($('[data-table]'), {
@@ -112,7 +111,7 @@
   function rowMenu(e) {
     const enabled = e.status !== 'disabled';
     return Portal.menu.button(() => [
-      { label: 'Edit', icon: 'edit', description: 'URL, description and events', onSelect: () => openForm(e) },
+      { label: 'Edit', icon: 'edit', description: 'URL, description, status and events', onSelect: () => openForm(e) },
       { label: 'Send test event', icon: 'send', description: enabled ? 'Deliver a sample payload now' : 'Enable the endpoint first', disabled: !enabled, onSelect: () => openDetail(e, { tab: 'deliveries' }) },
       { label: enabled ? 'Disable' : 'Enable', icon: 'power', description: enabled ? 'Pause deliveries to this URL' : 'Resume deliveries to this URL', onSelect: () => toggleEndpoint(e) },
       'separator',
@@ -124,6 +123,7 @@
     renderCount();
     renderKpis();
     table.setRows([...endpoints]);
+    renderQueue();
   }
 
   Portal.lazy.register('endpoints', { fetch: () => Portal.request(endpoints), render: refresh });
@@ -147,58 +147,110 @@
   }
 
   /* Add / edit drawer ------------------------------------------------------------------------ */
-  function eventGroup(name, selected) {
-    const boxes = EVENT_GROUPS[name].map((type) => el('input', { attrs: { type: 'checkbox', name: 'wh-event', value: type, checked: selected.includes(type) } }));
-    const all = el('input', { attrs: { type: 'checkbox', 'aria-label': `Select all ${name.toLowerCase()} events` } });
-    const sync = () => {
-      const count = boxes.filter((b) => b.checked).length;
-      all.checked = count === boxes.length;
-      all.indeterminate = count > 0 && count < boxes.length;
-    };
-    all.addEventListener('change', () => { boxes.forEach((b) => { b.checked = all.checked; }); sync(); });
-    boxes.forEach((b) => b.addEventListener('change', sync));
-    sync();
-    return el('div', { className: 'event-group', attrs: { role: 'group', 'aria-label': `${name} events` } }, [
-      el('div', { className: 'event-group__head' }, [el('span', { className: 't-label', text: name }), el('label', { className: 'check' }, [all, el('span', { text: 'Select all' })])]),
-      ...boxes.map((b) => el('label', { className: 'check' }, [b, el('span', { className: 'u-mono', text: b.value })])),
+  const MAX_DESC = 100;
+  const MAX_URL = 500;
+  const PRESETS = [
+    { id: 'all', label: 'All events', apply: () => ['*'] },
+    { id: 'payments', label: 'Payments only', apply: () => Object.keys(EVENT_GROUPS).filter((g) => EVENT_GROUPS[g].area === 'payments').map((g) => `${g}.*`) },
+    { id: 'cards', label: 'Cards only', apply: () => Object.keys(EVENT_GROUPS).filter((g) => EVENT_GROUPS[g].area === 'cards').map((g) => `${g}.*`) },
+    { id: 'clear', label: 'Clear', apply: () => [] },
+  ];
+
+  /** One object group: a "group.*" checkbox (every type of the object, including later ones) and its types. */
+  function eventGroup(name) {
+    const group = EVENT_GROUPS[name];
+    const wildcard = el('input', { attrs: { type: 'checkbox', name: 'wh-group', value: `${name}.*` } });
+    const boxes = group.types.map((type) => el('input', { attrs: { type: 'checkbox', name: 'wh-event', value: type } }));
+    return el('div', { className: 'event-group', attrs: { role: 'group', 'aria-label': `${name} events`, 'data-group': name } }, [
+      el('label', { className: 'check event-group__head' }, [wildcard, el('span', {}, [el('span', { className: 't-label', text: name.toUpperCase() }), ' ', el('span', { className: 'u-mono u-muted', text: `${name}.*` })])]),
+      el('div', { className: 'event-group__types' }, boxes.map((b) => el('label', { className: 'check' }, [b, el('span', { className: 'u-mono', text: b.value }), (group.sensitive || []).includes(b.value) ? el('span', { className: 'badge badge--warning badge--plain', text: 'OTP', attrs: { title: 'Carries a one-time passcode. Only subscribe a server that needs it.' } }) : null]))),
     ]);
+  }
+
+  /** Ticks the boxes for a subscription list and greys out what a wildcard already covers. */
+  function setEvents(box, list) {
+    const everything = box.querySelector('[name="wh-all"]');
+    everything.checked = list.includes('*');
+    box.querySelectorAll('[name="wh-group"]').forEach((g) => { g.checked = list.includes(g.value); });
+    box.querySelectorAll('[name="wh-event"]').forEach((t) => { t.checked = list.includes(t.value); });
+    syncEvents(box);
+  }
+  function syncEvents(box) {
+    const everything = box.querySelector('[name="wh-all"]').checked;
+    box.querySelectorAll('[data-group]').forEach((groupNode) => {
+      const wildcard = groupNode.querySelector('[name="wh-group"]');
+      wildcard.disabled = everything;
+      groupNode.classList.toggle('is-covered', everything);
+      groupNode.querySelectorAll('[name="wh-event"]').forEach((t) => { t.disabled = everything || wildcard.checked; });
+    });
+  }
+  /** Reads the form back into a subscription list: ["*"], "group.*" entries and single types. */
+  function readEvents(box) {
+    if (box.querySelector('[name="wh-all"]').checked) return ['*'];
+    const out = [];
+    box.querySelectorAll('[data-group]').forEach((groupNode) => {
+      const wildcard = groupNode.querySelector('[name="wh-group"]');
+      if (wildcard.checked) out.push(wildcard.value);
+      else groupNode.querySelectorAll('[name="wh-event"]:checked').forEach((t) => out.push(t.value));
+    });
+    return out;
   }
 
   function openForm(endpoint) {
     const editing = Boolean(endpoint);
-    const url = el('input', { className: 'input input--mono', attrs: { id: 'wh-url', type: 'url', inputmode: 'url', maxlength: '2048', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://api.yourcompany.com/webhooks/portal', value: endpoint?.url } });
-    const description = el('input', { className: 'input', attrs: { id: 'wh-desc', maxlength: '120', autocomplete: 'off', placeholder: 'Production order service', value: endpoint?.description } });
-    const groups = el('div', { className: 'event-groups' }, Object.keys(EVENT_GROUPS).map((name) => eventGroup(name, endpoint?.events || [])));
-    const drawer = Portal.drawer.open({ title: editing ? 'Edit endpoint' : 'Add endpoint', subtitle: editing ? endpoint.url : 'Events are signed with a secret you can verify on your server.' });
+    const url = el('input', { className: 'input input--mono', attrs: { id: 'wh-url', type: 'url', inputmode: 'url', maxlength: String(MAX_URL), autocomplete: 'off', spellcheck: 'false', placeholder: 'https://api.yourcompany.com/webhooks/portal', value: endpoint?.url, required: true } });
+    const description = el('input', { className: 'input', attrs: { id: 'wh-desc', maxlength: String(MAX_DESC), autocomplete: 'off', placeholder: 'Production order service', value: endpoint?.description } });
+    const enabled = !endpoint || endpoint.status !== 'disabled';
+    const status = el('div', { className: 'wh-status', attrs: { role: 'radiogroup', 'aria-labelledby': 'wh-status-label' } }, [
+      el('label', { className: 'check' }, [el('input', { attrs: { type: 'radio', name: 'wh-status', value: 'enabled', checked: enabled } }), el('span', { text: 'Enabled' })]),
+      el('label', { className: 'check' }, [el('input', { attrs: { type: 'radio', name: 'wh-status', value: 'disabled', checked: !enabled } }), el('span', { text: 'Disabled' })]),
+    ]);
+    const everything = el('label', { className: 'check event-everything' }, [el('input', { attrs: { type: 'checkbox', name: 'wh-all', value: '*' } }), el('span', {}, [el('b', { text: 'Everything (including event types added later)' }), ' ', el('span', { className: 'u-mono u-muted', text: '*' })])]);
+    const box = el('div', { className: 'event-groups' }, [everything, ...Object.keys(EVENT_GROUPS).map(eventGroup)]);
+    box.addEventListener('change', () => syncEvents(box));
+    const presets = el('div', { className: 'wh-presets', attrs: { role: 'group', 'aria-label': 'Presets' } }, PRESETS.map((pr) => btn(pr.label, { size: 'sm', onClick: () => { setEvents(box, pr.apply()); Portal.fieldError(box.querySelector('[name="wh-all"]'), ''); } })));
+    setEvents(box, endpoint?.events || ['payment.status_updated']);
+
+    const drawer = Portal.drawer.open({ title: editing ? 'Edit webhook endpoint' : 'Add webhook endpoint', subtitle: `Up to ${MAX_ENDPOINTS} endpoints per account. Each has its own signing secret.` });
     drawer.setBody(el('div', { className: 'form-grid' }, [
-      el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Endpoint URL', attrs: { for: 'wh-url' } }), url, el('p', { className: 'field__help', text: 'Public https URL. Localhost and private IPs are not allowed.' })]),
-      el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Description (optional)', attrs: { for: 'wh-desc' } }), description]),
-      el('div', { className: 'field', attrs: { role: 'group', 'aria-labelledby': 'wh-events-label' } }, [el('p', { className: 'field__label', text: 'Events', attrs: { id: 'wh-events-label' } }), groups]),
+      el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Endpoint URL', attrs: { for: 'wh-url' } }), url, el('p', { className: 'field__help', text: `Must be HTTPS, publicly resolvable, and at most ${MAX_URL} characters. Private, loopback and reserved hosts are refused.` })]),
+      el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Description (optional)', attrs: { for: 'wh-desc' } }), description, el('p', { className: 'field__help', text: `Up to ${MAX_DESC} characters. Blank clears it.` })]),
+      el('div', { className: 'field' }, [el('p', { className: 'field__label', text: 'Status', attrs: { id: 'wh-status-label' } }), status, el('p', { className: 'field__help', text: 'Disabling drops deliveries still waiting to be sent. Enabling resumes it for new events only.' })]),
+      el('div', { className: 'field', attrs: { role: 'group', 'aria-labelledby': 'wh-events-label' } }, [
+        el('p', { className: 'field__label', text: 'Event subscriptions', attrs: { id: 'wh-events-label' } }),
+        el('p', { className: 'field__help', text: 'Presets' }),
+        presets,
+        box,
+      ]),
     ]));
     drawer.setFooter([
       btn('Cancel', { attrs: { 'data-dialog-close': '' } }),
-      btn(editing ? 'Save changes' : 'Add endpoint', { variant: 'primary', onClick: () => submitForm(drawer, endpoint, { url, description }) }),
+      btn(editing ? 'Save changes' : 'Add endpoint', { variant: 'primary', onClick: () => submitForm(drawer, endpoint, { url, description, box }) }),
     ]);
     window.setTimeout(() => url.focus(), 50);
   }
 
-  function submitForm(drawer, endpoint, { url, description }) {
+  function submitForm(drawer, endpoint, { url, description, box }) {
     const value = url.value.trim();
-    const events = [...drawer.body.querySelectorAll('[name="wh-event"]:checked')].map((b) => b.value);
+    const events = readEvents(box);
     const duplicate = endpoints.some((e) => e !== endpoint && e.url === value);
+    const enabled = drawer.body.querySelector('[name="wh-status"]:checked').value === 'enabled';
     const checks = [
-      Portal.fieldError(url, urlProblem(value) || (duplicate ? 'An endpoint with this URL already exists.' : '')),
-      Portal.fieldError(drawer.body.querySelector('[name="wh-event"]'), events.length ? '' : 'Choose at least one event.'),
+      Portal.fieldError(url, (value.length > MAX_URL ? `Use at most ${MAX_URL} characters.` : '') || urlProblem(value) || (duplicate ? 'An endpoint with this URL already exists.' : '')),
+      Portal.fieldError(box.querySelector('[name="wh-all"]'), events.length ? '' : 'Choose at least one event, or a preset.'),
     ];
     if (checks.includes(false)) { drawer.body.querySelector('[aria-invalid="true"]')?.focus(); return; }
     if (endpoint) {
-      Object.assign(endpoint, { url: value, description: description.value.trim(), events });
+      const wasDisabled = endpoint.status === 'disabled';
+      const dropped = !enabled && !wasDisabled ? endpoint.deliveries.filter((d) => d.status === 'retrying').length : 0;
+      if (!enabled) endpoint.deliveries = endpoint.deliveries.filter((d) => d.status !== 'retrying');
+      Object.assign(endpoint, { url: value, description: description.value.trim(), events, status: enabled ? (wasDisabled ? 'active' : endpoint.status) : 'disabled' });
       drawer.close();
       refresh();
-      Portal.toast('Endpoint updated');
+      Portal.toast(dropped ? `Endpoint disabled. ${dropped} waiting ${dropped === 1 ? 'delivery was' : 'deliveries were'} dropped.` : 'Endpoint updated');
       return;
     }
-    const created = { id: `we_${randomString(14, '0123456789abcdef')}`, url: value, description: description.value.trim(), events, status: 'active', created: at(), secret: newSecret(), deliveries: [] };
+    const created = { id: `we_${randomString(14, '0123456789abcdef')}`, url: value, description: description.value.trim(), events, status: enabled ? 'active' : 'disabled', created: at(), secret: newSecret(), deliveries: [] };
     endpoints.push(created);
     refresh();
     showNewSecret(drawer, created);
@@ -273,7 +325,7 @@
         ['Signing secret', el('span', { className: 'secret-row' }, [secretText, el('span', { className: 'secret-row__actions' }, [reveal, rotate])])],
       ]),
       el('section', { className: 'drawer__section' }, [
-        el('h3', { className: 'drawer__section-title', text: `Events (${endpoint.events.length})` }),
+        el('h3', { className: 'drawer__section-title', text: `Events (${Portal.data.expandWebhookEvents(endpoint.events).length} types)` }),
         el('div', { className: 'chips' }, endpoint.events.map((e) => el('span', { className: 'chip chip--mono', text: e }))),
       ]),
       el('p', { className: 'note' }, [iconEl('info'), el('span', { text: `Retry policy: up to ${MAX_ATTEMPTS} attempts with backoff, then dead-lettered. You can retry dead-lettered deliveries by hand.` })]),
@@ -316,7 +368,7 @@
   function renderDeliveries(ctx) {
     const { endpoint } = ctx;
     const enabled = endpoint.status !== 'disabled';
-    const select = el('select', { className: 'select select--sm', attrs: { id: 'wh-test-event', 'aria-label': 'Event type for the test', disabled: !enabled } }, endpoint.events.map((e) => el('option', { text: e, attrs: { value: e } })));
+    const select = el('select', { className: 'select select--sm', attrs: { id: 'wh-test-event', 'aria-label': 'Event type for the test', disabled: !enabled } }, Portal.data.expandWebhookEvents(endpoint.events).map((e) => el('option', { text: e, attrs: { value: e } })));
     const send = btn('Send test event', { size: 'sm', iconName: 'send', attrs: { disabled: !enabled }, onClick: () => sendTest(ctx, select.value) });
     const list = [...endpoint.deliveries].sort((a, b) => b.time.localeCompare(a.time));
     ctx.deliveries.replaceChildren(
@@ -403,4 +455,51 @@
     { label: 'Add webhook endpoint', hint: 'Webhooks', run: () => { if (endpoints.length < MAX_ENDPOINTS) openForm(); } },
     ...endpoints.map((e) => ({ label: e.url, hint: e.description, run: () => openDetail(e) })),
   ];
+
+  /* Delivery queue (round 12): every delivery across endpoints, newest first. ------------------ */
+  const queueFilter = { status: '', endpoint: '' };
+  const shortId = (id) => `${id.slice(0, 11)}…`;
+  function nextOrDelivered(d) {
+    if (d.status === 'delivered') return el('span', { className: 'u-muted', text: fmt.dateTime(d.time) });
+    if (d.status === 'dead') return el('span', { className: 'u-muted', text: 'Halted' });
+    return el('span', { text: `Next try ${fmt.time(new Date(new Date(d.time).getTime() + 30 * 60000).toISOString())}` });
+  }
+  const queueTable = Portal.dataTable($('[data-queue]'), {
+    pageSize: 10,
+    rowLabel: (r) => `delivery ${r.d.id}`,
+    onRowClick: (r) => openDetail(r.endpoint, { tab: 'deliveries' }),
+    empty: { icon: 'webhook', title: 'Nothing in the queue', text: 'Try another status or clear the endpoint ID.' },
+    columns: [
+      { label: 'Delivery ID', filter: { type: 'text', value: (r) => r.d.id, placeholder: 'dl_…' }, render: (r) => el('span', { className: 'u-mono', text: shortId(r.d.id), attrs: { title: r.d.id } }) },
+      { label: 'Event type', filter: { type: 'options', value: (r) => r.d.event, label: String }, render: (r) => el('span', { className: 'u-mono', text: r.d.event }) },
+      { label: 'Endpoint', render: (r) => el('span', { className: 'u-mono u-muted', text: shortId(r.endpoint.id), attrs: { title: `${r.endpoint.id} · ${r.endpoint.url}` } }) },
+      { label: 'Status', render: (r) => (r.d.status === 'dead' ? Portal.badge('dead', 'Dead letter') : Portal.badge(r.d.status)) },
+      { label: 'Attempts', num: true, sort: (r) => r.d.attempts, render: (r) => el('span', { className: 'u-num', text: `${r.d.attempts} / ${MAX_ATTEMPTS}` }) },
+      { label: 'Next / delivered at', filter: { type: 'date', value: (r) => r.d.time }, render: (r) => nextOrDelivered(r.d) },
+      { label: 'Last response', render: (r) => el('span', { className: `u-mono ${r.d.code < 300 ? 'wh-code--ok' : 'wh-code--bad'}`, text: `HTTP ${r.d.code}` }) },
+      { label: 'Action', className: 'cell-actions', render: (r) => (r.d.status === 'dead' ? btn('Retry delivery', { size: 'sm', iconName: 'rotate', onClick: (ev) => { ev.stopPropagation(); retryFromQueue(r); } }) : null) },
+    ],
+  });
+
+  function queueRows() {
+    const q = queueFilter.endpoint.trim().toLowerCase();
+    return endpoints.flatMap((endpoint) => endpoint.deliveries.map((d) => ({ id: d.id, d, endpoint })))
+      .filter((r) => (!queueFilter.status || r.d.status === queueFilter.status) && (!q || r.endpoint.id.toLowerCase().includes(q)))
+      .sort((a, b) => b.d.time.localeCompare(a.d.time));
+  }
+  function renderQueue() { queueTable.setRows(queueRows()); }
+
+  async function retryFromQueue(r) {
+    if (r.endpoint.status === 'disabled') { Portal.toast('Enable the endpoint first', { icon: 'alert' }); return; }
+    await Portal.request(null, { delay: 500 });
+    Object.assign(r.d, { status: 'delivered', code: 200, duration: 142, time: at(), attempts: r.d.attempts });
+    renderQueue();
+    refresh();
+    Portal.toast('Delivery retried: HTTP 200');
+  }
+
+  document.querySelector('[data-queue-filter="status"]').addEventListener('change', (e) => { queueFilter.status = e.target.value; renderQueue(); });
+  document.querySelector('[data-queue-filter="endpoint"]').addEventListener('input', (e) => { queueFilter.endpoint = e.target.value; renderQueue(); });
+  document.querySelector('[data-queue-refresh]').addEventListener('click', () => Portal.lazy.reload('queue'));
+  Portal.lazy.register('queue', { fetch: () => Portal.request(endpoints), render: renderQueue });
 })();

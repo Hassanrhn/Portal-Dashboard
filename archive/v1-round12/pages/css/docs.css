@@ -1,0 +1,48 @@
+/* Docs page (API guide): sections, go-live checklist, API explorer. The reader layout and TOC are in doc-reader.css. Tokens only. */
+.docs__section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); scroll-margin-top: var(--space-24); }
+.docs__section p { line-height: var(--type-body-leading); }
+.docs__section code { padding: 0 var(--space-4); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-4); background: var(--bg-sidebar); font-family: var(--type-family-mono); font-size: var(--font-size-12); overflow-wrap: anywhere; }
+.docs__list { display: grid; gap: var(--space-6); margin: 0; padding-left: var(--space-20); }
+.docs__link { color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
+.docs__tabs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.docs__body { min-height: calc(var(--size-256) * 0.9); }
+.docs__response-meta { align-items: center; flex-wrap: wrap; margin-bottom: var(--space-8); }
+
+/* Go-live checklist */
+.checklist__head { display: grid; gap: var(--space-10); }
+.checklist { list-style: none; margin: 0; padding: 0; border-top: var(--border-width) solid var(--card-border); }
+.checklist__item { display: grid; grid-template-columns: var(--size-24) minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); padding: var(--space-16) var(--card-pad); border-top: var(--border-width) solid var(--border-subtle); }
+.checklist__item:first-child { border-top: 0; }
+.checklist__mark { display: grid; place-items: center; width: var(--size-24); height: var(--size-24); border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-full); color: var(--text-secondary); font-size: var(--font-size-12); font-variant-numeric: tabular-nums; }
+.checklist__mark svg { width: var(--space-12); height: var(--space-12); }
+.checklist__item.is-done .checklist__mark { border-color: var(--status-success-icon); background: var(--status-success-bg); color: var(--status-success-fg); }
+.checklist__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); }
+.checklist__main { display: grid; gap: var(--space-2); min-width: 0; }
+.checklist__actions { display: flex; align-items: center; gap: var(--space-8); }
+
+@media (max-width: 1100px) {
+  .docs__section { scroll-margin-top: calc(var(--space-64) + var(--space-8)); }
+}
+@media (max-width: 860px) {
+  .docs__section { scroll-margin-top: calc(var(--space-64) * 2); }
+}
+@media (max-width: 600px) {
+  .checklist__item { grid-template-columns: var(--size-24) minmax(0, 1fr); }
+  .checklist__actions { grid-column: 2; flex-wrap: wrap; }
+}
+.docs .kv .u-mono { min-width: 0; overflow-wrap: anywhere; }
+
+/* Round 12: guide links, offering anatomy, sub-headings, comparison tables */
+.docs__guides { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-bottom: var(--space-24); }
+.docs__guide { height: 28px; padding: 0 var(--space-12); font-size: var(--font-size-13); color: var(--text-secondary); text-decoration: none; }
+.docs__guide:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.docs__guide.is-current { border-color: var(--accent-solid); background: var(--accent-subtle); color: var(--accent-text); }
+.docs__sub { margin-top: var(--space-8); font-size: var(--font-size-14); font-weight: var(--font-weight-semibold); }
+.docs__anatomy { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4) var(--space-8); padding: var(--space-12) var(--space-16); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); background: var(--bg-inset); }
+.docs__anatomy > span { display: grid; gap: 2px; }
+.docs__anatomy b { font-size: var(--font-size-13); font-weight: var(--font-weight-medium); }
+.docs__anatomy small { color: var(--text-secondary); font-size: var(--font-size-12); }
+.docs__compare tbody th { background: transparent; color: var(--text-secondary); font-size: var(--font-size-13); font-weight: var(--font-weight-regular); text-align: left; text-transform: none; letter-spacing: 0; white-space: nowrap; }
+.docs__section .table td, .docs__compare tbody th { vertical-align: top; }
+.docs__section .table td { white-space: normal; }
+.docs__section .table .u-mono { overflow-wrap: anywhere; }

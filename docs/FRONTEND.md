@@ -28,6 +28,8 @@ Related: [how we designed Portal](DESIGN-PROCESS.md) and the [API specification]
    - [One-time passcodes](#812-one-time-passcodes)
    - [Documentation pages and flow diagrams](#813-documentation-pages-and-flow-diagrams)
    - [Overview cardholder cards](#814-overview-cardholder-cards)
+   - [Round 12 additions](#815-round-12-additions)
+   - [Portal v2 changes](#816-portal-v2-changes)
 9. [Responsive rules](#9-responsive-rules)
 10. [Accessibility checklist](#10-accessibility-checklist)
 11. [Security rules](#11-security-rules)
@@ -124,7 +126,7 @@ design-system/
     preview-patterns.js       Forms, destructive actions, unsaved changes, responsive
     preview.js, preview.css   Site shell, routing (#button) and preview-only styles
 pages/
-  <page>.html                 One file per screen (16 dashboard pages plus login.html)
+  <page>.html                 One file per screen (18 dashboard pages plus login.html)
   notifications.html          Full notifications list
   css/<page>.css              Optional page-only styles (tokens only)
   js/layout.js                Sidebar, app bar, Test strip, phone tab bar, palette markup. NAV lives here
@@ -136,12 +138,16 @@ pages/
   js/data/*.js                Sample data per domain
   js/overview-data.js         Sample data for Overview (merges into Portal.data, does not replace it)
   js/overview-cards.js        Overview → Cardholder cards panel: search, ← →, flip, Copy, Freeze, eye
+  js/payment-links.js         Payments → Payment links (round 12); data in js/data/payment-links.js
+  js/checkout-design.js       Payments → Checkout design (round 12); data in js/data/checkout.js
   assets/avatars/             Sample avatar SVGs (see LICENSE.md there)
   login.html                  Original sign-in prototype (v0.14). Do not restyle
 tools/
   check-page.js               Screenshot plus console and CSP error check
   check-overflow.js           Finds horizontal overflow at phone width on every dashboard page
 archive/v0/                   v0.1 tokens and the first prototype, for reference only
+archive/v1-round11/           Frozen export of the round 11 version. Do not edit
+archive/v1-round12/           Frozen export of the round 12 version. Do not edit
 ```
 
 ## 3. Design tokens
@@ -361,6 +367,7 @@ const row = Portal.el('li', { className: 'rows__item' }, [
 | `Portal.dialog.open(dialog)` / `.close(dialog)` | Same, in code |
 | `[data-progress="0-100"]` | Progress fill and level (`ok`, `warning` at 75%, `danger` at 90%) |
 | `Portal.animateSwap(node)` | A short fade-and-rise (`.is-swapping`) for content replaced in place |
+| `Portal.chipList(items, { max, mono, title })` | v2. One-line chip list: the first `max` items as chips, then a `+n` button. Hover, focus or click opens a small list of the rest (`.chip-pop`, in the top layer); Esc, scroll or a click elsewhere closes it, and clicks never reach the row. Items are strings or `{ text, title }`. Used for issuer currencies and events, webhook events, key scopes and allowed offerings |
 | `Portal.showOnTop(node)` | Appends a floating layer to `<body>` and shows it as a `popover`, so it sits in the top layer above open dialogs and drawers. Used by dropdown lists, menus, column-filter popovers and the notifications panel |
 | `Portal.optionIcon(option)` | The icon for an `<option>`: a flag for USD, AED, EUR, GBP, SAR; the USDT or USDC mark; Visa or Mastercard for issuers (Axys, Hypercard, Interlace); line icons for routes, methods, networks, support topics, roles and report types. `data-icon="name"` or `data-flag="AE"` override it |
 | `Portal.initComponents(scope)` | Initialise the above inside new markup |
@@ -819,6 +826,61 @@ The icon buttons on the card are borderless (no border, no fill), `--color-neutr
 - Cardholder changes are announced in a polite live region ("Ethan Wright, card ending 8943, 15 of 21").
 - `prefers-reduced-motion` turns the flip into an instant swap.
 
+### 8.15 Round 12 additions
+
+Round 12 added what the December 2026 screenshots of the live portal show (`Last version design/2026-12-update/`). Everything is built with the existing components; the new page styles use tokens only.
+
+**Checkout design** (`checkout-design.html`, `js/checkout-design.js`, `css/checkout-design.css`, data `js/data/checkout.js`).
+- First card: the platform flags (`features`) as read-only badges and an on-ramp sessions `dataTable` in the lazy section `onramp`.
+- `.cd-layout` is a two-column grid (form, then a sticky preview); it stacks at 1100px.
+- The form: theme tiles `.cd-theme` (buttons with `aria-pressed`), corners as `.radio-cards`, brand (display name ≤ 60, `<input type="color">` + hex field + `.cd-swatch` buttons, logo none / upload / link), card payment page radio cards, support and terms links.
+- The preview `.ckp` is repainted by `paint()` on every input: colours and radius go through `style.setProperty` on custom properties (CSP allows it), never inline `style` attributes.
+- Uploads are read with `FileReader` as a data URL (PNG, JPEG, WebP, ≤ 24 KB) and shown with an `<img>`; the CSP allows `data:` images. A linked https logo cannot load under `img-src 'self' data:`, so the preview shows the initial and a note.
+- `Portal.trackDirty(form, saveBar, { onSave })` drives the save bar (Reset, Save design). `onSave` validates the hex colour and https links with `Portal.fieldError` and returns false to keep the bar.
+
+**Payment links** (`payment-links.html`, `js/payment-links.js`, `css/payment-links.css`, data `js/data/payment-links.js`).
+- New link form: the currency select rebuilds the "Way of paying" options from `paymentLinkWays`; "The customer types it" disables the amount field.
+- Make link validates, prepends the link, and opens a `Portal.confirm` ("Your link is ready") whose confirm button copies the URL.
+- The list is a grid of `.pl-row` (columns `minmax(0,1fr) 170px 120px 380px`; two rows at 1240px; one column at 860px) filtered by a segmented control (Active, Switched off, All).
+- Payments expands a `dataTable` of the link's checkouts; each Transaction link goes to `transactions.html?q=<requestId>&range=0&open=<requestId>`.
+- Switch off uses a danger `Portal.confirm`; Switch on does not ask.
+
+**Transactions drawer.** `completedAt(p)` adds a Completed or Closed row. `linkSection(p)` adds "Payment link & customer" when `Portal.data.paymentLinkFor(p.id)` finds a link (customer, email, opened, amount, try, a `.drawer__rule`, link title and status, created, amount on the link, way of paying, usage, URL with copy, Open payment links). `?open=<requestId>` opens the drawer after the first render.
+
+**Overview promo.** `.ov-promo` "Make the checkout yours" with Customize design. The dismiss button stores `portal.promo.checkout=hidden` in `localStorage` inside try/catch; with no storage it just hides for the visit.
+
+**Webhooks.**
+- `Portal.data.webhookEvents` is keyed by object: `{ payment: { area, types: [...] }, card: { ..., sensitive: ['card.otp_code'] }, ... }`. `Portal.data.expandWebhookEvents(list)` expands `*` and `object.*` for display.
+- The endpoint form: URL (≤ 500), description (≤ 100, blank clears), Enabled / Disabled radio, presets (All events, Payments only, Cards only, Clear), an "Everything `*`" checkbox, and per-object groups with an `object.*` box. `syncEvents()` disables and ticks the boxes a wildcard covers; `readEvents()` stores the smallest list (`*`, then `object.*`, then single types). `card.otp_code` has an OTP badge.
+- Event chips show `*` as "All events".
+- Delivery queue: lazy section `queue`, a `dataTable` over every endpoint's deliveries with a status filter, an endpoint ID search, Refresh queue, attempts "n / 5", next try or delivered time, last HTTP code (`.wh-code--ok`/`--bad`) and Retry delivery on dead letters. `refresh()` re-renders it.
+
+**API keys.**
+- Scopes include Widget; the label allows 100 characters.
+- `offeringPicker(selected, prefix)` returns `{ node, read, validate }`: an Unlimited checkbox, then one group per provider with "(all offerings)" (`PROVIDER.*`) and each offering. Ticking a provider disables its offerings. `read()` returns `[]` for Unlimited.
+- The create drawer and the row menu's "Edit allowed offerings" dialog (`dialog--wide`) both use it. The table's Allowed offerings column shows an Unlimited chip or the first entry plus "+n".
+
+**Docs.** Guide chips (`.docs__guides`), the ForumPay guide sections and the samples in `SAMPLES` (quote, optionA, optionAnext, optionB, optionBnext, read, payout, widget). "Copy as Markdown" (`[data-copy-markdown]`) walks the guide with `toMarkdown()` (headings, paragraphs, lists, tables, code) and copies it with `Portal.copyText`.
+
+**Design system changes.**
+- `dialog.css`: an open dialog is a flex column; head and foot do not shrink; the body scrolls (`flex: 1 1 auto; min-height: 0`). Tall dialogs no longer hide their footer.
+- `drawer.css`: `.drawer__rule`, a divider between groups in a drawer section.
+- `descriptions.css`: `.note--warning`, the warning colour variant of `.note`.
+
+### 8.16 Portal v2 changes
+
+Round 12 is frozen in `archive/v1-round12/`. v2 changes:
+
+- **Badges** (`badge.css`): same tinted fill and colours as before; the `::before` dot and its pulse are removed, so a badge is text only. Chips are unchanged.
+- **Amount hero** (`descriptions.css`): `.amount-hero > .badge { margin-left: auto }` puts the status at the right edge in every drawer that has one.
+- **Confirm pop-up** (`drawer.css`): `.confirm__details` is a single `minmax(0, 1fr)` column and `dd` wraps (`overflow-wrap: anywhere`).
+- **Chip lists**: `Portal.chipList()` (5.2) with `.chips--line`, `.chip--more` and `.chip-pop`. Chips in a line are capped at 200px with an ellipsis.
+- **Payment links**: `readyDialog(link)` replaces the confirm. Rows `.pl-ready__row` (label, value, `copy__btn`), footer Copy all and Done.
+- **Checkout** (`checkout-design.*`): the label is "Checkout". The form is one card of `.cd-step` rows (180px label column, controls). Theme tiles `.cd-theme__swatch` with `.cd-theme__mini` and `.cd-theme__check`; corners `.cd-corner` (name and description on top, `.cd-corner__demo--{rounded,soft,sharp}` at the bottom of the box); card pages are one column. The preview is `.cd-stage` → `.cd-browser` → `.ckp`, then `.cd-applied` chips; the badge shows "Not saved yet" in warning colour while dirty. The developer snippet is `<details class="cd-dev">`.
+- **Issuers**: `.issuer__lead` truncates the program, `.issuer__stats` has a bottom divider, chips use `chipList` (3 currencies, 1 event).
+- **API keys**: `offeringPicker()` now returns the v2 picker: `.radio-cards` for Unlimited / Only the ones I choose, a search field, `.og` sections with an `.og__all` switch, a count, `.check.og__item` rows and `.og-summary`. Turning a provider's switch on ticks its offerings and remembers what was ticked before. `editOfferings()` opens `Portal.drawer`.
+- **Webhooks**: the Events column is `chipList(events, { max: 1 })`; `*` is one chip "All events *".
+
 ## 9. Responsive rules
 
 | Breakpoint | Changes |
@@ -1026,6 +1088,7 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 - The sign-in page (`login.html`) is the original v0.14 design. It does not use the design system and keeps its own inline script and styles, so it does not follow the CSP rules above; it needs its own pass before production.
 - No automated tests beyond the screenshot and overflow scripts.
 - Leftovers from the stacked-table layout, safe to remove: `labelTables()` in `components.js` still writes `data-label` on cells, and `dataTable` still builds the hidden "Filter columns" button and sheet (`column-filter__sheet-btn`, `openFilterSheet`). `app-shell.css` also keeps unused `.workspace` and `.sidebar__row` rules.
+- Payment links, checkout design and the delivery queue are in-memory: a saved design, a new link or a retried delivery is lost on reload. Linked https logos are not previewed (CSP).
 - Only tested in recent Chromium; Safari and Firefox need a pass (especially `<dialog>`, backdrop blur and clipboard).
 
 ## 17. Changelog
@@ -1043,3 +1106,5 @@ If avatars or statement PDFs are served from another host, add it to `img-src` o
 | 9 | Dropdowns under their field on phones; tab indicator fix; no orange in phone menus; bell hover; leave guard; OTP. |
 | 10 | Page skeleton until the shell mounts (no squeezed-text flash); Digital Assets Center one-line text wordmark with "Niwan · Partner ID #126751" in the sidebar; active phone tab without a background pill; smaller wordmark on phones. |
 | 10.1 | Overview cardholder cards panel beside the volume chart (`overview-cards.js`): search with ↑ ↓ Enter Esc and `/`, ← → between cardholders, Copy and Freeze on the card, the eye under Freeze, flip for number, expiry and CVV; `overview-data.js` merges into `Portal.data`. |
+| 12 | Round 11 frozen in `archive/v1-round11/`. Gap fill from the December 2026 live portal: Checkout design and Payment links pages, Payment link & customer and completed time on the receipt (`?open=`), Overview checkout promo, webhook status, presets, `*` / `object.*` wildcards and the delivery queue, Widget scope and the offering picker with Edit allowed offerings, the ForumPay guide with Copy as Markdown. DS: dialog flex column, `.drawer__rule`, `.note--warning`. |
+| v2 | Round 12 frozen in `archive/v1-round12/`. Badges without the dot (fill unchanged), status at the right of the amount, `Portal.chipList` with "+n" pop-ups (issuers, webhooks, keys), the link-ready pop-up with copy per row, Copy all and Done, "Checkout" label and the redesigned Checkout page, allowed offerings in a side panel with search and provider switches, confirm details wrap. |
