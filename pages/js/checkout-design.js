@@ -75,8 +75,8 @@
   // Corners: each option shows a field and a Pay button drawn with that radius
   $('[data-corners]').replaceChildren(...C.CORNERS.map((c) => el('label', { className: 'cd-corner' }, [
     el('input', { attrs: { type: 'radio', name: 'corners', value: c.id, checked: c.id === C.design.corners } }),
-    el('span', { className: `cd-corner__demo cd-corner__demo--${c.id}`, attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'cd-corner__field' }), el('span', { className: 'cd-corner__btn', text: 'Pay' })]),
     el('span', { className: 'cd-corner__text' }, [el('b', { text: c.label }), el('span', { className: 't-meta', text: c.desc })]),
+    el('span', { className: `cd-corner__demo cd-corner__demo--${c.id}`, attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'cd-corner__field' }), el('span', { className: 'cd-corner__btn', text: 'Pay' })]),
   ])));
   $('[data-card-pages]').replaceChildren(...C.CARD_PAGES.map((p) => radioCard('cardPage', p.id, p.label, p.desc, p.id === C.design.cardPage)));
 

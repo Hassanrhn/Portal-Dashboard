@@ -81,7 +81,7 @@ title: Design process timeline
 | 18 | Feedback round 11 | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
 | 19 | Export of round 11 | The whole prototype (pages, design system, docs) copied unchanged to `archive/v1-round11/` |
 | 20 | Round 12: gap fill from the live portal | 30 December screenshots compared with the prototype; every missing feature, text and pop-up added in the design system: Checkout design, Payment links, payment link on the receipt, webhook wildcards and delivery queue, allowed offerings and Widget scope on keys, the ForumPay guide. Frozen in `archive/v1-round12/` |
-| 21 | Portal v2 (current) | Review of round 12: outlined badges, status on the right of the amount, copy on every row of the link pop-up, "Checkout" in the sidebar, a cleaner Checkout page, "+n" chip lists, allowed offerings in a side panel |
+| 21 | Portal v2 (current) | Review of round 12: badges without the dot, status on the right of the amount, copy on every row of the link pop-up, "Checkout" in the sidebar, a cleaner Checkout page, "+n" chip lists, allowed offerings in a side panel |
 
 ## 4. Baseline: the old portal
 
@@ -367,11 +367,11 @@ Round 12 is frozen in `archive/v1-round12/`. The review of its screenshots asked
 
 | Feedback | v2 decision |
 | --- | --- |
-| Badges with a coloured fill are too heavy | Every status badge is now outlined with a dashed line in its status colour, text only: no fill and no dot. Chips (currencies, events, scopes, offerings) get the same dashed outline. Filter chips keep a solid line because they can be removed |
+| Remove the dot from the badges | Badges keep their tinted fill and colours; only the dot (and its pulse on Pending) is gone, so a badge holds just its text. A first try with dashed outlines was rolled back: the badge design stays as it was |
 | "Paid" should sit at the right, level with the amount | `.amount-hero > .badge` sits at the right edge in every drawer that opens with an amount: payments, payouts, refunds, card orders, settlements, the payout review and the create-payment summary |
 | "Your link is ready": add Done and copy on every item | A dedicated pop-up: Title, Amount and Link each have their own copy button; the link stays on one line with an ellipsis. Footer: Copy all (title, amount and link as text) and Done (primary). Long values in every other confirm pop-up now wrap instead of spilling out |
 | "Checkout design" is too long in the sidebar | Renamed to **Checkout** in the sidebar, breadcrumb, page title, hub and links. The file stays `checkout-design.html` so old links keep working |
-| The Checkout form should be cleaner and more creative | One "Look and feel" card with five numbered steps (theme, corners, brand, card page, links), label on the left and controls on the right. Theme tiles draw a tiny checkout inside each gradient; corner options draw a field and a Pay button with that radius. The preview sits in a browser window on a dotted canvas, with chips for the applied choices. The server snippet is a collapsed "Open a checkout from your server" section |
+| The Checkout form should be cleaner and more creative | One "Look and feel" card with five numbered steps (theme, corners, brand, card page, links), label on the left and controls on the right. Theme tiles draw a tiny checkout inside each gradient; corner options show their name on top and a field and a Pay button with that radius at the bottom of the box. The preview sits in a browser window on a dotted canvas, with chips for the applied choices. The server snippet is a collapsed "Open a checkout from your server" section |
 | Issuer cards: spacing, and too many chips | The issuer header keeps one line (the program name truncates, full name on hover), the stats sit above a divider, and sections have even spacing. Currencies show three and events one, then a "+n" chip; hovering, focusing or clicking it opens the rest |
 | Edit allowed offerings is not right as a pop-up | It opens in the right-hand side panel, like Create key. Two choices first (Unlimited, or only the ones I choose), then search and one section per provider with an "All, incl. new ones" switch, a live "n of m" count and a summary line |
 | Webhook events column: too many chips | One event, then "+n" with the rest in a small list. `*` shows as one chip, "All events *" |
@@ -406,7 +406,7 @@ Round 12 is frozen in `archive/v1-round12/`. The review of its screenshots asked
 | **Ask before leaving unsaved changes** | Silently discard; autosave | Settings changes are deliberate; a pop-up offers Save and leave, Leave without saving or Stay |
 | **Cardholder cards beside the chart on Overview** | A separate Cards page only; a table of cards on Overview | Support usually needs one cardholder's card quickly. Search and ← → reach it in seconds, and the card shows what the cardholder sees |
 | **Full card number only on request, for 30 seconds** | Always visible; never visible | Lets support help a cardholder while keeping card data out of sight, storage and logs. Every view and copy is audited, and only Admins have `cards:reveal` (proposal) |
-| **Outlined, text-only badges** (v2) | Filled badges with a dot | Calmer tables; colour and the word still carry the status; the dashed line keeps badges apart from buttons and chips with solid borders |
+| **Badges without a dot** (v2) | Filled badges with a dot | The fill and the word already carry the status; the dot added noise in dense tables |
 | **"+n" chip lists** (v2) | Wrapping every chip | Rows keep one height and cards keep their layout however many events, currencies or offerings there are; the rest is one hover or tap away |
 | **Checkout design as its own page with a live preview** (round 12) | A tab in Settings | It is a brand task with many visual choices; a side-by-side preview shows the effect of each one before anything is saved |
 | **Payment links under Payments** (round 12) | Under Developers; inside Transactions | Links need no integration, so non-developers use them; their payments also appear in Transactions and webhooks |

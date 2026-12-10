@@ -54,7 +54,7 @@ archive/v0/                 previous overview prototype and v0.1 tokens, for ref
 | Button: primary (graphite), header action (orange, inside `.page__actions`), neutral (graphite, Create payment), secondary, ghost, danger. 4px lip, 12px radius, weight 700 | `button.css` | `Portal.btn()` |
 | Input, select with option icons (top layer), checkbox, radio cards | `input.css`, `form-controls.css` | `Portal.enhanceSelects()`, `Portal.optionIcon()` |
 | Switch, theme switch (review hub), segmented, tabs | `switch.css`, `segmented.css`, `tabs.css` | `[data-switch]`, `[data-segmented]`, `[data-tabs]` |
-| Badge (v2: dashed outline in the status colour, text only), chip (dashed outline), one-line chip list with a "+n" pop-up, avatar | `badge.css`, `descriptions.css`, `avatar.css` | `Portal.badge()`, `Portal.chipList()`, `Portal.avatar()` |
+| Badge (tinted fill, text only: no dot since v2), chip, one-line chip list with a "+n" pop-up, avatar | `badge.css`, `descriptions.css`, `avatar.css` | `Portal.badge()`, `Portal.chipList()`, `Portal.avatar()` |
 | Card, KPI strip, usage meter (green, orange at 75%, red at 90%) | `card.css`, `feedback.css`, `app-shell.css` | `[data-progress]` |
 | Table with column filters, sort arrows and pagination; scrolls sideways at ≤860px | `table.css`, `column-filter.css`, `toolbar.css` | `Portal.dataTable()` |
 | Copy with check icon and "Copied" bubble | `table.css` | `[data-copy]`, `Portal.copyable()`, `Portal.copyText()` |

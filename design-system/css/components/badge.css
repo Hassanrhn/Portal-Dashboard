@@ -1,22 +1,20 @@
-/* Status badge (v2): outlined with a dashed line, text only, no fill and no dot.
+/* Status badge: tinted fill, text only (v2 removed the dot).
    Always carries a text label — color is never the only signal. */
 .badge {
   display: inline-flex; align-items: center; gap: var(--space-6);
   height: var(--badge-height);
   padding: 0 var(--badge-pad-x);
-  border: var(--border-width) dashed color-mix(in srgb, currentColor 60%, transparent);
   border-radius: var(--badge-radius);
-  background: transparent;
+  background: var(--status-neutral-bg);
   color: var(--status-neutral-fg);
   font-size: var(--badge-font-size);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
-.badge--success { color: var(--status-success-fg); }
-.badge--warning { color: var(--status-warning-fg); }
-.badge--danger  { color: var(--status-danger-fg); }
-.badge--info    { color: var(--status-info-fg); }
-.badge--plain   { color: var(--text-secondary); }
+.badge--success { background: var(--status-success-bg); color: var(--status-success-fg); }
+.badge--warning { background: var(--status-warning-bg); color: var(--status-warning-fg); }
+.badge--danger  { background: var(--status-danger-bg);  color: var(--status-danger-fg); }
+.badge--info    { background: var(--status-info-bg);    color: var(--status-info-fg); }
 
 .kbd {
   display: inline-grid; place-items: center;
