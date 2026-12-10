@@ -2006,13 +2006,13 @@ title: Webhook delivery with retries and dead letter
 | `payout.status_updated` | Payments | A payout changes status (including approval) |
 | `card_order.status_updated` | Cards | A card order changes status |
 | `cardholder.status_updated` | Cards | KYC or cardholder status changes |
-| `partner_balance.updated` | Balances | A balance entry is posted (round 12) |
-| `widget_session.status_updated` | Checkout | A checkout (widget) session changes status (round 12) |
-| `onramp_session.status_updated` | Checkout | An on-ramp session changes status (round 12) |
+| `partner_balance.entry_recorded` | Payments | A balance entry is posted (round 12) |
+| `widget_session.status_updated` | Payments | A checkout (widget) session changes status (round 12) |
+| `onramp_session.status_updated` | Payments | An on-ramp session changes status (round 12) |
 | `card.status_updated` | Cards | A card is frozen, unfrozen, blocked or expires (round 12) |
 | `card.activated` | Cards | A physical card is activated (round 12) |
 | `card.otp_code` | Cards | An issuer one-time passcode for the cardholder. **Sensitive**: carries a code; subscribe only if you forward it to the cardholder (round 12) |
-| `card_transaction.created`, `card_transaction.status_updated` | Cards | A card authorisation or settlement (round 12) |
+| `card_transaction.updated` | Cards | A card authorisation or settlement is created or changes (round 12) |
 | `card_deposit.status_updated` | Cards | A top-up of a card balance (round 12) |
 
 Wildcards: `object.*` subscribes to every type of one object, `*` to everything; both include types added later.
