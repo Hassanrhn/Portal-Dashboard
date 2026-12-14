@@ -1,8 +1,11 @@
 /*
- * Issuers: one card per card issuer (Axys, Hypercard, Interlace) with connection status, program stats,
- * last webhook and subscribed events. Actions: Test connection, View cardholders (cardholders.html?issuer=X)
- * and Disconnect (danger confirm). An issuer whose key lacks the CARDS scope explains why and links to
- * api-keys.html?scope=cards. Below, the two card webhook events with their delivery health.
+ * Issuers: one card per card issuer (providerKey AXYS, HYPERCARD, INTERLACE) with connection status, program stats,
+ * last webhook and the card events. One API key with the CARDS scope reaches every issuer (all or nothing).
+ * Interlace shows its two variants: Merchant of record (INTERLACE, enabled) and Gateway (INTERLACE_GATEWAY, which
+ * answers 400 "Card provider "INTERLACE_GATEWAY" is not enabled" for this partner), with what to expect.
+ * Actions: Test connection, View cardholders (cardholders.html?issuer=X) and Disconnect (danger confirm).
+ * Below, the card webhook events with their delivery health. The issuer list itself is a proposal: the API has no
+ * GET /cards/issuers (see docs/API.md 8.8).
  */
 (function () {
   'use strict';
@@ -13,15 +16,14 @@
   const $ = (s, scope = document) => scope.querySelector(s);
 
   const DAYS_30 = 30 * 86400000;
-  const STATUS_LABEL = { connected: 'Connected', needs_scope: 'Needs Cards scope', disconnected: 'Disconnected' };
-  const SCOPE_ERROR = 'The key authenticates, but the issuer API answered 403 insufficient_scope: CARDS is missing.';
+  const STATUS_LABEL = { connected: 'Connected', disconnected: 'Disconnected' };
+  const flavour = new Map();     // issuer name → chosen providerKey (Interlace: INTERLACE or INTERLACE_GATEWAY)
 
   // Per-issuer UI state that is not part of the issuer record.
   const testResults = new Map(); // name → { ok, time }
 
   /* Issuer cards ------------------------------------------------------------- */
   function statsFor(issuer) {
-    if (issuer.status === 'needs_scope') return null;
     const holders = cardholders.filter((h) => h.issuer === issuer.name);
     return {
       cardholders: holders.length,
@@ -37,17 +39,35 @@
     ]);
   }
 
-  function scopeNote(issuer) {
-    return el('div', { className: 'note issuer__note' }, [
-      el('span', { text: `The API key connected to ${issuer.name} does not have the CARDS scope, so Portal cannot read its cardholders, cards or orders, and no card webhooks are sent. Create a key with the Cards scope, then reconnect.` }),
-      el('a', { className: 'btn btn--primary btn--sm', attrs: { href: 'api-keys.html?scope=cards' } }, [iconEl('key'), 'Create key with Cards scope']),
-    ]);
-  }
+  const variantOf = (issuer) => issuer.variants?.find((v) => v.providerKey === (flavour.get(issuer.name) || issuer.variants[0].providerKey));
 
   function testNote(issuer) {
     const result = testResults.get(issuer.name);
     if (!result || result.ok) return null;
-    return el('div', { className: 'note note--danger', attrs: { role: 'alert' } }, [iconEl('x-circle'), el('span', {}, [el('b', { text: 'Connection test failed. ' }), SCOPE_ERROR])]);
+    return el('div', { className: 'note note--danger', attrs: { role: 'alert' } }, [iconEl('x-circle'), el('span', {}, [el('b', { text: 'Connection test failed. ' }), `400 ${result.error}`])]);
+  }
+
+  /** Interlace: Merchant of record vs Gateway, and what to expect. */
+  function variantsBlock(issuer) {
+    const current = variantOf(issuer);
+    const toggle = el('div', { className: 'segmented segmented--sm', attrs: { role: 'radiogroup', 'aria-label': `${issuer.name} variant`, 'data-segmented': '' } },
+      issuer.variants.map((v) => el('button', { className: 'segmented__option', text: v.label, attrs: { type: 'button', role: 'radio', 'aria-checked': String(v === current), 'data-value': v.providerKey } })));
+    toggle.addEventListener('segmented:change', (e) => { flavour.set(issuer.name, e.detail.value); testResults.delete(issuer.name); renderIssuers(); });
+    return el('div', { className: 'issuer__meta' }, [
+      el('span', { className: 'issuer__meta-label', text: 'Variant' }),
+      toggle,
+      el('span', { className: 'issuer__variant' }, [el('span', { className: 'u-mono', text: current.providerKey }), Portal.badge(current.enabled ? 'connected' : 'disabled', current.enabled ? 'Enabled' : 'Not enabled for your account')]),
+      current.enabled ? null : el('p', { className: 't-meta', text: `Every call with this provider key answers 400: ${current.error}. Ask us to enable it.` }),
+      el('div', { className: 'note issuer__note' }, [el('b', { text: 'What to expect with Interlace' }), el('ul', { className: 'issuer__list' }, [
+        el('li', { text: 'Paid only in USDT on TRON or BNB Smart Chain (BSC), and priced to the cent.' }),
+        el('li', { text: 'Interlace checks the person from an identity document, sent again on every attempt.' }),
+        el('li', { text: 'First name, a space and last name may be at most 23 characters together.' }),
+        el('li', { text: 'Cards print the cardholder’s own name and have no PIN.' }),
+        el('li', { text: current.providerKey === 'INTERLACE_GATEWAY'
+          ? 'Gateway: every paid order waits for our team to fund the card account by hand — “Paid — our team is funding the card”.'
+          : 'Merchant of record: the decision usually arrives within minutes, and paid orders are carried out by the platform.' }),
+      ])]),
+    ]);
   }
 
   function lastWebhook(issuer) {
@@ -67,20 +87,19 @@
       el('div', { className: 'issuer__meta' }, [
         el('span', { className: 'issuer__meta-label', text: 'Currencies' }),
         Portal.chipList(issuer.currencies, { max: 3, title: 'Currencies' }),
+        el('span', { className: 't-meta', text: `Products in USD; orders paid in USDT on ${issuer.networks.join(' or ')}.` }),
       ]),
+      issuer.variants ? variantsBlock(issuer) : null,
       el('div', { className: 'issuer__meta' }, [
         el('span', { className: 'issuer__meta-label', text: 'Last webhook received' }),
         el('span', { text: lastWebhook(issuer) }),
       ]),
       el('div', { className: 'issuer__meta' }, [
-        el('span', { className: 'issuer__meta-label', text: 'Subscribed events' }),
-        issuer.events.length
-          ? Portal.chipList(issuer.events, { max: 1, mono: true, title: 'Subscribed events' })
-          : el('span', { className: 'u-muted', text: 'None until the key has the CARDS scope' }),
+        el('span', { className: 'issuer__meta-label', text: 'Card events' }),
+        Portal.chipList(issuer.events, { max: 1, mono: true, title: 'Card events' }),
       ]),
       result?.ok ? el('div', { className: 'note note--success' }, [iconEl('check-circle'), el('span', { text: `Connection OK · checked ${fmt.time(result.time)} UTC` })]) : null,
       testNote(issuer),
-      issuer.status === 'needs_scope' ? scopeNote(issuer) : null,
       issuer.status === 'disconnected' ? el('div', { className: 'note note--danger' }, [iconEl('power'), el('span', { text: 'Disconnected. Existing cards keep working at the issuer, but Portal no longer receives updates.' })]) : null,
     ]);
 
@@ -97,7 +116,7 @@
           Portal.data.cards.issuerMark(issuer.name, { size: 'lg' }),
           el('div', {}, [
             el('h2', { className: 'card__title', text: issuer.name, attrs: { id: `issuer-${issuer.name}` } }),
-            el('p', { className: 'issuer__program', text: issuer.program, attrs: { title: issuer.program } }),
+            el('p', { className: 'issuer__program', text: `${issuer.program} · ${issuer.providerKey}`, attrs: { title: issuer.program } }),
           ]),
         ]),
         el('div', { className: 'issuer__head-meta' }, [Portal.badge(issuer.status, STATUS_LABEL[issuer.status]), issuerMenu(issuer)]),
@@ -117,6 +136,7 @@
 
   function renderIssuers() {
     $('[data-issuers]').replaceChildren(...issuers.map(issuerCard));
+    Portal.initComponents?.($('[data-issuers]'));
   }
 
   Portal.lazy.register('issuers', { fetch: () => Portal.request(issuers), render: renderIssuers });
@@ -126,11 +146,12 @@
     button.setAttribute('aria-busy', 'true');
     await Portal.request(null, { delay: 900 });
     button.removeAttribute('aria-busy');
-    const ok = issuer.status === 'connected';
-    testResults.set(issuer.name, { ok, time: new Date(NOW).toISOString() });
+    const variant = issuer.variants ? variantOf(issuer) : null;
+    const ok = issuer.status === 'connected' && (!variant || variant.enabled);
+    testResults.set(issuer.name, { ok, time: new Date(NOW).toISOString(), error: variant?.error });
     renderIssuers();
     if (ok) Portal.toast(`${issuer.name} connection OK`);
-    else Portal.toast(`${issuer.name} test failed: missing CARDS scope`, { icon: 'alert' });
+    else Portal.toast(`${issuer.name} test failed: ${variant?.label || ''} is not enabled`, { icon: 'alert' });
   }
 
   async function disconnect(issuer) {

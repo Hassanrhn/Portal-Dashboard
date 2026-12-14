@@ -173,13 +173,20 @@ Partner-supplied references keep their own format: `referenceId` (for example `O
 
 ### 3.4 Enumerations
 
-Enumerations are uppercase strings in the API (`PAID`, `AWAITING_APPROVAL`). The prototype uses lowercase (`paid`, `awaiting_approval`) and displays them in sentence case. The dashboard lowercases on read.
+Enumerations are uppercase strings in the API (`PAID`, `PENDING_APPROVAL`). The prototype uses lowercase (`paid`, `pending_approval`) and displays them in sentence case. The dashboard lowercases on read.
 
 | Object | Statuses |
 | --- | --- |
-| Payment | `PENDING`, `PAID`, `FAILED`, `CANCELLED`, `REFUNDED`, `PARTIALLY_REFUNDED` |
-| Refund | `PENDING`, `SUCCEEDED`, `FAILED` |
-| Payout | `AWAITING_APPROVAL`, `PROCESSING`, `PAID`, `FAILED`, `CANCELLED` |
+| Payment | `PENDING`, `PAID`, `FAILED`, `REJECTED`, `CANCELLED`, `ERROR`, `REFUNDED`, `PARTIALLY_REFUNDED` (refunded ones use the info tone, never the pending amber) |
+| Payment method | `FIAT_CARD`, `DIRECT_DEBIT`, `CRYPTO`, `LOCAL`, `POS`, `BANK_TRANSFER` |
+| Payment gateway (`gatewayKey`) | `CROSSMINT`, `FORUMPAY`, `BLOCKCHAIN_RAIL`, `MLT`, `SUNPAY` |
+| Payment forwarding | `PROVIDER`, `BLOCKCHAIN_RAIL` |
+| Next action (`next[].type`) | `REDIRECT`, `FORM_POST`, `DISPLAY_ADDRESS`, `SIGN_MESSAGE`, `SIGN_TRANSACTION`, `VERIFY_IDENTITY`, `NONE` |
+| Refund | `PENDING`, `REFUNDED`, `FAILED`, `CANCELLED` (withdrawn, releases the amount), `ERROR` (neither settled nor released; needs a person) |
+| Payout (withdrawal) | `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `SENT`, `PAID`, `FAILED`, `REJECTED` |
+| Payment link | `ACTIVE`, `DISABLED` |
+| Checkout session | `CREATED`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED`, `PAID_LATE` (counted and styled as paid; `EXPIRED` can still move to `PAID_LATE`) |
+| On-ramp session | `CREATED`, `PENDING`, `PAID`, `FAILED`, `REJECTED`, `CANCELLED`, `ERROR`, `EXPIRED`, `REFUNDED`, `PARTIALLY_REFUNDED` |
 | Cardholder KYC | `PENDING`, `VERIFIED`, `REJECTED` |
 | Cardholder | `ACTIVE`, `SUSPENDED` |
 | Card | `ACTIVE`, `FROZEN` |
@@ -193,17 +200,19 @@ Enumerations are uppercase strings in the API (`PAID`, `AWAITING_APPROVAL`). The
 | Settlement batch | `MATCHED`, `MISMATCH`, `RESOLVED` |
 | Support ticket | `OPEN`, `WAITING` (on the partner), `CLOSED` |
 
-Payment status follows one state machine. Only `PENDING` can be cancelled and only `PAID` can be refunded:
+Payment status follows one state machine. Only a `PENDING` payment whose offering's `related` has `CANCEL` can be cancelled (ForumPay's direct crypto payment). A payment can be refunded while `PAID` or `PARTIALLY_REFUNDED`, up to `refundableAmount`, when its offering's `related` has `REFUND`. A new refund starts `PENDING` and does not change the payment's status; the payment moves only when a refund settles. An abandoned payment stays `PENDING`: nothing expires it on our side.
 
 ```flow
 title: Payment status state machine
 (POST /payments) -> PENDING
 [What happens next?]
-  |customer pays| PAID -> [Refund succeeds?]
+  |customer pays| PAID -> [A refund settles (REFUNDED)?]
     |part of the amount| PARTIALLY_REFUNDED -> |rest refunded| REFUNDED
     |full amount| REFUNDED
-  |declined or link expired| FAILED
-  |POST /payments/cancel| CANCELLED
+  |the payment failed| FAILED
+  |the provider refused it| REJECTED
+  |the provider answered something we cannot act on| ERROR
+  |POST /payments/{requestId}/cancel| CANCELLED
 ```
 
 ### 3.5 Idempotency
@@ -539,66 +548,37 @@ Usage thresholds:
 
 Page: `overview.html`. Data file: `pages/js/overview-data.js`. Permission: `payments:read`. Session.
 
-The range control has `7d`, `30d` and `90d`. Every metric shows its currency (USD equivalent), its period and the change against the previous period of the same length.
+The range control has `7d`, `30d` and `90d`; the dashboard turns it into `startDate` and `endDate`.
 
-#### `GET /metrics/overview?range=30d`
+#### `GET /dashboard/analytics/kpis?startDate=…&endDate=…&gatewayKey=…`
+
+The real endpoint (session). All three filters are optional; `gatewayKey` is one of `CROSSMINT`, `FORUMPAY`, `BLOCKCHAIN_RAIL`, `MLT`, `SUNPAY`.
 
 ```json
 {
-  "range": "30d",
-  "label": "Last 30 days",
-  "from": "2026-10-29T00:00:00Z",
-  "to": "2026-11-27T23:59:59Z",
-  "currency": "USD",
-  "volume": { "total": "299.28", "deltaPct": 12.4 },
-  "successRate": { "rate": 32.7, "deltaPts": -4.1, "paid": 16, "payments": 49 },
-  "paidPayments": { "count": 16, "delta": 3, "failedOrPending": 33 },
-  "definitions": {
-    "volume": "Sum of PAID pay-ins, converted to USD at the rate on the payment date",
-    "successRate": "PAID / (PAID + FAILED + CANCELLED + expired PENDING) in the period"
+  "kpis": { "grossVolume": "344.280000000000000000", "totalTransactions": 70, "successfulTransactions": 19, "successRate": "55.88" },
+  "breakdowns": {
+    "byGateway": [ { "name": "BLOCKCHAIN_RAIL", "value": 15 } ],
+    "byMethod": [ { "name": "CRYPTO", "value": 18 } ],
+    "byCurrency": [ { "name": "USD", "value": 55 } ],
+    "failureReasons": [ { "name": "PROVIDER_REFUSED", "value": 2 } ]
   }
 }
 ```
 
-- Success rate is a number with one decimal, and always comes with its count ("16 of 49 payments"). The old portal showed 64% next to "16 out of 49", which is about 33%. The formula must be agreed and returned in `definitions` (see [open questions](#151-open-questions)).
-- `volume.total` is a USD equivalent; the conversion rule must be stated.
+- `successRate` is its own figure, as the backend computes it. It is not `successfulTransactions ÷ totalTransactions` (19 of 70 is 27%, the sample says 55.88), so the KPI never shows "X of Y" next to it. The Successful payments KPI shows "Out of {totalTransactions} total".
+- `byGateway`, `byMethod` and `byCurrency` are **counts of payments**, not volume. The cards are titled "Payments by route" and "Payments by currency" and show counts; route names are display labels of `gatewayKey`.
+- `failureReasons` is the only place failure codes exist, and only in aggregate. There is no per-payment failure text.
 
-#### `GET /metrics/volume?range=30d&interval=day`
+#### Proposals (not in the API)
 
-Feeds the scrubbable chart. The points sum exactly to `volume.total`.
-
-```json
-{
-  "range": "30d",
-  "currency": "USD",
-  "interval": "day",
-  "points": [
-    { "date": "2026-10-29", "value": "8.41" },
-    { "date": "2026-10-30", "value": "11.02" }
-  ]
-}
-```
-
-#### `GET /metrics/breakdown?range=30d&by=route` and `by=currency`
-
-```json
-{
-  "by": "route",
-  "currency": "USD",
-  "total": "299.28",
-  "rows": [
-    { "key": "Crossmint", "share": 0.4748, "value": "142.10" },
-    { "key": "ForumPay", "share": 0.3097, "value": "92.69" },
-    { "key": "Blockchain rail", "share": 0.2155, "value": "64.49" }
-  ]
-}
-```
-
-With `by=currency`, rows are `USD`, `USDT`, `USDC` and `value` is still in USD equivalent; add `nativeValue` and `nativeCurrency` per row.
+- **Daily series** for the scrubbable volume chart: `GET /metrics/volume?startDate=…&endDate=…&interval=day` → `{ "currency": "USD", "points": [{ "date": "2026-10-29", "value": "8.41" }] }`, points summing to `grossVolume`.
+- **Period deltas** (the arrows under each KPI): the dashboard can call the KPI endpoint twice (this period and the previous one of the same length) or the backend can return `previous` alongside `kpis`.
+- **Gross volume currency**: `grossVolume` mixes currencies today; the conversion rule (USD equivalent) must be stated by the backend.
 
 #### Recent payments
 
-Uses `GET /payments?limit=7&sort=-created` (section 8.3) with the status filter from the card's segmented control.
+Uses `GET /dashboard/payments?limit=7` (section 8.3) with the status filter from the card's segmented control (Failed covers `FAILED`, `REJECTED` and `ERROR`).
 
 #### Cardholder cards panel
 
@@ -620,693 +600,471 @@ Page: `transactions.html`, the payment drawer, the "+" New payment button in the
 
 #### Payment object
 
+What `GET /dashboard/payments/{requestId}` (session) and `GET /payments/{requestId}` (key) return:
+
 ```json
 {
-  "object": "payment",
-  "requestId": "req_5d4410ee09",
-  "referenceId": "ORD-10489",
-  "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN",
-  "route": "Crossmint",
-  "method": "FIAT_CARD",
-  "status": "FAILED",
-  "amount": "60.00",
+  "requestId": "ORDER-3001",
+  "referenceId": "INV-3001",
+  "offeringId": "FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN",
+  "gatewayKey": "FORUMPAY",
+  "method": "CRYPTO",
+  "amount": "25.00",
   "currency": "USD",
-  "fee": "2.04",
-  "net": "0.00",
-  "refundedAmount": "0.00",
-  "customer": { "email": "ravi@example.com" },
-  "description": null,
-  "providerReference": "CR-4F09A21B7C",
-  "failureReason": "Card declined: suspected fraud",
-  "failureCode": "CARD_DECLINED",
-  "nextAction": null,
-  "createdAt": "2026-11-26T18:31:00Z",
-  "updatedAt": "2026-11-26T18:37:00Z",
-  "timeline": [
-    { "type": "created", "title": "Payment created", "description": "POST /payments accepted", "at": "2026-11-26T18:31:00Z", "tone": "neutral" },
-    { "type": "sent_to_provider", "title": "Sent to Crossmint", "description": "Hosted card page opened", "at": "2026-11-26T18:32:00Z", "tone": "neutral" },
-    { "type": "failed", "title": "Payment failed", "description": "Card declined: suspected fraud", "at": "2026-11-26T18:37:00Z", "tone": "danger" }
-  ],
-  "webhooks": [
-    { "deliveryId": "dl_4e5f6a7b8c9d", "event": "payment.created", "status": "DELIVERED", "httpStatus": 200, "at": "2026-11-26T18:31:00Z" },
-    { "deliveryId": "dl_5f6a7b8c9d0e", "event": "payment.status_updated", "status": "RETRYING", "httpStatus": 503, "at": "2026-11-26T18:36:00Z" }
+  "chain": null,
+  "forwarding": "PROVIDER",
+  "status": "PENDING",
+  "checkoutReturnUrl": null,
+  "createdAt": "2026-10-02T14:59:38.681Z",
+  "completedAt": null,
+  "next": [ { "type": "DISPLAY_ADDRESS", "address": "0x5b65a9688a0196f5e575c549a35dbecac83d8541", "chain": "POLYGON", "chainName": "Polygon", "amount": "25.05" } ]
+}
+```
+
+| Field | Notes |
+| --- | --- |
+| `gatewayKey` | `CROSSMINT`, `FORUMPAY`, `BLOCKCHAIN_RAIL`, `MLT`, `SUNPAY`. The dashboard shows a label (Crossmint, ForumPay, Blockchain rail, MLT, SunPay) and calls it "Route" |
+| `method` | `FIAT_CARD`, `DIRECT_DEBIT`, `CRYPTO`, `LOCAL`, `POS`, `BANK_TRANSFER` (labels Card, Direct debit, Crypto, Local payment, Point of sale, Bank transfer) |
+| `chain` | The network of a crypto payment, or `null` |
+| `forwarding` | `PROVIDER` (money stays at the provider) or `BLOCKCHAIN_RAIL` (paid out to the partner's own address on the rail) |
+| `status` | `PENDING`, `PAID`, `FAILED`, `REJECTED`, `CANCELLED`, `ERROR`, `REFUNDED`, `PARTIALLY_REFUNDED` |
+| `completedAt` | When the status became final; `null` while pending |
+| `next[]` | Only on a `PENDING` payment whose provider can say: what to do now, in preference order. `type` is `REDIRECT` (send the browser to `url`; never in an iframe), `FORM_POST`, `DISPLAY_ADDRESS` (show `address`, the exact `amount` with the network fee included, and `chainName`), `SIGN_MESSAGE`, `SIGN_TRANSACTION`, `VERIFY_IDENTITY` or `NONE`. Only `next[].expiresIn` exists; there is no `expiresAt`, no `nextAction` and no `paymentLink` |
+
+- An abandoned payment stays `PENDING`; nothing expires it on our side. The drawer never says "Expires in …".
+- The drawer's Details show request ID, reference, offering, route (`gatewayKey`), method, chain, forwarding, created and completed. Pending payments also show "Next step for the customer" from `next[0]`; a `DISPLAY_ADDRESS` adds the warning "Send only USDT on {chainName} to this address. Any other token or network will be lost."
+- The blockchain rail's own offering id is not published in the handoff; the prototype shows those rows without one.
+
+**Proposal, needs backend.** The drawer and the CSV also show these, which the API does **not** return today: `fee` and `net` (Amounts section), `customer.email` (sent as `providerParams.customerEmail` but not read back), `providerReference`, the per-payment `timeline[]` and the `webhooks[]` deliveries list (delivery status `PENDING`, `DELIVERED` or `DEAD_LETTER`). There is **no per-payment failure reason**: failure codes exist only in aggregate (`breakdowns.failureReasons` of the KPI endpoint), so the drawer shows no "Why it failed" text. An `ERROR` payment shows "This payment needs a person: ask support".
+
+#### `GET /dashboard/payments?page=1&limit=20`
+
+Session. Returns `{ items: [...], page, limit, total }`; each item has `requestId`, `referenceId`, `gatewayKey`, `method`, `amount`, `currency`, `chain`, `forwarding`, `status`, `createdAt`. With a key, `GET /payments` lists the latest 100, newest first, with no paging.
+
+The UI filters below are applied in the dashboard; server-side filtering is a proposal.
+
+| Filter | Values |
+| --- | --- |
+| `q` | Contains on `requestId`, `referenceId`, customer email, provider reference |
+| Status tabs | All, Paid, Pending, Failed (`FAILED`, `REJECTED`, `ERROR`), Cancelled, Refunded (`REFUNDED`, `PARTIALLY_REFUNDED`) |
+| Route | `gatewayKey`: `CROSSMINT`, `FORUMPAY`, `BLOCKCHAIN_RAIL`, `SUNPAY`, `MLT` |
+| Method | All six `method` values |
+| Range | 7, 30 (default), 90 days, all |
+
+#### Payment options: `GET /payments/options?action=PAYIN`
+
+Key. The offerings the partner may use; cache for minutes. Each row has `id`, `gateway`, `method`, `label`, `assets` (currencies with `min`/`max`), `clientAction`, `fields` (what goes in `providerParams`), `forwardable` and `related` (other actions on the same product: `QUERY`, `REFUND`, `CANCEL`; an absent key means the provider does not offer it). `action=REFUND` and `action=CANCEL` list refundable and cancellable products.
+
+| Offering | Customer pays | Invoice currency, minimum | `next[0].type` | Cancel |
+| --- | --- | --- | --- | --- |
+| `CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN` | Card, on a hosted page | USD only | `REDIRECT` | No |
+| `FORUMPAY.PAYMENT_LINK.CRYPTOCURRENCY.PAYIN` | Crypto of their choice, on ForumPay's page | USD or EUR, min 1.00 | `REDIRECT` | No |
+| `FORUMPAY.PAYMENT_LINK.FIAT_CURRENCY.PAYIN` | Card, on ForumPay's page | USD or EUR, min 15.00 | `REDIRECT` | No |
+| `FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN` | USDT on the network the partner picks | USD or EUR, min 5.00 | `DISPLAY_ADDRESS` | Yes, while unpaid |
+| `SUNPAY.CARD_ACQUIRING.NON_KYC_CHECKOUT.PAYIN` | Card | AED in the samples | `REDIRECT` | No; refundable (`related.REFUND` = `SUNPAY.CARD_ACQUIRING.NON_KYC_CHECKOUT.REFUND`) |
+
+For ForumPay the customer always pays USDT; the invoice is in USD or EUR.
+
+#### Create payment flow (dashboard)
+
+The app bar's "+" opens a Create payment pop-up on every page (a bottom sheet on phones):
+
+| Step | What the user sees | API |
+| --- | --- | --- |
+| 1. Details | Offering cards (label, provider, currencies, minimum), amount, currency (only those the offering accepts), request ID (prefilled, editable), optional reference, and per offering: network + customer IP (direct crypto), customer email (Crossmint), where the money goes (forwarding) | `GET /payments/options` fills the cards |
+| 2. Review | The summary and the exact `POST /payments` body | None |
+| 3. Created | Request ID, status Pending, and `next[0]`: for `REDIRECT` the URL to send the customer to (full page or new tab, never an iframe); for `DISPLAY_ADDRESS` the address, the exact amount to send (network fee included), the network and "Send only USDT on {network} to this address. Any other token or network will be lost." | `POST /payments` |
+
+#### `POST /payments`
+
+Key (scope `PAYMENTS`).
+
+```json
+{
+  "offeringId": "FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN",
+  "requestId": "ORDER-3001",
+  "referenceId": "INV-3001",
+  "amount": "25.00",
+  "currency": "USD",
+  "providerParams": { "paymentType": "USDT_POLYGON", "clientIp": "203.0.113.42" }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `offeringId` | Required, from `GET /payments/options` |
+| `requestId` | Required, partner-generated, unique; the handle the payment is read by |
+| `referenceId` | Optional, the partner's order or invoice number |
+| `amount` | Required decimal string: at most 20 integer digits and 18 decimals, at or above the offering's minimum |
+| `currency` | Required, one the offering accepts |
+| `chain` | Required for crypto offerings that take a chain; ForumPay's direct payment takes the network as `providerParams.paymentType` (`USDT_TRC20`, `USDT`, `USDT_POLYGON`) |
+| `providerParams` | Offering-specific, listed in the option's `fields` (for example `customerEmail`; ForumPay direct crypto needs `paymentType` and `clientIp`; ForumPay links take optional `redirectUrl`, `cancelUrl`). Unknown keys are rejected |
+| `forwarding` | Optional `PROVIDER` (default) or `BLOCKCHAIN_RAIL` (only on a `forwardable` offering, in USD) |
+
+There is no top-level `description` or `customer`. Response `201`: the payment with `status: "PENDING"` and `next[]`. Errors: `409` the `requestId` is taken (read it, never retry under a new one), `422` the provider refused (the payment is `FAILED`), `400` invalid (the message names the field). On a timeout or `5xx` the payment may exist: read it by `requestId` before sending again.
+
+#### `POST /payments/{requestId}/cancel`
+
+Key (scope `PAYMENTS`). No body. Only for an offering whose `related` has `CANCEL` (ForumPay's direct crypto payment), while `PENDING`. The drawer shows Cancel payment only then.
+
+| Answer | Meaning |
+| --- | --- |
+| `200` `CANCELLED` | Cancelled; calling again answers the same |
+| `409` | No longer `PENDING`, or money has already arrived |
+| `501` | This product cannot be cancelled |
+| `503` | The provider did not answer; try again |
+
+Payment links cannot be cancelled, nor can withdrawals.
+
+#### Refund a payment
+
+See [8.4](#84-refunds). The drawer's Refund button appears while the payment is `PAID` or `PARTIALLY_REFUNDED` with something still refundable.
+
+#### Export CSV
+
+The toolbar's Export CSV exports the filtered rows. Columns: `request_id, reference_id, status, amount, currency, fee, gateway_key, offering_id, method, chain, forwarding, created_at, completed_at` (`fee` is a proposal, see above).
+
+### 8.4 Refunds
+
+Page: `refunds.html`, plus the Refund action on a payment. Data file: `pages/js/data/refunds.js`. Scope `REFUNDS`.
+
+#### Refund object
+
+`GET /payments/{requestId}/refunds` returns `{ payment, refunds: [...] }`:
+
+```json
+{
+  "payment": {
+    "requestId": "tap-1", "referenceId": "REF-1", "status": "PARTIALLY_REFUNDED", "amount": "150.00", "currency": "AED",
+    "refundedAmount": "40.00", "refundPendingAmount": "0.00", "refundableAmount": "110.00"
+  },
+  "refunds": [
+    { "requestId": "rf-1", "referenceId": "CN-2026-0031", "amount": "40.00", "currency": "AED", "status": "REFUNDED", "createdAt": "2026-11-26T09:00:00Z", "completedAt": "2026-11-26T10:35:00Z" }
   ]
 }
 ```
 
-- `net` is `amount − fee` for `PAID` payments, otherwise `"0.00"`. The drawer shows "Not settled".
-- `timeline[].tone` is one of `neutral`, `success`, `warning`, `danger`.
-- A pending payment's timeline ends with "Waiting for customer · Expires in 26 minutes": return `expiresAt` so the dashboard computes the text.
+- `refunds[].requestId` is the partner's own key for the refund (unique per payment) and the handle it is addressed by. `referenceId` is optional, typically a credit note number.
+- `status`: `PENDING` (covers the provider's in-flight states), `REFUNDED`, `FAILED`, `CANCELLED` (withdrawn rather than declined; releases the amount like `FAILED`), `ERROR` (the provider said something we cannot act on; neither settled nor released, needs a person).
+- `refundedAmount` = settled refunds; `refundPendingAmount` = requested and unresolved; `refundableAmount` = what a further refund may claim, already net of refunds in flight.
 
-#### `GET /payments`
+**Proposal, needs backend:** a portal-wide list for the Refunds page (`GET /refunds` with `q`, status and date filters, plus a 30-day summary for the KPI strip), and `reason`, `requestedBy` on each refund. Today refunds are read per payment.
 
-Key (`payments`) + session. Permission `payments:read`.
+#### `POST /payments/{requestId}/refunds`
 
-| Filter | Values |
+Key (scope `REFUNDS`).
+
+```json
+{
+  "offeringId": "SUNPAY.CARD_ACQUIRING.NON_KYC_CHECKOUT.REFUND",
+  "requestId": "rf-1",
+  "referenceId": "CN-2026-0031",
+  "amount": "40.00",
+  "providerParams": { "refundReason": "Customer returned item" }
+}
+```
+
+| Field | Rule |
 | --- | --- |
-| `q` | Contains on `requestId`, `referenceId`, `customer.email`, `providerReference` |
-| `status` | `paid`, `pending`, `failed`, `cancelled`, `refunded`, `partially_refunded` (UI segments: All, Paid, Pending, Failed, Refunded) |
-| `route` | `Crossmint`, `ForumPay`, `Blockchain rail` |
-| `method` | `FIAT_CARD`, `CRYPTO` |
-| `range` | `7d`, `30d` (default in UI), `90d`, `all` |
-| Column filters | `requestId_contains`, `referenceId_contains`, `customer_contains`, `route`, `status`, `amount_min`, `amount_max`, `currency`, `created_from`, `created_to` |
-| `sort` | `created`, `amount` |
+| `offeringId` | Required: the **refund** offering, from the payment option's `related.REFUND`. Must belong to the product that took the payment |
+| `requestId` | Required idempotency key, unique per payment. The same `requestId` with the same amount replays the original refund (`replayed: true`); a different amount is `409` |
+| `referenceId` | Optional, a credit note number. The forms call it "Credit note / reference (optional)" |
+| `amount` | Required decimal string, more than 0 and at most `refundableAmount`, at the currency's scale (2 places for AED) |
+| `providerParams` | Optional, as `GET /payments/options?action=REFUND` publishes. `refundReason` is free text; there are no fixed reason codes |
 
-Returns the list envelope with `counts` per status.
+Response `201`: `{ action: "REFUND", replayed, payment: { …, refundedAmount, refundPendingAmount, refundableAmount } }` plus the refund, status `PENDING`.
 
-#### `GET /payments/{requestId}`
-
-Key + session. Returns the payment object. Used by the drawer, deep links (`transactions.html?payment=req_…`) and the API explorer.
-
-#### Create payment flow (dashboard)
-
-The app bar's "+" opens a Create payment pop-up on every page (a bottom sheet on phones). It has three steps:
-
-| Step | What the user sees | API |
-| --- | --- | --- |
-| 1. Details | Offering cards (label, provider, next step, currencies, minimum), amount, currency (only those the offering accepts), your reference, optional customer email and description. In Live mode a note says this creates a real payment request | `GET /offerings` fills the cards, currencies and minimums |
-| 2. Review | Amount and currency, offering ID, provider, method, reference, customer, environment (Test or Live) and the next step. The button reads "Create 25.00 USD" | None |
-| 3. Created | Request ID and payment link (both copyable), status Pending, amount and reference. Links to Transactions | `POST /payments` with `Portal-Environment` and an `Idempotency-Key` generated when the review step opens, so a double click or retry cannot create two payments |
-
-- Validation on Review mirrors [section 11](#11-validation-rules). Server errors with a `field` show under that field after the pop-up returns to step 1; others show as a note in the pop-up.
-- The dashboard does not send `requestId`; the server generates it (the prototype makes one up only for the demo).
-- After creating, the dashboard reloads the Transactions list if it is open and shows the toast "Payment created". The status changes through `payment.status_updated` webhooks.
-
-#### `POST /payments`
-
-Key (`payments`) + session. Permission `payments:write`. `Idempotency-Key` recommended (required for session calls from the dashboard).
-
-Request (from the create payment pop-up and the API explorer sample):
-
-```json
-{
-  "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN",
-  "requestId": "req_3f9a0c71b2",
-  "referenceId": "ORD-10493",
-  "amount": "25.00",
-  "currency": "USD",
-  "customer": { "email": "customer@example.com" },
-  "description": "Orange card top-up"
-}
-```
-
-- `requestId` is required with a key and optional with a session (the server generates one).
-- `customer.email` and `description` are optional. `description` is shown to the customer (up to 140 characters).
-
-Response `201`:
-
-```json
-{
-  "object": "payment",
-  "requestId": "req_3f9a0c71b2",
-  "referenceId": "ORD-10493",
-  "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN",
-  "status": "PENDING",
-  "amount": "25.00",
-  "currency": "USD",
-  "paymentLink": "https://pay.the-block.com/p/req_3f9a0c71b2",
-  "nextAction": { "type": "REDIRECT", "url": "https://checkout.test.pay-api.the-block.com/c/7f3e2a" },
-  "expiresAt": "2026-11-27T11:12:00Z",
-  "createdAt": "2026-11-27T10:42:00Z"
-}
-```
-
-For crypto offerings, `nextAction` is `{ "type": "DEPOSIT_ADDRESS", "network": "TRON", "address": "TQ4p8v3sYc1Lw9xJm2RkA7bN5dHf6GzE1u" }`.
-
-Errors: `400 VALIDATION_ERROR` (missing field, amount not a decimal string), `409 DUPLICATE_REQUEST_ID`, `422 OFFERING_UNAVAILABLE`, `422 AMOUNT_BELOW_MINIMUM`, `400` for a currency the offering does not accept.
-
-#### `POST /payments/cancel`
-
-Key + session. Permission `payments:write`. Keeps the existing partner path. Only `PENDING` payments can be cancelled.
-
-```json
-{ "requestId": "req_77b0d415aa", "reason": "Customer abandoned checkout" }
-```
-
-```json
-{ "object": "payment", "requestId": "req_77b0d415aa", "status": "CANCELLED", "cancelledAt": "2026-11-27T12:00:00Z" }
-```
-
-Error `409 PAYMENT_NOT_CANCELLABLE`: "Payment is PAID; only PENDING payments can be cancelled." The timeline entry records who cancelled ("Cancelled from Portal by pocket@pocket.com").
-
-#### Refund a payment
-
-See `POST /refunds` in [8.4](#84-refunds). The drawer's Refund button uses it.
-
-#### Export CSV
-
-The toolbar's Export CSV button exports the filtered rows. With the real API, use `POST /reports/exports` (section 8.9) with the same filters, or `GET /payments.csv` with the same query parameters for small exports (up to 10,000 rows, streamed). Columns: `request_id, reference_id, status, amount, currency, fee, route, offering, created_at`.
-
-### 8.4 Refunds
-
-Page: `refunds.html`, plus the Refund action on a payment. Data file: `pages/js/data/refunds.js`.
-
-#### Refund object
-
-```json
-{
-  "object": "refund",
-  "refundId": "rf_3b1c9e0a47",
-  "requestId": "req_e04b7a19c5",
-  "referenceId": "ORD-10487",
-  "route": "Crossmint",
-  "method": "FIAT_CARD",
-  "currency": "USD",
-  "paymentAmount": "32.75",
-  "fee": "1.25",
-  "amount": "32.75",
-  "reason": "Requested by customer",
-  "status": "SUCCEEDED",
-  "requestedBy": "pocket@pocket.com",
-  "providerReference": "CR-RF-7A3C10E2",
-  "createdAt": "2026-11-27T11:20:00Z",
-  "completedAt": "2026-11-27T12:55:00Z",
-  "failureReason": null
-}
-```
-
-`reason` is one of `Requested by customer`, `Duplicate payment`, `Fraudulent`, `Other` (send as codes `REQUESTED_BY_CUSTOMER`, `DUPLICATE`, `FRAUDULENT`, `OTHER`; display in sentence case). For server keys, `requestedBy` is the key ID.
-
-#### `GET /refunds`
-
-Key (`payments`) + session. Permission `payments:read`.
-
-| Filter | Values |
-| --- | --- |
-| `q` | Contains on `refundId`, `requestId`, `referenceId` |
-| `status` | `succeeded`, `pending`, `failed` |
-| Column filters | `reason`, `amount_min`, `amount_max`, `currency`, `created_from`, `created_to` |
-| `sort` | `created`, `amount` |
-
-The KPI strip on Refunds (refunded total, pending, failed) can be derived from `counts` plus `GET /refunds/summary?range=30d`:
-
-```json
-{ "currency": "USD", "succeeded": { "count": 6, "amountUsdEquivalent": "278.40" }, "pending": { "count": 3 }, "failed": { "count": 2 } }
-```
-
-#### `GET /refunds/{refundId}`
-
-Returns the refund object. Deep link: `refunds.html?refund=rf_…`.
-
-#### `POST /refunds`
-
-Key + session. Permission `refunds:write`. `Idempotency-Key` required.
-
-```json
-{ "requestId": "req_e04b7a19c5", "amount": "10.00", "reason": "REQUESTED_BY_CUSTOMER" }
-```
-
-- Omit `amount` for a full refund.
-- The amount must be more than `0.00` and no more than the refundable amount (`amount − refundedAmount` of the payment).
-- The processing fee is not returned to the partner; the dashboard shows "Fee kept" before confirming.
-- Response `201` with the refund object, status `PENDING`. The payment becomes `REFUNDED` or `PARTIALLY_REFUNDED` once the refund succeeds.
-
-Errors: `409 PAYMENT_NOT_REFUNDABLE`, `422 REFUND_EXCEEDS_PAYMENT`.
-
-Refunds cannot be cancelled once sent.
+- A payment can be refunded only while `PAID` or `PARTIALLY_REFUNDED`, and only if its product has `related.REFUND`. Both forms cap the amount at `refundableAmount` and offer "Everything refundable" or "Part of it".
+- A new refund starts `PENDING` and does **not** change the payment's status. The payment becomes `PARTIALLY_REFUNDED` or `REFUNDED` only once a refund settles.
+- The Refunds page's status tabs: All, Pending, Refunded, Not refunded (`FAILED`, `CANCELLED`, `ERROR`).
 
 ### 8.5 Payouts and balances
 
-Page: `payouts.html`. Data file: `pages/js/data/payouts.js`. Payouts are withdrawals from the partner balance to a crypto wallet through `FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT`.
+Page: `payouts.html`. Data file: `pages/js/data/payouts.js`. Payouts are USDT withdrawals to a crypto address through `FORUMPAY.WALLET_API.START_PAYOUT.PAYOUT`.
 
-#### Approval workflow
+#### `POST /payments/payouts`
 
-```flow
-title: Payout approval over 1,000.00
-(POST /payouts) -> Amount reserved from the balance
-[Amount over 1,000.00?]
-  |no| PROCESSING
-  |yes| AWAITING_APPROVAL -> [A different Admin or Finance member, with recent 2FA]
-    |approves| @PROCESSING
-    |rejects| CANCELLED, amount returned
-    |requester tries| 409 SELF_APPROVAL_NOT_ALLOWED
-[What happens on chain?]
-  |cancelled before broadcast| CANCELLED, amount returned
-  |confirmed| (PAID)
-  |network or provider failure| FAILED, amount returned
-```
-
-- The threshold is `1000.00` in the payout currency (`approvalThreshold` in config). Above it, a different person with `payouts:approve` must approve. The requester cannot approve their own payout.
-- The amount is reserved from the balance when the payout is requested. Reject, cancel and failure return it to the balance.
-- A payout can be cancelled only before ForumPay broadcasts it (`broadcastAt` is null).
-- Approval needs recent authentication (2FA).
-- Server keys can create payouts, which then follow the same rule. Server keys can never approve.
-
-#### Payout object
+Key.
 
 ```json
 {
-  "object": "payout",
-  "payoutId": "po_a41f0c2e9b",
-  "reference": "WD-2060",
-  "offeringId": "FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT",
-  "status": "AWAITING_APPROVAL",
+  "offeringId": "FORUMPAY.WALLET_API.START_PAYOUT.PAYOUT",
+  "requestId": "WD-7001",
+  "referenceId": "PAYROLL-7001",
+  "amount": "50.000000",
   "currency": "USDT",
-  "network": "TRC20",
-  "address": "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE",
-  "amount": "2400.00",
-  "networkFee": "1.00",
-  "recipientGets": "2399.00",
+  "chain": "POLYGON",
+  "providerParams": { "destinationAddress": "0xd05726cC4830827D54DfC826f458184865858541" }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `currency` | `USDT` only |
+| `chain` | `TRON`, `ETHEREUM` or `POLYGON` (not the `USDT_…` names a deposit uses) |
+| `amount` | Decimal string, at most 6 decimal places, at most what is available |
+| `destinationAddress` | An address on that network; checked for format only. A mistyped address that looks valid receives the money and it cannot be recovered |
+
+The answer is `201`, `status: "PENDING"`, `next: [{ "type": "NONE" }]`. A withdrawal is `PAID` only once confirmed on-chain. On a timeout the money may have gone: read it by `requestId`, never send it again under a new one. `422 … refused` means the provider declined and nothing was sent; the amount is available again.
+
+**Withdrawals cannot be undone. There is no cancel.** The dashboard has no Cancel payout action and no cancel endpoint.
+
+#### Available to withdraw
+
+One figure: **available = `PAID` deposits − refunds − withdrawals so far**.
+
+- USD and USDT deposits count together, one to one. EUR deposits do not fund a USDT withdrawal.
+- A pending withdrawal already counts as spent; a `FAILED` (or rejected) one gives its amount back.
+- Over it: `400 Payout of … exceeds what this partner can pay out: … available (deposits less payouts, in USD and USDT)`.
+- **The network fee comes out of the amount**: the recipient receives a little less than `amount`. No fixed fee is published, so the form shows none; the drawer shows the fee only once a payout has been sent (proposal: return it on the payout).
+
+**Proposal, needs backend:** an endpoint that returns this figure and its parts (`paidDeposits`, `refunds`, `withdrawals`, `available`) for the KPI strip, and a list of payouts for the table.
+
+#### Approval workflow (Portal)
+
+Portal adds an approval step before the API call. Statuses follow `PayoutStatus`:
+
+```flow
+title: Payout approval over 1,000.00
+(New payout) -> Amount counted as spent
+[Amount over 1,000.00?]
+  |no| APPROVED
+  |yes| PENDING_APPROVAL -> [A different Admin or Finance member, with recent 2FA]
+    |approves| @APPROVED
+    |rejects| REJECTED, nothing sent
+    |requester tries| 409 SELF_APPROVAL_NOT_ALLOWED
+[After approval]
+  |POST /payments/payouts| SENT -> |confirmed on-chain| (PAID)
+  |provider refused (422)| FAILED, amount available again
+```
+
+- `DRAFT` exists in the enum; the dashboard does not create drafts.
+- The threshold is `1000.00` USDT. The requester cannot approve their own payout; approval needs recent authentication. Server keys can never approve.
+- Status tabs: All, Pending approval, In progress (`APPROVED`, `SENT`), Paid, Failed, Rejected.
+
+#### Payout object (as the dashboard shows it)
+
+```json
+{
+  "requestId": "WD-2060",
+  "referenceId": "WD-2060",
+  "offeringId": "FORUMPAY.WALLET_API.START_PAYOUT.PAYOUT",
+  "status": "PENDING_APPROVAL",
+  "amount": "2400.000000",
+  "currency": "USDT",
+  "chain": "TRON",
+  "destinationAddress": "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE",
   "requestedBy": "finance@theorangecard.com",
   "approvedBy": null,
   "approvedAt": null,
-  "broadcastAt": null,
+  "sentAt": null,
   "confirmedAt": null,
   "txHash": null,
-  "failureReason": null,
-  "failedAt": null,
-  "cancelledAt": null,
-  "cancelNote": null,
+  "networkFee": null,
   "createdAt": "2026-11-27T09:12:00Z"
 }
 ```
 
-#### `GET /payouts/config`
-
-Key + session.
-
-```json
-{
-  "offeringId": "FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT",
-  "minAmount": "10.00",
-  "approvalThreshold": "1000.00",
-  "networks": {
-    "TRC20": { "chain": "Tron", "fee": "1.00", "currencies": ["USDT"] },
-    "ERC20": { "chain": "Ethereum", "fee": "4.50", "currencies": ["USDT", "USDC"] },
-    "Polygon": { "chain": "Polygon PoS", "fee": "0.10", "currencies": ["USDT", "USDC"] }
-  }
-}
-```
-
-#### `GET /balances`
-
-Key + session. Permission `payouts:read`.
-
-```json
-{ "object": "list", "data": [ { "currency": "USDT", "available": "18420.55", "reserved": "2400.00" }, { "currency": "USDC", "available": "9310.20", "reserved": "6050.75" } ] }
-```
-
-#### `GET /payouts`
-
-Key + session. Permission `payouts:read`.
-
-| Filter | Values |
-| --- | --- |
-| `q` | Contains on `payoutId`, `reference`, `address`, `txHash` |
-| `status` | `awaiting_approval`, `processing`, `paid`, `failed`, `cancelled` |
-| `currency` | `USDT`, `USDC` |
-| Column filters | `network`, `amount_min`, `amount_max`, `created_from`, `created_to`, `requestedBy_contains` |
-| `sort` | `created`, `amount` |
-
-#### `GET /payouts/{payoutId}`
-
-Returns the payout. Deep link `payouts.html?payout=po_…`.
-
-#### `POST /payouts`
-
-Key + session. Permission `payouts:write`. `Idempotency-Key` required.
-
-```json
-{
-  "offeringId": "FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT",
-  "currency": "USDT",
-  "network": "TRC20",
-  "address": "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE",
-  "amount": "2400.00",
-  "reference": "WD-2061"
-}
-```
-
-Response `201` with the payout, status `AWAITING_APPROVAL` or `PROCESSING`. Errors: `422 AMOUNT_BELOW_MINIMUM`, `422 INSUFFICIENT_BALANCE`, `422 INVALID_ADDRESS`, `400` if the amount is not more than the network fee.
-
-#### `POST /payouts/{payoutId}/approve`
-
-Session only. Permission `payouts:approve`. Recent auth. Not the requester.
-
-```json
-{ "object": "payout", "payoutId": "po_a41f0c2e9b", "status": "PROCESSING", "approvedBy": "pocket@pocket.com", "approvedAt": "2026-11-27T12:00:00Z" }
-```
-
-#### `POST /payouts/{payoutId}/reject`
-
-Session only. Permission `payouts:approve`. Body `{ "note": "Wrong wallet" }` (optional). Status becomes `CANCELLED`, `cancelNote` "Rejected by …", and the requester is notified.
-
-#### `POST /payouts/{payoutId}/cancel`
-
-Key + session. Permission `payouts:write`. Only before broadcast. Error `409 PAYOUT_NOT_CANCELLABLE`.
+`requestedBy`, `approvedBy`, `approvedAt`, `sentAt`, `txHash` and `networkFee` are proposals; the approval routes (`POST /payouts/{id}/approve`, `/reject`) are Portal proposals too.
 
 ### 8.6 Cardholders and cards
 
-Page: `cardholders.html`. Data file: `pages/js/data/cards.js`. Scope `cards` for keys. When the issuer's connection lacks the `CARDS` scope, list calls for that issuer return `403 MISSING_SCOPE`, and the dashboard shows "Interlace needs the Cards scope" with a link to `api-keys.html?scope=cards`.
+Page: `cardholders.html` (and the Overview card panel). Data file: `pages/js/data/cards.js`. Every `/cards` call uses the partner API key (`X-Api-Key: <keyId>.<secret>`) with scope `CARDS`. The scope is all or nothing: one key reaches every issuer. `providerKey` is `AXYS`, `HYPERCARD`, `INTERLACE` (merchant of record) or `INTERLACE_GATEWAY`; a variant not enabled for the partner answers `400 Card provider "INTERLACE_GATEWAY" is not enabled`.
 
 #### Cardholder object
 
 ```json
 {
-  "object": "cardholder",
-  "cardholderId": "ch_5e1a02bc9d44",
+  "publicId": "ch_5e1a02bc9d44",
   "firstName": "Ava",
   "lastName": "Haddad",
   "email": "ava.haddad@example.com",
-  "phone": "+971 412 5530",
-  "country": "AE",
-  "issuer": "Axys",
-  "kyc": "VERIFIED",
-  "status": "ACTIVE",
-  "cardCount": 2,
+  "phone": "+9714125530",
   "dateOfBirth": "1994-03-18",
-  "identityProvenance": {
-    "nationality": "AE",
-    "placeOfBirth": "ARE",
-    "gender": "FEMALE",
-    "callingCode": "971",
-    "countryCallingCode": "AE",
-    "cellNumber": "4125530"
-  },
+  "identityProvenance": { "nationality": "AE", "placeOfBirth": "ARE", "gender": 1, "countryCallingCode": "AE", "cellNumber": "4125530" },
   "residentialAddress": { "line1": "12 Marina Walk", "line2": null, "city": "Dubai", "state": "Dubai", "postalCode": "00000", "country": "AE" },
   "enrolments": [
-    { "providerKey": "axys", "status": "APPROVED", "reasonCode": null, "message": null, "createdAt": "2026-11-25T03:10:00Z" },
-    { "providerKey": "interlace", "status": "ERROR", "reasonCode": "MISSING_SCOPE", "message": "Connection lacks the CARDS scope", "createdAt": "2026-11-25T03:11:00Z" }
+    { "providerKey": "AXYS", "status": "APPROVED", "reasonCode": null, "message": null, "createdAt": "2026-11-25T03:10:00Z" },
+    { "providerKey": "INTERLACE", "status": "ERROR", "reasonCode": "DOCUMENT_UNREADABLE", "message": "The back of the identity document could not be read.", "createdAt": "2026-11-25T03:11:00Z" }
   ],
-  "createdAt": "2026-11-25T03:10:00Z",
-  "timeline": [
-    { "title": "Cardholder created", "description": "KYC submitted to the issuer", "at": "2026-11-25T03:10:00Z", "tone": "neutral" },
-    { "title": "KYC verified", "description": "cardholder.status_updated · identity and address confirmed", "at": "2026-11-25T06:10:00Z", "tone": "success" }
-  ]
+  "createdAt": "2026-11-25T03:10:00Z"
 }
 ```
 
-The dashboard shows an avatar per cardholder. The prototype uses sample SVGs in `pages/assets/avatars/` named after the ID. With the API, add an optional `avatarUrl` (a same-origin or allowed `img-src` URL, never user-supplied markup); when it is null the dashboard shows the initials from `firstName` and `lastName`. The same applies to team members.
+- `gender`: `0` male, `1` female, `2` unspecified.
+- There is no cardholder-level suspend and no separate cardholder status in the dashboard: what matters is the enrolment with each provider (the backend's own `CardholderStatus` has the same nine values).
+- Enrolment `status` and what the dashboard says (Interlace wording; the issuer's name is filled in):
+
+| Status | Label | Tab | Message |
+| --- | --- | --- | --- |
+| `DRAFT` | Draft | In review | The application was saved but not yet sent to the issuer. |
+| `PENDING` | Pending | In review | The application is being passed to the issuer. |
+| `UNDER_REVIEW` | Under review | In review | The issuer and the issuing bank are checking the person and their documents. Nothing is needed from you. |
+| `APPROVED` | Approved | Approved | You can issue a card. |
+| `COMPLIANCE_DECLINE` | Declined | Declined | Cannot be changed from here; the profile cannot be edited. Contact support. |
+| `ADMIN_DECLINE` | Declined by our team | Declined | Contact support. |
+| `ERROR` | Needs another try | Declined | No decision was reached (identity check refused, document unreadable). Send the documents again. |
+| `SUSPENDED` | Suspended | Suspended | Cards cannot be issued. Contact support. |
+| `OFFBOARDED` | Offboarded | Suspended | This person has been offboarded. |
+| (none) | Not enrolled | — | Offer "Enroll for <issuer>". |
+
+Only `ERROR` allows sending the documents again; `COMPLIANCE_DECLINE` cannot be corrected. The dashboard keeps re-reading a cardholder while the status is `DRAFT`, `PENDING` or `UNDER_REVIEW`. "Initiate KYC simulation" on a `DRAFT` is a development-only control.
+
+The dashboard shows an avatar per cardholder. The prototype uses sample SVGs in `pages/assets/avatars/` named after the ID. With the API, add an optional `avatarUrl` (a same-origin or allowed `img-src` URL, never user-supplied markup); when it is null the dashboard shows the initials.
 
 #### Card object
 
 ```json
 {
-  "object": "card",
-  "cardId": "card_91b0e4d2a7c3",
-  "cardholderId": "ch_5e1a02bc9d44",
-  "issuer": "Axys",
-  "network": "visa",
+  "publicId": "9d1e4b7a-0c2f-4a8e-b3d6-71f0e2a9c5b4",
+  "cardholderPublicId": "ch_5e1a02bc9d44",
+  "providerKey": "AXYS",
   "type": "VIRTUAL",
-  "currency": "USD",
+  "currencyCode": "USD",
   "last4": "4821",
   "status": "ACTIVE",
-  "spendingLimit": "1000.00",
-  "spendingLimitInterval": "MONTH"
+  "activationStatus": null,
+  "product": { "publicId": "cp_axys_vv_usd", "name": "Visa Virtual USD" },
+  "lastOperation": { "type": "BLOCK", "status": "SUBMITTED", "requestedAt": "2026-11-27T12:00:00Z" }
 }
 ```
 
-Card numbers, CVV and expiry are never part of the card object or any list. Only `last4`. The one way to see them is `POST /cards/{cardId}/details` below.
+- `status`: `NOT_ACTIVATED` ("Being prepared"; Axys/HyperCard show "Activation pending" while `activationStatus` is `PENDING`), `ACTIVE`, `ON_HOLD` (shown as "Frozen"), `CLOSED`. There is no spending limit field.
+- Card numbers, CVV and expiry are never part of the card object. Only `last4`.
 
-#### `GET /cards/cardholders`
+#### Endpoints
 
-Key (`cards`) + session. Permission `cards:read`.
-
-| Filter | Values |
+| Call | Use |
 | --- | --- |
-| `q` | Contains on name, email, phone, `cardholderId`; four digits also match the `last4` of the cardholder's cards |
-| `hasCard` | `true` returns only cardholders with at least one card (Overview panel) |
-| `expand` | `primaryCard` adds the latest active card as `primaryCard` |
-| `issuer` | `Axys`, `Hypercard`, `Interlace` |
-| `kyc` | `verified`, `pending`, `rejected` (UI segments) |
-| Column filters | `country`, `status`, `cardCount_min`, `cardCount_max`, `created_from`, `created_to` |
-| `sort` | `created`, `lastName` |
+| `GET /cards/cardholders` | The list. Tabs (All, Approved, In review, Declined, Suspended) are grouped client-side from each person's enrolment with their issuer. |
+| `GET /cards/cardholders/{publicId}` | The drawer. Orders come from `GET /cards/orders?cardholderPublicId=`. |
+| `POST /cards/cardholders` | Add cardholder: profile, identity provenance, residential address. |
+| `POST /cards/cardholders/{publicId}/enrolments` | `{ providerKey, identityDocument }`. Interlace needs `identityDocument`: `type` `PASSPORT` \| `NATIONAL_ID` \| `DRIVING_LICENCE`, `number`, `issueDate`, `expiryDate`, `frontImage`, `backImage` (every type but `PASSPORT`), `selfieImage` (JPEG or PNG, raw base64). Forwarded and never stored, so it is sent again on every attempt. |
+| `PUT /cards/cardholders/{publicId}/profile` | "Correct a draft profile": only while the enrolment is `DRAFT`. Body `{ providerKey, firstName, lastName, email, phone, dateOfBirth, residentialAddress, identityProvenance }`. |
+| `GET /cards?cardholderPublicId=` | The person's cards. |
+| `PUT /cards/{publicId}/status` | `{ "status": "on_hold", "reason": "lost" }` to freeze (`reason` required: `lost`, `stolen`, `customer_request`, `fraud_review`, `compliance`, `other`); `{ "status": "active" }` to unfreeze. Answers with the operation `SUBMITTED`; the card changes once it is `APPLIED`. The dashboard shows "Freeze requested — waiting for the issuer" meanwhile. Offered only while the card is `ACTIVE` or `ON_HOLD`. |
+| `PUT /cards/{publicId}/pin` | Change PIN: `{ oldPin, newPin }`, 4 digits each. Axys and HyperCard only; Interlace cards have no PIN. |
+| `GET /cards/{publicId}/sensitive` | Reveal number, expiry and CVV. Throttled and audited. Read `kind` first (full, number only, hosted page or cardholder-direct). Allowed while `ACTIVE` or `ON_HOLD`. The dashboard hides the values after 60 seconds with a visible countdown and never stores them. |
 
-The KPI strip (total, verified, pending, rejected) uses `counts`.
-
-#### `GET /cards/cardholders/{cardholderId}`
-
-Returns the cardholder with `cards` inline (array of card objects), `enrolments`, `identityProvenance` and `residentialAddress`. The drawer also lists the latest five orders from `GET /cards/orders?cardholderPublicId=`. Deep link `cardholders.html?cardholder=ch_…`.
-
-#### `POST /cards/cardholders`
-
-Key + session. Permission `cards:write`. `Idempotency-Key` required.
-
-```json
-{
-  "issuer": "Axys",
-  "firstName": "Ava",
-  "lastName": "Haddad",
-  "email": "ava.haddad@example.com",
-  "dateOfBirth": "1994-03-18",
-  "gender": "FEMALE",
-  "identityProvenance": { "nationality": "AE", "placeOfBirth": "ARE", "countryCallingCode": "AE", "cellNumber": "4125530" },
-  "residentialAddress": { "line1": "12 Marina Walk", "line2": null, "city": "Dubai", "state": "Dubai", "postalCode": "00000", "country": "AE" }
-}
-```
-
-The form groups these as Basic identity, Identity provenance and Residential address. Country and calling-code fields are searchable selects with flags (`Portal.countryOptions`); the issuer field shows each issuer's card art. `placeOfBirth` is ISO-3; the others are ISO-2.
-
-Response `201` with `kyc: "PENDING"`. The issuer runs KYC and the result arrives as `cardholder.status_updated`. Cardholders must be 18 or older.
-
-#### `PATCH /cards/cardholders/{cardholderId}`
-
-Permission `cards:write`. Body: `email` and/or `phone` only. Names, date of birth and country cannot change after KYC.
-
-#### `POST /cards/cardholders/{cardholderId}/suspend`
-
-Permission `cards:write`. Every card for the cardholder declines purchases until the issuer reinstates them. Returns the cardholder with `status: "SUSPENDED"`. Body `{ "reason": "…" }` optional.
-
-#### `GET /cards?cardholderId=ch_…`
-
-Key + session. Permission `cards:read`. Filters: `issuer`, `status`, `type`, `currency`.
-
-#### `POST /cards/{cardId}/freeze` and `POST /cards/{cardId}/unfreeze`
-
-Key + session. Permission `cards:write`. New purchases are declined while frozen.
-
-```json
-{ "object": "card", "cardId": "card_91b0e4d2a7c3", "status": "FROZEN", "frozenAt": "2026-11-27T12:00:00Z" }
-```
-
-#### `POST /cards/{cardId}/details`
-
-Session only (never an API key). Permission `cards:reveal`. Recent auth (section 2) within the last 15 minutes. Used by the Overview cardholder panel: the eye, Copy, and the back of the card.
-
-Card details are in PCI DSS scope. Portal must not store, log or cache them. Two ways to build this, to be decided with the issuers (see 15.2):
-
-1. **Issuer secure display (preferred).** The response carries a short-lived, single-use token. The dashboard shows the issuer's hosted card-details frame or calls the issuer's details endpoint directly with that token, so the number never passes through Portal servers. CSP would then allow the issuer's origin in `frame-src` or `connect-src` on `overview.html` only.
-2. **Pass-through.** Portal calls the issuer and streams the values back without storing them.
-
-Response for option 2 (`Cache-Control: no-store`):
-
-```json
-{
-  "object": "card_details",
-  "cardId": "card_91b0e4d2a7c3",
-  "number": "4000123456784821",
-  "expiryMonth": 9,
-  "expiryYear": 2029,
-  "cvv": "123",
-  "expiresAt": "2026-11-27T12:00:30Z"
-}
-```
-
-- `expiresAt` is 30 seconds after the call. The dashboard hides the values then (the card flips back and the eye resets) and never keeps them in storage.
-- Rate limit: 10 calls per user per minute.
-- Every call is written to the audit log with the reason `view` or `copy` (the dashboard sends `{ "reason": "copy" }`).
-- Errors: `403 PERMISSION_DENIED`, `401 RECENT_AUTH_REQUIRED` (the dashboard asks for the password or OTP again), `409 CARD_NOT_ACTIVE` for a card that is cancelled or not yet active (a frozen card still returns its details), `502 PROVIDER_UNAVAILABLE`.
+Add-cardholder rules in the form: 18 or older; for Interlace, first name + space + last name at most 23 characters and postal code at most 15.
 
 ### 8.7 Card orders
 
-Page: `card-orders.html`. Data file: `pages/js/data/cards.js` (`orders`, `quote`, `stateOf`). Deep links: `?state=needs_attention|awaiting_payment|in_progress|completed|all`, `?issuer=`, `?q=`, `?order=<publicId>`, `?new=1&cardholder=ch_…`, `?new=1&card=<cardPublicId>` (top-up).
+Page: `card-orders.html`. Data file: `pages/js/data/cards.js` (`orders`, `quote`, `stateOf`, `chipOf`). Deep links: `?state=needs_attention|awaiting_payment|in_progress|completed|all`, `?issuer=`, `?q=` (also a cardholder or card ID), `?order=<publicId>`, `?new=1&cardholder=<publicId>`, `?new=1&card=<cardPublicId>` (top-up).
 
-One order is either a new card (`ISSUANCE`) or money put onto an existing card (`TOP_UP`). It is paid from the partner's prepaid balance (8.7a) or by sending crypto to a one-off address.
+An order is a new card (`ISSUANCE`) or a top-up (`DEPOSIT`). It is paid at an address handed out for that order alone (`ORDER_ADDRESS`, the default) or from the partner balance (`PARTNER_BALANCE`, 8.7a). A paid order is carried out by the platform itself: there is no retry or "complete" call.
 
-#### Card order object
+#### Card order object (`CardOrderResponseDto`)
 
 ```json
 {
   "publicId": "3f6c1a2e-8b4d-4e0a-9c1f-2d7e5b8a6c40",
-  "requestId": "ord-7e20a1b9",
+  "requestId": "ord-1795014319159-7e20a1",
   "type": "ISSUANCE",
-  "status": "PAID",
-  "fulfilment": "DELIVERED",
-  "paymentSource": "PARTNER_BALANCE",
-  "providerKey": "axys",
+  "status": "PENDING",
+  "fulfilment": null,
+  "fulfilmentReason": null,
+  "paymentSource": "ORDER_ADDRESS",
+  "providerKey": "AXYS",
   "network": "TRON",
   "cardProductPublicId": "cp_axys_vv_usd",
   "cardholderPublicId": "ch_5e1a02bc9d44",
-  "cardPublicId": "9d1e4b7a-0c2f-4a8e-b3d6-71f0e2a9c5b4",
-  "requestedAmount": "10",
-  "requestedCurrencyCode": "USD",
-  "providerShareAmount": "20.15032",
-  "serviceIssuanceFeeAmount": "19",
-  "serviceDepositFeeAmount": "1.023",
-  "partnerOwnFeeAmount": "0",
-  "owedAmount": "40.17332",
-  "currencyCode": "USDT",
-  "receivedAmount": "40.17332",
-  "paymentAddress": null,
-  "remark": null,
-  "shipping": null,
-  "trackingNumber": null,
-  "failureReason": null,
-  "paidAt": "2026-11-26T22:12:00Z",
-  "createdAt": "2026-11-26T22:10:00Z",
-  "updatedAt": "2026-11-26T22:40:00Z"
-}
-```
-
-- `type`: `ISSUANCE`, `TOP_UP`. `cardPublicId` is null for an issuance until the card is opened.
-- `status` (payment): `AWAITING_PAYMENT`, `PAID`, `IN_REVIEW` (amount received differs from `owedAmount`), `CANCELLED`, `EXPIRED`.
-- `fulfilment`: `PENDING`, `PROCESSING`, `SHIPPED` (physical only), `DELIVERED`, `FAILED`, `RETURNED`.
-- `paymentSource`: `PARTNER_BALANCE`, `CRYPTO`. `network`: `TRON` (USDT TRC-20), `BSC` (USDT BEP-20).
-- `paymentAddress` is set for `CRYPTO` orders, with `paymentExpiresAt` (60 minutes after `createdAt`).
-- Amounts are decimal strings. `owedAmount` = `providerShareAmount` + `serviceIssuanceFeeAmount` (issuance only) + `serviceDepositFeeAmount` + `partnerOwnFeeAmount`. `providerShareAmount` = card fee + `requestedAmount` × the issuer's exchange rate.
-- `shipping` and `trackingNumber` are only for physical cards.
-
-The dashboard groups orders into five states (tabs and KPIs), computed from `status` and `fulfilment`:
-
-| State | Rule |
-| --- | --- |
-| Needs attention | `IN_REVIEW`, or fulfilment `FAILED` / `RETURNED` |
-| Awaiting payment | `AWAITING_PAYMENT` |
-| In progress | `PAID` and fulfilment `PENDING`, `PROCESSING` or `SHIPPED` |
-| Completed | fulfilment `DELIVERED` |
-| Cancelled | `CANCELLED`, `EXPIRED` (only under All) |
-
-#### `GET /cards/orders?page=1&limit=20&cardholderPublicId=ch_…`
-
-Key (`cards`) + session. Permission `cards:read`. Response `{ "items": [...], "page", "limit", "total", "counts": { "needsAttention", "awaitingPayment", "inProgress", "completed" } }`.
-
-| Filter | Values |
-| --- | --- |
-| `cardholderPublicId` | Orders for one cardholder (cardholder drawer, "Card orders") |
-| `state` | `needs_attention`, `awaiting_payment`, `in_progress`, `completed`, `cancelled` |
-| `q` | Contains on `publicId`, `requestId`, cardholder name and email, `trackingNumber` |
-| `providerKey` | `axys`, `hypercard`, `interlace` |
-| `type` | `ISSUANCE`, `TOP_UP` |
-| `sort` | `createdAt` |
-
-The list includes `cardholder: { "name", "email" }` and `card: { "last4", "product" }` per row so the table needs one call. KPIs "Cards live" and "Loaded onto cards" come from `GET /cards/orders/summary`.
-
-#### `GET /cards/orders/{publicId}`
-
-Returns the order with `timeline` (title, description, at, tone).
-
-#### `GET /cards/products?providerKey=axys`
-
-Card products for the New card order drawer: `{ publicId, providerKey, name, network: "visa"|"mastercard", type: "VIRTUAL"|"PHYSICAL", currency, cardFeeAmount }`.
-
-#### `POST /cards/orders/quote`
-
-Same body as below without `Idempotency-Key`. Returns the amount fields of the order object. The drawer shows it live as "What the customer pays".
-
-#### `POST /cards/orders`
-
-Key + session. Permission `cards:write`. `Idempotency-Key` required.
-
-```json
-{
-  "type": "ISSUANCE",
-  "cardholderPublicId": "ch_5e1a02bc9d44",
-  "cardProductPublicId": "cp_axys_vv_usd",
   "cardPublicId": null,
-  "requestedAmount": "10",
-  "paymentSource": "CRYPTO",
-  "network": "TRON",
-  "partnerOwnFeeAmount": "0",
-  "shipping": null
+  "nameOnCard": "AVA HADDAD",
+  "remark": null,
+  "requestedAmount": "100",
+  "requestedCurrencyCode": "USD",
+  "providerShareAmount": "121.5032",
+  "serviceIssuanceFeeAmount": "6.5",
+  "serviceDepositFeeAmount": "2.5",
+  "partnerOwnFeeAmount": null,
+  "owedAmount": "130.5032",
+  "currencyCode": "USDT",
+  "instruction": { "network": "TRON", "address": "TUL…", "memo": null, "amount": "130.5032", "currency": "USDT", "expiresAt": "2026-11-27T13:00:00Z" },
+  "receivedAmount": null,
+  "paidAt": null,
+  "createdAt": "2026-11-27T12:00:00Z",
+  "updatedAt": "2026-11-27T12:00:00Z"
 }
 ```
 
-Rules: cardholder enrolment with the product's issuer must be `APPROVED` (`422 CARDHOLDER_NOT_ENROLLED`); `cardPublicId` is required for `TOP_UP` and must be an active card; `requestedAmount` 10 to 100,000; `shipping` required for physical products only; for `PARTNER_BALANCE` the wallet on `network` must hold `owedAmount` (`422 INSUFFICIENT_BALANCE`). Response `201`: balance orders are `PAID` at once; crypto orders are `AWAITING_PAYMENT` with `paymentAddress` and `paymentExpiresAt`.
+- `status` (the payment): `PENDING` "Awaiting payment", `DETECTED` "Payment seen, confirming", `PAID` "Paid", `EXPIRED` "Window closed" (not final, and not proof nobody paid: a payment made inside the window can still be found, so the dashboard says "If you already sent it, leave this open rather than paying again"), `CANCELLED`, `NEEDS_REVIEW` "Needs review" (a person decides; not an error), `CLOSED` (closed by staff as it stood).
+- `fulfilment` (null until `PAID`): `READY`, `AWAITING_ISSUER_FUNDS`, `SPENT` and null all read as one steady "Card being opened" / "Top-up being carried out"; `DELIVERED` "Card opened" / "Top-up credited"; `STALLED` "This card is held up" / "This top-up is held up"; `RETURNED` "Money returned to your balance".
+- `fulfilmentReason` (only when `STALLED`), shown verbatim with who acts:
 
-#### `POST /cards/orders/{publicId}/check-payment`
+| Reason | Text |
+| --- | --- |
+| `ISSUER_REFUSED` | The provider refused it. A HyperCard application that gets re-reviewed moves on by itself; otherwise our team resolves it. |
+| `OUTCOME_UNCONFIRMED` | The provider may have acted and nobody can confirm it yet. Do NOT order the same thing again — contact support. |
+| `CARDHOLDER_NOT_APPROVED` | The cardholder is no longer approved by this provider. This clears by itself once they are approved again. |
+| `PRODUCT_UNAVAILABLE` | This card product no longer opens cards. This clears by itself if the product comes back. |
+| `CARD_NOT_ACTIVE` | The card being topped up is not active. This clears by itself once the card is active again. |
+| `CANNOT_BE_CARRIED_OUT` | Our own attempt was refused before anything reached the provider. Our team resolves this. |
+| other / none | Our team follows this up. Contact support if it does not clear by itself. |
 
-Asks the chain watcher to look again now ("Check now" on the pay step). Returns the order.
+- `instruction` is null for `PARTNER_BALANCE` orders. `instruction.amount` is `owedAmount` rounded **up** to the network's places (USDT: 6 on TRON, 18 on BSC); send exactly it. When `memo` is set it must be sent with the payment or it cannot be matched. The dashboard counts down to `expiresAt` and hides the countdown when it is null.
+- Interlace is paid in USDT on TRON or BSC only ("This card is paid in USDT on the TRON or BNB Smart Chain (BSC) network only.") and prices to the cent.
+- Shipping addresses and tracking numbers are not part of the API.
 
-#### `POST /cards/orders/{publicId}/retry`
+The dashboard's tabs, KPIs and chips are computed client-side:
 
-Permission `cards:write`. Only fulfilment `FAILED`. Sends the order to the issuer again.
+| Tab | Rule | Chips |
+| --- | --- | --- |
+| Needs attention | `NEEDS_REVIEW`, or `PAID` + `STALLED` | In review, Held up |
+| Awaiting payment | `PENDING`, `DETECTED`, `EXPIRED` | Unpaid, Confirming, Window closed |
+| In progress | `PAID`, fulfilment not final | Working |
+| Completed | `DELIVERED` or `RETURNED` | Delivered, Returned |
+| Cancelled (under All) | `CANCELLED`, `CLOSED` | Cancelled, Closed |
 
-#### `POST /cards/orders/{publicId}/cancel`
+Balance-paid orders are marked "From balance" in the Paid via column.
 
-Permission `cards:write`. Only `AWAITING_PAYMENT`. Status becomes `CANCELLED`.
+#### Endpoints
+
+| Call | Use |
+| --- | --- |
+| `GET /cards/orders` | Filters `type`, `status`, `network`, `cardPublicId`, `cardProductPublicId`, `cardholderPublicId`, `paymentSource`, `page`, `limit`. Answers `{ items, page, limit, total }`. |
+| `GET /cards/orders/{publicId}` | One order. Reading never makes it advance. "Check now" on the pay step is this plain re-read; the pay step also re-reads every 15 s while the order is moving (live statuses, or `PAID` with fulfilment not final). Wait for `card_order.status_updated` otherwise. |
+| `GET /cards/products?providerKey=` | Products with `currencyCode`, issuance fee and `depositLimits { minPerTransaction, maxPerTransaction, maxPerDay, minInitialDeposit, requiresInitialDeposit }`. |
+| `GET /cards/products/{publicId}/funding-quote` | New-card quote. |
+| `GET /cards/{publicId}/deposit-quote` | Top-up quote. |
+| `GET /cards/orders/payment-sources` | `{ items: ["ORDER_ADDRESS", "PARTNER_BALANCE"] }`. Without `PARTNER_BALANCE` the dashboard hides "Pay from your balance" and says: "You pay each order at its own address. A prepaid partner balance is not enabled for your account — ask us if you would like one." |
+| `POST /cards/orders/issuance` | `{ requestId, cardProductPublicId, cardholderPublicId, initialDepositAmount, network, paymentSource?, partnerOwnFee?, nameOnCard? }`. |
+| `POST /cards/orders/deposit` | `{ requestId, cardPublicId, amount, network, paymentSource?, partnerOwnFee?, remark? }`. |
+| `POST /cards/orders/{publicId}/cancel` | Only while nothing has been seen (`PENDING`, `EXPIRED`). `409` once money was seen. If a payment lands during the cancel the answer is `NEEDS_REVIEW`, not `CANCELLED`. The dashboard asks the user to type `CANCEL`, shows the amount to send and network, and says "If you have already sent the money, do not cancel". Buttons: "Keep the order" / "Cancel order". |
+
+Quote fields (`CardFundingQuoteResponseDto`): `credited` (lands on the card), `depositCost` (includes the provider's `depositFee`), `issuanceFee`, `serviceIssuanceFee`, `serviceDepositFee { percent, amount, currencyCode }`, `total`, `payable { amount, currencyCode, network, decimals }`, `quotedAt`. The dashboard adds the partner's own fee and shows "Indicative. The order answers the exact figure." The service-deposit percent comes from the quote, never hard-coded.
+
+Order rules: `requestId` is the partner's idempotency key, max 64 characters, shared by both order routes; the same body again answers the same order (`200`), a different body under the same key is `409`. Amounts are decimal strings with at most 8 decimals (Interlace: whole cents, at least 0.5; "Use whole cents — at most two decimals, like 25 or 25.50."). `initialDepositAmount` is `0` for a product that does not require an opening deposit, otherwise within `minInitialDeposit` and `maxPerTransaction`. `nameOnCard` (max 150) is required by Axys and refused by HyperCard and Interlace, which print the cardholder's own name; the dashboard prefills it from the profile. `remark` (max 255, optional, top-ups only) is sent to the provider and cannot be changed after ordering. `partnerOwnFee` is carried untouched inside `owedAmount` (the top-up form takes it as a percent of the amount and sends the figure). A `PARTNER_BALANCE` order is `PAID` at once and debits `owedAmount` rounded up to the network's places; a balance that does not cover it is `409`, a source not allowed is `403`.
 
 ### 8.7a Card balance
 
-Page: `balance.html`. Data file: `pages/js/data/cards.js` (`balance`). Deep link `balance.html?network=TRON|BSC`. One prepaid wallet per network, used to pay card orders with `paymentSource: PARTNER_BALANCE`.
+Page: `balance.html`. Data file: `pages/js/data/cards.js` (`balance`). Deep link `balance.html?network=TRON|BSC`. The menu entry appears only when `GET /cards/orders/payment-sources` includes `PARTNER_BALANCE`.
 
-#### `GET /cards/balance`
+| Call | Answer |
+| --- | --- |
+| `GET /cards/balance` | `{ items: [{ network, currency, balance, lastMovementAt }] }`. One line per network and coin ever held; a balance spent down to `0` stays listed. No pending figure. |
+| `GET /cards/balance/prefunding-address?network=TRON` | `{ network, currency, address, memo }`. Yours alone, same every time, no expiry. When `memo` is set it must go with every payment. `404` where none is set up. |
+| `GET /cards/balance/statement?network=&page=&limit=` | Newest first: `{ entryPublicId, type, direction, amount, balanceAfter, network, currency, orderPublicId, transactionId, occurredAt }`. |
 
-Key + session. Permission `cards:read`.
-
-```json
-{
-  "currencyCode": "USDT",
-  "total": "28314.27",
-  "wallets": [
-    { "network": "TRON", "standard": "TRC-20", "address": "TQ…", "balance": "23856.08", "minDepositAmount": "10", "confirmations": 20 },
-    { "network": "BSC", "standard": "BEP-20", "address": "0x…", "balance": "4458.19", "minDepositAmount": "10", "confirmations": 15 }
-  ]
-}
-```
-
-Addresses are reusable. Only USDT on the wallet's own network is credited.
-
-#### `GET /cards/balance/statement?network=TRON&kind=DEPOSIT&page=1&limit=50`
-
-Movements, newest first: `{ publicId, network, kind: "DEPOSIT"|"ISSUANCE"|"TOP_UP"|"REFUND", amount (signed), balanceAfter, orderPublicId, txHash, createdAt }`. CSV export uses the same fields.
+- `type`: `PREFUNDING_PAYMENT` "Money you paid in", `ORDER_PAYMENT` "Order paid", `ORDER_RETURN` "Order returned", `STAFF_ADJUSTMENT` "Correction by our staff". `direction` `CREDIT` or `DEBIT`; `amount` is always positive.
+- Paying in: any amount, any number of times; credited once the network confirms it (announced by `partner_balance.entry_recorded`); send only on the network named. A balance is spent on card orders and cannot be withdrawn.
 
 ### 8.8 Issuers
 
 Page: `issuers.html`. Data file: `pages/js/data/cards.js` (`issuers`, `webhooks`).
 
-#### `GET /cards/issuers`
+The page shows Axys (`AXYS`), Hypercard (`HYPERCARD`) and Interlace with its two variants: Merchant of record (`INTERLACE`, enabled) and Gateway (`INTERLACE_GATEWAY`, answering `400 Card provider "INTERLACE_GATEWAY" is not enabled` until enabled for the partner). Products are priced in USD; orders are paid in USDT on TRON or BSC. There is no per-issuer scope: the partner's key has `CARDS` or it has nothing.
 
-Key + session. Permission `cards:read`.
+Card webhook events: `cardholder.status_updated`, `card.status_updated`, `card.activated`, `card_order.status_updated`, `card_deposit.status_updated`, `card_transaction.updated` (and `partner_balance.entry_recorded` for the balance).
 
-```json
-{
-  "object": "list",
-  "data": [
-    {
-      "object": "issuer",
-      "name": "Axys",
-      "network": "visa",
-      "status": "CONNECTED",
-      "program": "Orange Visa Debit",
-      "currencies": ["USD", "USDC"],
-      "lastWebhookAt": "2026-11-27T11:48:00Z",
-      "events": ["card_order.status_updated", "cardholder.status_updated"],
-      "counts": { "cardholders": 20, "cards": 18, "openOrders": 6 }
-    },
-    {
-      "object": "issuer",
-      "name": "Interlace",
-      "network": "visa",
-      "status": "NEEDS_SCOPE",
-      "program": "Orange Travel Card",
-      "currencies": ["USD", "USDC"],
-      "lastWebhookAt": null,
-      "events": [],
-      "missingScope": "CARDS"
-    }
-  ]
-}
-```
+#### Proposals, not in the current backend
 
-#### `POST /cards/issuers/{name}/test`
+The dashboard keeps these; the API has no route for them yet:
 
-Key + session. Permission `cards:read`. Calls the issuer with the configured credentials.
-
-```json
-{ "ok": false, "issuer": "Interlace", "checkedAt": "2026-11-27T12:00:00Z", "latencyMs": 412, "error": { "code": "MISSING_SCOPE", "message": "The connected key is missing the CARDS scope." } }
-```
-
-#### `POST /cards/issuers/{name}/disconnect` and `/reconnect`
-
-Session. Permission `cards:write` (Admin only is also reasonable; see open questions). Disconnect stops syncing; existing cards keep working at the issuer.
-
-#### `GET /cards/webhook-health`
-
-Session. Feeds the "Card webhooks" card on Issuers.
-
-```json
-{ "data": [ { "event": "cardholder.status_updated", "endpoint": "https://api.theorangecard.com/hooks/cards", "delivered": 61, "failed": 2, "lastAt": "2026-11-27T10:05:00Z", "status": "RETRYING" } ] }
-```
+- `GET /cards/issuers` — the issuer list on this page (name, `providerKey`, program, status, variants, `lastWebhookAt`, counts). Today it would be built from `GET /cards/products?providerKey=` per provider.
+- `POST /cards/issuers/{providerKey}/test`, `/disconnect`, `/reconnect` — Test connection and Disconnect.
+- `GET /cards/webhook-health` — delivery counts per card event for the "Card webhooks" card.
+- `GET /cards/{publicId}/balance` and `GET /cards/{publicId}/transactions` — the card view's spend power, ledger balance and transactions table, if the backend does not already publish them under another path.
 
 ### 8.9 Reports: exports, statements, reconciliation
 
@@ -1947,78 +1705,83 @@ POST /me/2fa/totp returns the secret, pending for 10 minutes -> Scan the QR code
 
 ### 8.21 Payment links
 
-Page: `payment-links.html` (round 12). Data file: `pages/js/data/payment-links.js`. Key + session. Permissions `payments:read`, `payments:write`.
+Page: `payment-links.html` (round 12). Data file: `pages/js/data/payment-links.js`. Session (`/dashboard/widget/…`). Permissions `payments:read`, `payments:write`.
 
-A payment link is a reusable checkout URL. Each time a customer opens it, a payment (checkout) is created with `metadata.paymentLink` set to the link ID, so link payments appear in `GET /payments`, in webhooks and on the receipt.
+A payment link is a reusable checkout URL. Each time a customer opens it, a checkout session is created with `metadata.paymentLink` set to the link ID; once the customer pays, the session's `paymentRequestId` joins it to a payment in `GET /dashboard/payments`.
 
 ```json
 {
-  "object": "payment_link",
-  "linkId": "plk_7f21c0a9e4",
-  "title": "Invoice 1001",
-  "description": "Website design, November",
+  "id": "00000039-aaaa-4bbb-8ccc-000000000039",
+  "title": "Smoke test card then USDC",
+  "description": null,
   "currency": "USD",
-  "amountMode": "FIXED",
-  "amount": "25.00",
-  "paymentWay": "CHOOSE",
-  "url": "https://pay.theorangecard.com/l/plk_7f21c0a9e4",
+  "amount": "20.00",
+  "customerSetsAmount": false,
+  "minAmount": null,
+  "maxAmount": null,
+  "method": { "id": "GUIDED", "label": "Card, then USDC" },
   "status": "ACTIVE",
-  "usage": { "opened": 4, "paid": 2, "received": "50.00" },
-  "createdAt": "2026-11-20T09:12:00Z"
+  "url": "https://pay-api.example.com/l/<token>",
+  "uses": 1,
+  "stats": { "opened": 1, "paid": 0, "paidTotal": "0.00" },
+  "createdAt": "2026-12-09T10:10:42.289Z",
+  "disabledAt": null
 }
 ```
 
-- `amountMode`: `FIXED` (needs `amount`) or `CUSTOMER` (the customer types it; `amount` is null).
-- `paymentWay`: `CHOOSE` (customer picks), `CARD`, `CARD_USDC` (card, settled as USDC), `FORUMPAY` (crypto), `BANK`. Which ways are allowed depends on `currency`.
-- `status`: `ACTIVE` or `INACTIVE`.
+- `customerSetsAmount: false` needs `amount`. With `true` the customer types the amount (`amount` null) within the optional `minAmount` and `maxAmount`; the form shows Minimum and Maximum (both optional) only then.
+- `method` is one entry of `GET /dashboard/widget/payment-link-methods?currency=USD` → `{ currency, enabled, methods: [{ id, label, sublabel, … }] }`. Seen ids: `GUIDED` ("Card, then USDC"), `CARD` ("Card"), `FORUMPAY.PAYMENT_LINK.CRYPTOCURRENCY.PAYIN|USD|` ("Pay with crypto", min 1.00) and `FORUMPAY.PAYMENT_LINK.FIAT_CURRENCY.PAYIN|USD|` ("Pay by card", min 15.00); EUR offers the two ForumPay ones. `enabled: false` means checkout is off for that currency: the form says so and cannot make the link. There is no "Customer chooses" and no "Local bank transfer" way.
+- `status`: `ACTIVE` or `DISABLED` (with `disabledAt`).
+- `stats.paid` and `paidTotal` count sessions that are `PAID` or `PAID_LATE`.
 
 | Method and path | Notes |
 | --- | --- |
-| `POST /payment-links` | Body `{ "title" (1 to 80), "description" (≤ 200), "currency", "amountMode", "amount", "paymentWay" }`. `Idempotency-Key` required. Returns the link with `url` |
-| `GET /payment-links?status=active` | `active`, `inactive` or all. Newest first |
-| `GET /payment-links/{linkId}` | One link |
-| `GET /payment-links/{linkId}/payments` | Checkouts made from the link: `requestId`, `customer { name, email }`, `openedAt`, `amount`, `status`, `attempt` |
-| `POST /payment-links/{linkId}/deactivate` | Switch off: new visitors see "This link is no longer active"; checkouts already open can finish |
-| `POST /payment-links/{linkId}/activate` | Switch on again |
+| `GET /dashboard/widget/payment-links` | `{ links: [...] }`, newest first. The page's tabs (Active, Disabled, All) filter in the dashboard |
+| `POST /dashboard/widget/payment-links` | Body `{ title, description?, currency, amount?, customerSetsAmount, minAmount?, maxAmount?, method }`. Returns the link with `url` |
+| `PATCH /dashboard/widget/payment-links/{id}` | `{ "status": "ACTIVE" }` or `{ "status": "DISABLED" }`. Disabled: new visitors see that the link is no longer available; checkouts already open can finish |
+| `GET /dashboard/widget/payment-links/{id}/sessions` | `{ link, sessions: [...] }`: each session has `referenceId` (`link-…-n`, n is the attempt), `amount`, `currency`, `status`, `customer { name, email }`, `createdAt`, `expiresAt`, `url` and `paymentRequestId` (null until a payment exists) |
+| `GET /dashboard/widget/payment-link-methods?currency=` | The ways of paying for that currency |
 
-On the payment object, `metadata.paymentLink` is `{ "linkId", "title", "attempt" }`, and `customer` gains an optional `name`. `completedAt` (or `closedAt` for failed and cancelled) is returned for the receipt.
+Session status (`WidgetSessionStatus`): `CREATED`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED`, `PAID_LATE`. `PAID_LATE` is styled and counted like `PAID`; an `EXPIRED` session can still become `PAID_LATE`. The Transactions drawer's "Payment link & customer" section shows the attempt as "Attempt #n".
 
 ### 8.22 Checkout design, widget and on-ramp sessions
 
-Page: `checkout-design.html` (round 12). Data file: `pages/js/data/checkout.js`. Session for the design; key with the `widget` scope for sessions.
+Page: `checkout-design.html` (round 12). Data file: `pages/js/data/checkout.js`. Session for the design and the tables; key with the `WIDGET` scope for sessions.
 
-#### `GET /checkout/design` and `PUT /checkout/design`
+#### `GET /dashboard/widget/branding` and `PUT /dashboard/widget/branding`
+
+`GET` returns `{ branding, defaults, design, crossmintPageConfigured, logoLimits }`:
 
 ```json
 {
-  "theme": "midnight",
-  "corners": "rounded",
-  "displayName": "Niwan",
-  "accent": "#2f6bff",
-  "logo": { "type": "none" },
-  "cardPage": "default",
-  "supportUrl": "https://niwan.example/support",
-  "termsUrl": "https://niwan.example/terms",
-  "updatedAt": "2026-12-08T10:00:00Z"
+  "branding": { "displayName": null, "accent": null, "theme": null, "corners": null, "logoKind": null, "logoValue": null, "supportUrl": null, "termsUrl": null, "crossmintPage": null },
+  "defaults": { "brandName": "Payment", "accent": "#2f6bff", "theme": "MIDNIGHT", "corners": "ROUNDED" },
+  "design": { "themes": ["MIDNIGHT", "OCEAN"], "corners": ["ROUNDED", "SOFT"], "crossmintPages": ["OURS", "PROVIDER"] },
+  "crossmintPageConfigured": true,
+  "logoLimits": { "defaultMaxBytes": 24576 }
 }
 ```
 
-Rules: `theme` one of `midnight`, `ocean`, `forest`, `ember`, `graphite`; `corners` `rounded`, `soft`, `sharp`; `displayName` ≤ 60; `accent` `#rrggbb`; `logo` `{ "type": "none" }`, `{ "type": "upload", "data": "data:image/png;base64,…" }` (PNG, JPEG or WebP, ≤ 24 KB, the server re-encodes it) or `{ "type": "url", "url": "https://…" }`; `cardPage` `default`, `ours`, `provider`; links `https` only. New checkouts use the saved design; open ones keep theirs. Permission `settings:manage`.
+`PUT` sends only what changed; `null` clears a value back to the platform default. Rules: `theme` `MIDNIGHT`, `OCEAN`, `FOREST`, `EMBER`, `GRAPHITE`; `corners` `ROUNDED`, `SOFT`, `SHARP`; `accent` `#rrggbb`; `logoKind` `DATA` (with `logoValue` a base64 data URI of a PNG, JPEG or WebP, 24 KB decoded at most) or `LINK` (with `logoValue` an https URL on the partner's own host); `crossmintPage` `OURS` (our page with the partner's look), `PROVIDER` (Crossmint's own page) or `null` (our page where one is set up, else Crossmint's); links `https` only. New checkouts use the saved design; open ones keep theirs. Permission `settings:manage`.
 
-#### `GET /checkout/features`
+When `crossmintPageConfigured` is `false`, the card payment page step shows: "Our own page is not set up on this environment yet, so card payments open on Crossmint's page whatever you choose here."
 
-`{ "onrampByCard": true, "buyFirstThenPay": false }`. Set by the platform team; read only in the dashboard.
+#### `GET /dashboard/widget/features`
+
+```json
+{ "checkout": true, "onramp": true, "buyThenPay": true, "skipQuestion": true, "payByCard": false, "limits": { "min": null, "max": null }, "orderWindowHours": 72, "purchaseWaitHours": 48 }
+```
+
+Set by the platform team; read only. The page shows four chips — Buy crypto by card (`onramp`), Buy first, then pay (`buyThenPay`), Always buy first (`skipQuestion`), Pay by card to you (`payByCard`) — and a line with the order window, the purchase wait and the limits (`null` = no minimum or maximum), plus a note on the stage messages the checkout receives (`OFFER`, `CHOOSE`, `BUY_FORM`, `BUY_WAIT`, `FUNDED`, `SENDING`, `PAID`, `CARD_FORM`, `CARD_WAIT`): hints for help text, never proof of payment.
 
 #### Widget and on-ramp sessions
 
 | Method and path | Notes |
 | --- | --- |
-| `POST /widget/sessions` | From the partner server. Body `{ "referenceId", "amount", "currency", "customer"?, "returnUrl"? }`. Returns `{ "sessionId", "url", "expiresAt" }`; open `url` in the browser |
-| `GET /widget/sessions/{id}` | Status `CREATED`, `PENDING`, `PAID`, `EXPIRED`, `CANCELLED` |
-| `POST /widget/sessions/{id}/cancel` | Cancel before payment |
-| `GET /widget/methods` | Ways of paying available for an amount and currency |
-| `POST /widget/onramp-sessions` | Card → crypto to an external wallet (`CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN`) |
-| `GET /widget/onramp-sessions` | The on-ramp sessions table: `created`, `reference`, `amount`, `currency`, `wallet` (masked), `status` |
+| `POST /widget/sessions` | From the partner server (`WIDGET` scope). Body `{ "reference", "amount", "currency", "ways"?, "returnUrl"? }`; `ways` narrows to `BLOCKCHAIN_RAIL` and/or `FORUMPAY`. Returns the session with its `url` |
+| `GET /widget/sessions/{id}` | Status `CREATED`, `PENDING`, `PAID`, `FAILED`, `EXPIRED`, `CANCELLED`, `PAID_LATE` |
+| `POST /widget/onramp-sessions` | Card → crypto to the buyer's own wallet (`CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN`), with `reference` and `customer.email` |
+| `GET /dashboard/widget/onramp-sessions` | The on-ramp sessions table (`limit` 1–100, `status`, `referenceId`): created, reference, amount, currency, wallet (masked), status. Status `CREATED`, `PENDING`, `PAID`, `FAILED`, `REJECTED`, `CANCELLED`, `ERROR`, `EXPIRED`, `REFUNDED`, `PARTIALLY_REFUNDED` |
 
 ### 8.23 Partner API paths used in the ForumPay guide
 
@@ -2123,15 +1886,21 @@ The server re-checks every rule the dashboard checks. The UI rules are a conveni
 
 | Field | Rule | Where in the UI |
 | --- | --- | --- |
-| Payment `amount` | Decimal string, up to 9 digits and 2 decimals (`^\d{1,9}(\.\d{1,2})?$`), at least the offering minimum (Crossmint 1.00, ForumPay 5.00, Blockchain rail 10.00) | Create payment |
-| Payment `currency` | One the offering accepts | Create payment |
-| `referenceId` | 1–64 characters, letters, digits, `-` and `_` | Create payment |
-| Customer email | Optional; local part ≤ 64, domain ≤ 190, total ≤ 254 | Create payment |
-| `description` | Optional, ≤ 140 characters | Create payment |
-| Refund `amount` | `0.01` to the refundable amount, 2 decimals | Refund drawer |
-| Payout `amount` | ≥ 10.00, ≤ available balance, more than the network fee | New payout |
-| Payout `address` | TRC20 `^T[1-9A-HJ-NP-Za-km-z]{33}$`; ERC20 and Polygon `^0x[0-9a-fA-F]{40}$` (also check the EIP-55 checksum when mixed case) | New payout |
-| Payout `reference` | 1–40 characters, letters, digits, `.`, `-`, `_` | New payout |
+| Payment `amount` | Decimal string, at most 20 integer digits and 18 decimals (`^\d{1,20}(\.\d{1,18})?$`), at least the offering minimum (ForumPay link crypto 1.00, link card 15.00, direct crypto 5.00) | Create payment |
+| Payment `currency` | One the offering accepts (ForumPay USD or EUR; Crossmint on-ramp USD only) | Create payment |
+| Payment `requestId` | Required, partner-generated, unique; 1–64 letters, digits, `-` and `_` in the dashboard. A taken one is `409` | Create payment |
+| `referenceId` | Optional; 1–64 characters, letters, digits, `-` and `_` | Create payment |
+| `providerParams` | Only the keys the offering's `fields` list. ForumPay direct crypto: `paymentType` (`USDT_TRC20`, `USDT`, `USDT_POLYGON`) and `clientIp` (IPv4), both required. Crossmint: optional `customerEmail` (local part ≤ 64, domain ≤ 190, total ≤ 254) | Create payment |
+| `forwarding` | `PROVIDER` (default) or `BLOCKCHAIN_RAIL` (forwardable offering, USD only) | Create payment |
+| Refund `amount` | More than 0 and at most `refundableAmount`, at the currency's scale (2 decimals) | Refund drawer, Refund a payment |
+| Refund `requestId` | Required, unique per payment; same id and amount replays, a different amount is `409` | Refund drawer (generated) |
+| Refund `referenceId` | Optional credit note / reference, ≤ 64 characters | Refund drawer |
+| Refund reason | Optional free text, sent as `providerParams.refundReason` (≤ 200 in the dashboard) | Refund drawer |
+| Payout `amount` | USDT, more than 0, at most 6 decimals, at most what is available to withdraw. No minimum or fixed fee is published; the network fee comes out of the amount | New payout |
+| Payout `chain` | `TRON`, `ETHEREUM` or `POLYGON` | New payout |
+| Payout `destinationAddress` | Tron `^T[1-9A-HJ-NP-Za-km-z]{33}$`; Ethereum and Polygon `^0x[0-9a-fA-F]{40}$` (format only; also check the EIP-55 checksum when mixed case) | New payout |
+| Payout `referenceId` | 1–40 characters, letters, digits, `.`, `-`, `_` | New payout |
+| Payment link amount | Fixed: more than 0, at least the method's minimum. Customer types it: optional `minAmount` and `maxAmount`, `maxAmount` ≥ `minAmount` | Payment links |
 | Cardholder name | Starts with a letter; letters, apostrophe, space and hyphen; 1–40 characters | Add cardholder |
 | Cardholder email | As above | Add cardholder |
 | Cardholder phone | Digits and spaces, 6–15 characters, plus a country code | Add cardholder |
@@ -2207,16 +1976,15 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | GET | `/notifications`, `/notifications/unread-count` | session | own |
 | POST | `/notifications/{id}/read`, `/notifications/read-all` | session | own |
 | DELETE | `/notifications/{id}` | session | own |
-| GET | `/metrics/overview`, `/metrics/volume`, `/metrics/breakdown` | session | `payments:read` |
-| GET | `/payments`, `/payments/{requestId}`, `/payments.csv` | key + session | `payments:read` |
+| GET | `/dashboard/analytics/kpis` (`/metrics/volume` daily series is a proposal) | session | `payments:read` |
+| GET | `/payments`, `/payments/{requestId}`, `/payments/options` (key); `/dashboard/payments`, `/dashboard/payments/{requestId}` (session) | key + session | `payments:read` |
 | POST | `/payments` | key + session | `payments:write` |
-| POST | `/payments/cancel` | key + session | `payments:write` |
-| GET | `/refunds`, `/refunds/summary`, `/refunds/{refundId}` | key + session | `payments:read` |
-| POST | `/refunds` | key + session | `refunds:write` |
-| GET | `/balances`, `/payouts/config`, `/payouts`, `/payouts/{payoutId}` | key + session | `payouts:read` |
-| POST | `/payouts` | key + session | `payouts:write` |
-| POST | `/payouts/{payoutId}/approve`, `/reject` | session | `payouts:approve` |
-| POST | `/payouts/{payoutId}/cancel` | key + session | `payouts:write` |
+| POST | `/payments/{requestId}/cancel` (no body; only offerings with `related.CANCEL`) | key | `payments:write` |
+| GET | `/payments/{requestId}/refunds` (portal-wide `/refunds` is a proposal) | key (`REFUNDS`) | `payments:read` |
+| POST | `/payments/{requestId}/refunds` | key (`REFUNDS`) | `refunds:write` |
+| GET | Available to withdraw and the payouts list (proposals); a payout is read with `/payments/{requestId}` | key + session | `payouts:read` |
+| POST | `/payments/payouts` (USDT, no cancel) | key | `payouts:write` |
+| POST | `/payouts/{payoutId}/approve`, `/reject` (Portal proposal) | session | `payouts:approve` |
 | GET | `/cards/cardholders`, `/cards/cardholders/{id}` | key + session | `cards:read` |
 | POST | `/cards/cardholders` | key + session | `cards:write` |
 | PATCH | `/cards/cardholders/{id}` | key + session | `cards:write` |
@@ -2239,11 +2007,11 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | GET | `/dashboard/api-keys` | session | `keys:manage` |
 | POST | `/dashboard/api-keys` (and `/api-keys/{id}/rotate`, proposal) | session | `keys:manage` |
 | PATCH, DELETE | `/dashboard/api-keys/{keyId}` (PATCH: allowed offerings only) | session | `keys:manage` |
-| GET | `/payment-links`, `/payment-links/{id}`, `/payment-links/{id}/payments` | key + session | `payments:read` |
-| POST | `/payment-links`, `/payment-links/{id}/deactivate`, `/activate` | key + session | `payments:write` |
-| GET | `/checkout/design`, `/checkout/features` | session | any |
-| PUT | `/checkout/design` | session | `settings:manage` |
-| GET, POST | `/widget/sessions`, `/widget/sessions/{id}`, `/cancel`, `/widget/methods`, `/widget/onramp-sessions` | key (`widget` scope) + session | `payments:write` |
+| GET | `/dashboard/widget/payment-links`, `/dashboard/widget/payment-links/{id}/sessions`, `/dashboard/widget/payment-link-methods` | session | `payments:read` |
+| POST, PATCH | `/dashboard/widget/payment-links`, `PATCH /dashboard/widget/payment-links/{id}` `{ status }` | session | `payments:write` |
+| GET | `/dashboard/widget/branding`, `/dashboard/widget/features`, `/dashboard/widget/onramp-sessions` | session | any |
+| PUT | `/dashboard/widget/branding` | session | `settings:manage` |
+| GET, POST | `/widget/sessions`, `/widget/sessions/{id}`, `/widget/onramp-sessions` | key (`WIDGET` scope) | `payments:write` |
 | GET | `/dashboard/webhooks`, `/dashboard/webhooks/{publicId}` (delivery queue) | session | `webhooks:manage` |
 | GET | `/dashboard/webhook-endpoints`, `/dashboard/webhook-endpoints/{id}`, `/dashboard/webhook-event-types` | session | `webhooks:manage` |
 | POST | `/dashboard/webhook-endpoints`, `/dashboard/webhook-endpoints/{id}/rotate-secret` | session | `webhooks:manage` |

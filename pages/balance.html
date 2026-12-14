@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Partner Balance</h1>
-          <p class="page__sub">USDT you hold with us in advance. Card orders paid from your balance are taken from it instantly, instead of each order being paid at its own address.</p>
+          <p class="page__sub">USDT you hold with us in advance. Card orders paid from your balance are taken from it instantly, instead of each order being paid at its own address. Pay in any amount, any time; a balance cannot be withdrawn.</p>
         </div>
         <div class="page__actions">
           <button class="btn btn--lg" type="button" data-refresh><i data-icon="rotate"></i>Refresh</button>
@@ -57,7 +57,7 @@
         </section>
 
         <section aria-labelledby="wallets-title" data-lazy="wallets" aria-busy="true">
-          <h2 class="section-title" id="wallets-title">Your prepaid wallets</h2>
+          <h2 class="section-title" id="wallets-title">Your balance per network</h2>
           <div class="bal-wallets" data-skeleton><span class="skeleton skeleton--block"></span><span class="skeleton skeleton--block"></span></div>
           <div class="bal-wallets" data-lazy-content data-wallets></div>
         </section>
@@ -66,16 +66,16 @@
           <div class="card__head">
             <div>
               <h2 class="card__title">Statement</h2>
-              <p class="t-meta">Every deposit, order and refund, with the wallet balance after it.</p>
+              <p class="t-meta">Every payment in, order paid, order returned and staff correction, with the balance after it.</p>
             </div>
           </div>
           <div class="toolbar">
-            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Reference or order ID" aria-label="Search the statement" maxlength="80" data-filter="q"></div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Order ID or transaction ID" aria-label="Search the statement" maxlength="80" data-filter="q"></div>
             <select class="select select--sm" aria-label="Network" data-filter="network">
-              <option value="">All networks</option><option value="TRON" data-icon="tron">USDT on TRC-20</option><option value="BSC" data-icon="bsc">USDT on BSC</option>
+              <option value="">All networks</option><option value="TRON" data-icon="tron">USDT on TRON</option><option value="BSC" data-icon="bsc">USDT on BSC</option>
             </select>
             <select class="select select--sm" aria-label="Movement type" data-filter="kind">
-              <option value="">All movements</option><option value="deposit">Deposits</option><option value="card_order">New cards</option><option value="top_up">Top-ups</option><option value="refund">Refunds</option>
+              <option value="">All movements</option><option value="PREFUNDING_PAYMENT">Money you paid in</option><option value="ORDER_PAYMENT">Orders paid</option><option value="ORDER_RETURN">Orders returned</option><option value="STAFF_ADJUSTMENT">Corrections by our staff</option>
             </select>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--sm" type="button" data-export><i data-icon="download"></i>Export CSV</button>
