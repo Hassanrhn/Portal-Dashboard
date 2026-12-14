@@ -1,7 +1,9 @@
 /*
  * API keys: Live/Test filtered key list with scopes, offering restrictions, created and last-used dates.
- * Create key drawer (name, environment, scopes, offerings, IP allowlist) → reveal-once secret dialog.
- * Each row has one overflow menu: rename, rotate secret (24 h overlap, reveal once) and revoke (danger confirm).
+ * Create key drawer (optional label, environment, scopes, offerings, IP allowlist) → reveal-once secret dialog.
+ * Each row has one overflow menu: rename, edit offerings, rotate secret (24 h overlap, reveal once) and revoke.
+ * Real backend: label, scopes (PAYMENTS, CARDS, REFUNDS, WIDGET), allowedOfferings, revoke. Test/Live environments,
+ * IP allowlist, rename and rotate are design proposals (docs/API.md §15.2). Unlabelled keys show their key ID.
  * Secrets are generated with crypto.getRandomValues, never stored, never put in the URL or the DOM after Done.
  * ?scope=cards opens the create drawer with the Cards scope preselected (linked from the card pages).
  */
@@ -12,14 +14,17 @@
   const { el, btn, iconEl, fmt } = Portal;
   const keys = Portal.data.apiKeys;
   const OFFERINGS = Portal.data.offerings;
+  const keyName = (k) => k.label || 'Unlabeled key';
+  const MAX_OFFERINGS = 50;
+  const NOT_ENFORCED = 'Records intent. The payment routes do not yet enforce this list; a limited key still reaches everything your account is granted today.';
   const NOW = Date.UTC(2026, 10, 27, 12);
   const $ = (s, scope = document) => scope.querySelector(s);
 
   const SCOPES = [
-    { id: 'payments', label: 'Payments', desc: 'Create and read pay-ins, payouts, refunds and cancellations.' },
-    { id: 'cards', label: 'Cards', desc: 'Manage cardholders, cards and card orders with Axys, Hypercard and Interlace.' },
-    { id: 'reports', label: 'Reports read', desc: 'Download statements and exports. Read only.' },
-    { id: 'widget', label: 'Widget', desc: 'Open hosted checkouts and on-ramp sessions from your server (POST /widget/sessions).' },
+    { id: 'payments', label: 'Payments API', desc: 'Create and read pay-ins, payouts and cancellations.' },
+    { id: 'cards', label: 'Cards API', desc: 'Manage cardholders, cards and card orders with Axys, Hypercard and Interlace.' },
+    { id: 'refunds', label: 'Refunds API', desc: 'Refund payments. Not included in Payments.' },
+    { id: 'widget', label: 'Widget API', desc: 'Open hosted checkouts and on-ramp sessions from your server (POST /widget/sessions).' },
   ];
   const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.id, s.label]));
   const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -90,7 +95,7 @@
         el('p', { text: intro }),
         el('div', { className: 'input-group input-group--trailing' }, [field, el('span', { className: 'input-group__action' }, [copy])]),
         el('p', { className: 'banner' }, [iconEl('alert'), el('span', { text: 'This secret will not be shown again. Store it in your secret manager now. If you lose it, rotate the key.' })]),
-        el('label', { className: 'check' }, [ack, el('span', { text: 'I have copied this key and stored it safely' })]),
+        el('label', { className: 'check' }, [ack, el('span', { text: 'I have copied this key' })]),
       ])],
       footer: [done],
     });
@@ -101,10 +106,10 @@
   /* Table ------------------------------------------------------------------------------- */
   const table = Portal.dataTable($('[data-table]'), {
     pageSize: 10,
-    rowLabel: (k) => `key ${k.name}`,
+    rowLabel: (k) => `key ${keyName(k)}`,
     empty: { icon: 'key', title: 'No keys here yet', text: 'Create a key to call the API from your server. Start with a Test key.', action: btn('Create key', { variant: 'primary', iconName: 'plus', onClick: () => openCreate() }) },
     columns: [
-      { label: 'Name', filter: { type: 'text', value: (k) => k.name, placeholder: 'e.g. Checkout server' }, render: (k) => el('span', {}, [k.name, k.ips.length ? el('span', { className: 'cell-sub', text: `${k.ips.length} allowed IP ${k.ips.length === 1 ? 'range' : 'ranges'}` }) : null]) },
+      { label: 'Label', filter: { type: 'text', value: (k) => keyName(k), placeholder: 'e.g. Checkout server' }, render: (k) => el('span', {}, [k.label || el('span', { className: 'u-muted', text: 'Unlabeled key' }), k.ips.length ? el('span', { className: 'cell-sub', text: `${k.ips.length} allowed IP ${k.ips.length === 1 ? 'range' : 'ranges'}` }) : null]) },
       { label: 'Key ID', filter: { type: 'text', value: (k) => k.id }, render: (k) => keyIdCell(k.id) },
       { label: 'Scopes', render: (k) => Portal.chipList(k.scopes.map((s) => SCOPE_LABEL[s]), { max: 2, title: 'Scopes' }) },
       { label: 'Allowed offerings', render: (k) => offeringSummary(k.offerings) },
@@ -122,14 +127,14 @@
       { label: 'Rotate secret', icon: 'rotate', description: 'Old secret works for 24 hours more', onSelect: () => rotateKey(k) },
       'separator',
       { label: 'Revoke', icon: 'trash', tone: 'danger', description: 'Requests fail immediately', onSelect: () => revokeKey(k) },
-    ], `Actions for ${k.name}`);
+    ], `Actions for ${keyName(k)}`);
     if (k.status === 'revoked') trigger.disabled = true;
     return trigger;
   }
 
   function matches(k) {
     const q = filters.q.trim().toLowerCase();
-    return !q || k.name.toLowerCase().includes(q) || k.id.toLowerCase().includes(q);
+    return !q || k.label.toLowerCase().includes(q) || k.id.toLowerCase().includes(q);
   }
 
   function apply() {
@@ -158,10 +163,12 @@
 
   /* Allowed offerings (round 12) ----------------------------------------------------------
      A key is Unlimited (reaches everything the account is granted) or limited to a list of
-     offering IDs and provider wildcards such as "CROSSMINT.*" (every Crossmint offering, also later ones). */
+     entries: a full offering ID, or a bare gateway key such as "CROSSMINT" (every Crossmint offering, also later
+     ones). At most 50 entries. Unlimited is null on PATCH and omitted on create. The list records intent only:
+     the payment routes do not enforce it yet. */
   const PROVIDERS = [...new Set(OFFERINGS.map((o) => o.split('.')[0]))].sort();
 
-  const offeringLabel = (o) => (o.endsWith('.*') ? `${o.slice(0, -2)} (all)` : o);
+  const offeringLabel = (o) => (o.includes('.') ? o : `${o} (all)`);
   function offeringSummary(list) {
     if (!list.length) return Portal.chipList([{ text: 'Unlimited', title: 'Reaches every offering the account is granted' }], { max: 1 });
     return Portal.chipList(list.map(offeringLabel), { max: 1, mono: true, title: 'Allowed offerings' });
@@ -170,20 +177,25 @@
   /**
    * Allowed offerings picker (v2). Two choices first: Unlimited, or only the offerings I pick.
    * Then a search box and one section per provider: an "All <provider> offerings" switch
-   * (stored as PROVIDER.*, includes offerings added later) and its offerings, with a live count.
+   * (stored as the bare gateway key, includes offerings added later) and its offerings, with a live count.
    * Returns { node, read, validate }; read() is [] for Unlimited.
    */
   function offeringPicker(selected, prefix) {
+    const intent = el('p', { className: 'note' }, [iconEl('info'), el('span', { text: NOT_ENFORCED })]);
+    if (!OFFERINGS.length) {
+      const empty = el('p', { className: 'note' }, [iconEl('info'), el('span', { text: 'No offerings granted to your account yet. A key you mint now reaches everything the platform grants you later.' })]);
+      return { node: empty, read: () => [], validate: () => true };
+    }
     const mode = (value, title, desc, checked) => radioCard(`${prefix}-mode`, value, title, desc, checked);
     const modes = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Allowed offerings' } }, [
-      mode('all', 'Unlimited', 'Every offering your account is granted, also ones added later.', !selected.length),
-      mode('pick', 'Only the ones I choose', 'Calls to anything else fail with 403.', selected.length > 0),
+      mode('all', 'Unlimited', 'Reaches everything my account is granted, also offerings added later.', !selected.length),
+      mode('pick', 'Limit this key to specific offerings', 'Records which offerings this key is meant for.', selected.length > 0),
     ]);
     const search = el('input', { className: 'input', attrs: { type: 'search', id: `${prefix}-search`, placeholder: 'Search offerings', 'aria-label': 'Search offerings', autocomplete: 'off' } });
     const summary = el('p', { className: 'og-summary', attrs: { 'aria-live': 'polite' } });
     const sections = PROVIDERS.map((provider) => {
       const ids = OFFERINGS.filter((o) => o.startsWith(`${provider}.`));
-      const allBox = el('input', { attrs: { type: 'checkbox', role: 'switch', name: `${prefix}-provider`, value: `${provider}.*`, checked: selected.includes(`${provider}.*`) } });
+      const allBox = el('input', { attrs: { type: 'checkbox', role: 'switch', name: `${prefix}-provider`, value: provider, checked: selected.includes(provider) } });
       const count = el('span', { className: 'og__count' });
       const items = ids.map((o) => el('label', { className: 'check og__item', attrs: { 'data-offering': o.toLowerCase() } }, [
         el('input', { attrs: { type: 'checkbox', name: `${prefix}-offering`, value: o, checked: selected.includes(o) } }),
@@ -192,7 +204,7 @@
       const section = el('section', { className: 'og', attrs: { 'data-provider': provider } }, [
         el('header', { className: 'og__head' }, [
           el('span', { className: 'og__title' }, [el('b', { text: provider }), count]),
-          el('label', { className: 'og__all' }, [allBox, el('span', { text: 'All, incl. new ones' })]),
+          el('label', { className: 'og__all' }, [allBox, el('span', { text: 'All offerings, incl. new ones' })]),
         ]),
         el('div', { className: 'og__items' }, items),
       ]);
@@ -233,15 +245,18 @@
     modes.addEventListener('change', sync);
     list.addEventListener('change', sync);
     sync();
-    const node = el('div', { className: 'stack--tight' }, [modes, picker]);
-    const validate = () => Portal.fieldError(search, isAll() || read().length ? '' : 'Choose at least one offering, or pick Unlimited.');
+    const node = el('div', { className: 'stack--tight' }, [modes, intent, picker]);
+    const validate = () => {
+      const n = read().length;
+      return Portal.fieldError(search, isAll() ? '' : !n ? 'Choose at least one offering, or pick Unlimited.' : n > MAX_OFFERINGS ? `Choose at most ${MAX_OFFERINGS} entries. A whole gateway counts as one.` : '');
+    };
     return { node, read, validate };
   }
 
   /** Edit allowed offerings (v2): a side panel on the right, like Create key. */
   function editOfferings(k) {
     const picker = offeringPicker(k.offerings, 'eo');
-    const drawer = Portal.drawer.open({ title: 'Edit allowed offerings', subtitle: `${k.name} · ${k.id}` });
+    const drawer = Portal.drawer.open({ title: 'Edit allowed offerings', subtitle: k.label ? `${k.label} · ${k.id}` : k.id });
     const save = btn('Save changes', { variant: 'primary', onClick: async () => {
       if (!picker.validate()) return;
       save.setAttribute('aria-busy', 'true');
@@ -249,12 +264,9 @@
       k.offerings = picker.read();
       drawer.close();
       apply();
-      Portal.toast(k.offerings.length ? `${k.name}: limited to ${k.offerings.length} ${k.offerings.length === 1 ? 'entry' : 'entries'}` : `${k.name}: unlimited`);
+      Portal.toast(k.offerings.length ? `${keyName(k)}: limited to ${k.offerings.length} ${k.offerings.length === 1 ? 'entry' : 'entries'}` : `${keyName(k)}: unlimited`);
     } });
-    drawer.setBody([
-      el('p', { className: 'note' }, [iconEl('info'), el('span', { text: 'Applies from the next request. The secret stays the same, so nothing needs redeploying.' })]),
-      picker.node,
-    ]);
+    drawer.setBody([picker.node]);
     drawer.setFooter([btn('Cancel', { onClick: () => drawer.close() }), save]);
   }
 
@@ -288,13 +300,15 @@
   const invalidIps = (lines) => lines.filter((line) => !IP_PATTERN.test(line));
 
   function openCreate({ preselect = [] } = {}) {
-    const name = el('input', { className: 'input', attrs: { id: 'ck-name', maxlength: String(NAME_MAX), autocomplete: 'off', placeholder: 'Production checkout', required: true } });
+    const name = el('input', { className: 'input', attrs: { id: 'ck-name', maxlength: String(NAME_MAX), autocomplete: 'off', placeholder: 'Production checkout' } });
     const envCards = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Environment' } }, [
       radioCard('ck-env', 'test', 'Test (recommended)', 'Test data only. No real money moves.', true),
       radioCard('ck-env', 'live', 'Live', 'Real payments and cards.', false),
     ]);
     const scopeList = el('div', { className: 'stack stack--tight' }, SCOPES.map((s) => checkOption('ck-scope', s.id, s.label, s.desc, s.id === 'payments' || preselect.includes(s.id))));
     const picker = offeringPicker([], 'ck');
+    const counter = el('span', { className: 't-meta', text: `0/${NAME_MAX}`, attrs: { 'aria-live': 'polite' } });
+    name.addEventListener('input', () => { counter.textContent = `${name.value.length}/${NAME_MAX}`; });
     const ips = el('textarea', { className: 'input textarea input--mono', attrs: { id: 'ck-ips', rows: '3', maxlength: '1000', autocomplete: 'off', spellcheck: 'false', placeholder: '34.120.18.0/24\n52.14.201.7' } });
 
     const drawer = Portal.drawer.open({
@@ -304,7 +318,11 @@
     drawer.setBody([
       preselect.includes('cards') ? el('p', { className: 'note' }, [iconEl('cards'), el('span', { text: 'Needed for the card program. Cards is preselected so this key can reach cardholders, cards and card orders.' })]) : null,
       el('div', { className: 'form-grid' }, [
-        field('Key label', name, 'Only your team sees this. Up to 100 characters; the API refuses longer labels.'),
+        el('div', { className: 'field' }, [
+          el('div', { className: 'field__row' }, [el('label', { className: 'field__label', text: 'Key label (optional)', attrs: { for: 'ck-name' } }), counter]),
+          name,
+          el('p', { className: 'field__help', text: 'Only your team sees this. Up to 100 characters; the API refuses longer labels. Without one, the key shows as "Unlabeled key".' }),
+        ]),
         group('Environment', 'ck-env-label', [envCards]),
         group('Scopes', 'ck-scope-label', [scopeList]),
         group('Allowed offerings', 'ck-off-label', [picker.node]),
@@ -327,7 +345,7 @@
     const label = name.value.trim();
 
     const checks = [
-      Portal.fieldError(name, label ? '' : 'Enter a name so your team can tell keys apart.'),
+      Portal.fieldError(name, label.length > NAME_MAX ? `Use at most ${NAME_MAX} characters.` : ''),
       Portal.fieldError(form.querySelector('[name="ck-scope"]'), scopes.length ? '' : 'Choose at least one scope.'),
       picker.validate(),
       Portal.fieldError(ips, badIps.length ? `Not an IPv4 address or CIDR range: ${badIps[0].slice(0, 40)}` : ''),
@@ -335,22 +353,20 @@
     if (checks.includes(false)) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
 
     const env = form.querySelector('[name="ck-env"]:checked').value;
-    const key = { id: newKeyId(env), name: label, env, scopes, offerings, ips: ipLines, created: new Date(NOW).toISOString(), lastUsed: null, status: 'active' };
+    const key = { id: newKeyId(env), label, env, scopes, offerings, ips: ipLines, created: new Date(NOW).toISOString(), lastUsed: null, status: 'active' };
     keys.unshift(key);
     drawer.close();
     filters.env = env;
     $('[data-filter="env"]').portalSelect?.(env);
     apply();
-    revealSecret({ title: `Key created: ${label}`, intro: `Use this as the X-Api-Key header for ${env === 'test' ? 'Test' : 'Live'} requests.`, secret: `${key.id}.${randomString(SECRET_LENGTH)}` });
+    revealSecret({ title: `Key created: ${keyName(key)}`, intro: `Use this as the X-Api-Key header for ${env === 'test' ? 'Test' : 'Live'} requests.`, secret: `${key.id}.${randomString(SECRET_LENGTH)}` });
   }
 
   /* Row actions ---------------------------------------------------------------------------- */
   function renameKey(k) {
-    const input = el('input', { className: 'input', attrs: { id: 'rn-name', value: k.name, maxlength: String(NAME_MAX), autocomplete: 'off', placeholder: 'Production checkout' } });
+    const input = el('input', { className: 'input', attrs: { id: 'rn-name', value: k.label, maxlength: String(NAME_MAX), autocomplete: 'off', placeholder: 'Production checkout' } });
     const save = () => {
-      const value = input.value.trim();
-      if (!Portal.fieldError(input, value ? '' : 'Enter a name.')) { input.focus(); return; }
-      k.name = value;
+      k.label = input.value.trim();
       Portal.dialog.close(dialog);
       apply();
       Portal.toast('Key renamed');
@@ -358,7 +374,7 @@
     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') save(); });
     const dialog = openDialog({
       title: 'Rename key',
-      body: [el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Name', attrs: { for: 'rn-name' } }), input, el('p', { className: 'field__help', text: `Key ID ${maskId(k.id)} does not change.` })])],
+      body: [el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Label', attrs: { for: 'rn-name' } }), input, el('p', { className: 'field__help', text: `Key ID ${maskId(k.id)} does not change. Leave empty to show the key ID instead.` })])],
       footer: [btn('Cancel', { attrs: { 'data-dialog-close': '' } }), btn('Save', { variant: 'primary', onClick: save })],
     });
     input.select();
@@ -368,18 +384,18 @@
 
   async function rotateKey(k) {
     const ok = await Portal.confirm({
-      title: `Rotate the secret for ${k.name}?`,
+      title: `Rotate the secret for ${keyName(k)}?`,
       confirmLabel: 'Rotate secret',
       message: 'A new secret is created now. The old secret keeps working for 24 hours so you can deploy the new one, then it stops working.',
       details: [['Key ID', maskId(k.id)], ['Last used', lastUsedText(k)]],
     });
     if (!ok) return;
-    revealSecret({ title: `New secret for ${k.name}`, intro: 'The old secret stops working in 24 hours. The key ID stays the same.', secret: `${k.id}.${randomString(SECRET_LENGTH)}` });
+    revealSecret({ title: `New secret for ${keyName(k)}`, intro: 'The old secret stops working in 24 hours. The key ID stays the same.', secret: `${k.id}.${randomString(SECRET_LENGTH)}` });
   }
 
   async function revokeKey(k) {
     const ok = await Portal.confirm({
-      title: `Revoke ${k.name}?`,
+      title: `Revoke ${keyName(k)}?`,
       tone: 'danger',
       confirmLabel: 'Revoke key',
       cancelLabel: 'Keep key',
@@ -389,7 +405,7 @@
     if (!ok) return;
     k.status = 'revoked';
     apply();
-    Portal.toast(`${k.name} revoked`);
+    Portal.toast(`${keyName(k)} revoked`);
   }
 
   /* Header, palette entries and deep link ------------------------------------------------- */
@@ -397,7 +413,7 @@
   Portal.searchIndex = [
     { label: 'Create API key', hint: 'API keys', run: () => openCreate() },
     { label: 'Create a key with the Cards scope', hint: 'Card program access', run: () => openCreate({ preselect: ['cards'] }) },
-    ...keys.map((k) => ({ label: k.name, hint: maskId(k.id), run: () => { filters.env = k.env; $('[data-filter="env"]').portalSelect?.(k.env); apply(); } })),
+    ...keys.map((k) => ({ label: keyName(k), hint: maskId(k.id), run: () => { filters.env = k.env; $('[data-filter="env"]').portalSelect?.(k.env); apply(); } })),
   ];
   if (params.get('scope') === 'cards') window.setTimeout(() => openCreate({ preselect: ['cards'] }), 400);
 })();

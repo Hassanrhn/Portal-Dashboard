@@ -67,12 +67,8 @@
       const bad = lines(v).filter((line) => !isIpv4OrCidr(line));
       return bad.length ? `Not a valid IPv4 address or CIDR range: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '…' : ''}` : '';
     }],
-    ['checkout', 'co-success', (v) => httpsUrlError(v.trim())],
-    ['checkout', 'co-cancel', (v) => httpsUrlError(v.trim())],
-    ['checkout', 'co-domains', (v) => {
-      const bad = lines(v).filter((d) => !HOSTNAME.test(d));
-      return bad.length ? `Not a valid domain: ${bad.slice(0, 3).join(', ')}. Use a bare domain, such as shop.example.com.` : '';
-    }],
+    // checkoutReturnUrl is nullable: empty means no browser redirect (PATCH /dashboard/settings/checkout-return-url).
+    ['checkout', 'co-return', (v) => (v.trim() ? httpsUrlError(v.trim()) : '')],
     ['notifications', 'rule-rate', (v) => (/^\d{1,2}$/.test(v.trim()) && Number(v) >= 50 && Number(v) <= 99 ? '' : 'Enter a whole number from 50 to 99.')],
     ['notifications', 'ch-recipients', (v) => {
       const list = lines(v);
@@ -97,20 +93,21 @@
   Portal.trackDirty(form, $('[data-save-bar]'), { onSave: () => validate() });
   form.addEventListener('submit', (event) => event.preventDefault());
 
-  /* Checkout redirect preview ------------------------------------------------------------ */
+  /* Checkout return URL preview: only requestId is appended ---------------------------------- */
   function renderPreview() {
-    const value = $('#co-success').value.trim();
+    const value = $('#co-return').value.trim();
     const preview = $('[data-redirect-preview]');
-    if (httpsUrlError(value)) { preview.replaceChildren(el('span', { className: 'u-muted', text: 'Enter a valid https success URL to see the redirect.' })); return; }
+    if (!value) { preview.replaceChildren(el('span', { className: 'u-muted', text: 'No browser redirect configured.' })); return; }
+    if (httpsUrlError(value)) { preview.replaceChildren(el('span', { className: 'u-muted', text: 'Enter a valid https URL to see the redirect.' })); return; }
     const url = new URL(value);
-    const query = `${url.search ? '&' : '?'}requestId=${SAMPLE_REQUEST_ID}&status=PAID`;
+    const query = `${url.search ? '&' : '?'}requestId=${SAMPLE_REQUEST_ID}`;
     const full = `${url.origin}${url.pathname}${url.search}${query}`;
     preview.replaceChildren(
       el('span', {}, [`${url.origin}${url.pathname}${url.search}`, el('span', { className: 'redirect-preview__query', text: query })]),
       el('button', { className: 'copy__btn', attrs: { type: 'button', 'data-copy': full, 'aria-label': 'Copy redirect URL' } }, [Portal.iconEl('copy', 'icon-copy'), Portal.iconEl('check', 'icon-check')]),
     );
   }
-  $('#co-success').addEventListener('input', renderPreview);
+  $('#co-return').addEventListener('input', renderPreview);
   $('[data-save-bar] [data-discard]').addEventListener('click', renderPreview);
   renderPreview();
 

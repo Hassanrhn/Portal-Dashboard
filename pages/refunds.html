@@ -30,7 +30,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Refunds</h1>
-          <p class="page__sub">Money returned to customers on paid payments. Select a row for details.</p>
+          <p class="page__sub">Money returned to customers on paid or partially refunded payments. Select a row for details.</p>
         </div>
         <div class="page__actions">
           <button class="btn btn--lg" type="button" data-export><i data-icon="download"></i>Export CSV</button>
@@ -68,12 +68,12 @@
 
         <section class="card table-card" data-lazy="refunds" aria-busy="true" aria-label="Refunds">
           <div class="toolbar">
-            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="rf_…, req_77b0… or ORD-10492" aria-label="Search refunds" maxlength="80" data-filter="q"></div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="rf-…, req_77b0…, ORD-10492 or CN-…" aria-label="Search refunds" maxlength="80" data-filter="q"></div>
             <div class="segmented segmented--sm" role="radiogroup" aria-label="Status" data-segmented data-filter="status">
               <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
               <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="pending">Pending <span class="segmented__count" data-count="pending"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="succeeded">Succeeded <span class="segmented__count" data-count="succeeded"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed">Failed <span class="segmented__count" data-count="failed"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="refunded">Refunded <span class="segmented__count" data-count="refunded"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed" title="Failed, cancelled or error">Not refunded <span class="segmented__count" data-count="failed"></span></button>
             </div>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>

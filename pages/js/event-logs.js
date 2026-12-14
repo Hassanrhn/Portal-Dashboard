@@ -4,6 +4,7 @@
  *   path / request ID, plus a live tail that prepends a simulated request every 3 s (paused while the browser tab
  *   is hidden). The drawer shows headers with the API key masked, request and response bodies, and links to the payment.
  *   Events: every platform event with its webhook delivery count; the drawer shows the JSON payload.
+ * Neither list has a backend yet (proposal, docs/API.md §15.2); the data is sample data.
  */
 (function () {
   'use strict';
@@ -194,7 +195,8 @@
       ]),
       el('section', { className: 'drawer__section' }, [
         el('h3', { className: 'drawer__section-title', text: 'Payload' }),
-        Portal.codePanel('application/json', { id: e.id, ...e.payload }),
+        // The webhook body is flat (eventType first); receivers de-duplicate on the X-Webhook-Id header, not a body field.
+        Portal.codePanel('application/json', e.payload),
       ]),
     ]);
     drawer.setFooter([

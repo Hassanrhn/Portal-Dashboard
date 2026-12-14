@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Webhooks</h1>
-          <p class="page__sub">Each event is sent once to every enabled endpoint subscribed to it. Select an endpoint to see deliveries and retry failed ones.</p>
+          <p class="page__sub">Each event is sent once to every enabled endpoint subscribed to it. Failed deliveries are retried after 1, 5, 30 and 120 minutes, then dead-lettered. Select an endpoint to see its deliveries.</p>
         </div>
         <div class="page__actions">
           <span class="toolbar__count" data-endpoint-count aria-live="polite"></span>
@@ -57,7 +57,7 @@
             </div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">Retrying</p>
+            <p class="kpi__label">Pending / retrying</p>
             <div class="skeleton-stack kpi__skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
               <p class="kpi__value t-figure" data-kpi="retrying">0</p>
@@ -65,7 +65,7 @@
             </div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">Dead-lettered</p>
+            <p class="kpi__label">Dead letter</p>
             <div class="skeleton-stack kpi__skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
               <p class="kpi__value t-figure" data-kpi="dead">0</p>
@@ -88,9 +88,10 @@
           <div class="toolbar">
             <h2 class="card__title" id="queue-title">Delivery queue</h2>
             <select class="select select--sm" aria-label="Delivery status" data-queue-filter="status">
-              <option value="">All statuses</option><option value="delivered">Delivered</option><option value="retrying">Retrying</option><option value="dead">Dead letter</option>
+              <option value="">All statuses</option><option value="PENDING">Pending / retrying</option><option value="DELIVERED">Delivered</option><option value="DEAD_LETTER">Dead letter (failed)</option>
             </select>
-            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input input--mono" type="search" placeholder="Endpoint ID (we_…), blank for all" aria-label="Endpoint ID" maxlength="40" data-queue-filter="endpoint"></div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input input--mono" type="search" placeholder="Endpoint public id (UUID), blank for all" aria-label="Endpoint public id" maxlength="36" data-queue-filter="endpoint"></div>
+            <button class="btn btn--sm" type="button" data-queue-apply>Apply</button>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--sm" type="button" data-queue-refresh><i data-icon="rotate"></i>Refresh queue</button>
           </div>

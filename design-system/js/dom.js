@@ -46,7 +46,11 @@
     pending: 'warning', awaiting_approval: 'warning', mismatch: 'danger', matched: 'success', resolved: 'success', processing: 'warning', review: 'warning', retrying: 'warning', invited: 'warning', awaiting: 'warning', in_transit: 'warning', needs_scope: 'warning', generating: 'warning',
     failed: 'danger', revoked: 'danger', rejected: 'danger', dead: 'danger', disconnected: 'danger', frozen: 'info', refunded: 'info', partially_refunded: 'info', expired: 'danger', blocked: 'danger',
     needs_attention: 'danger', awaiting_payment: 'warning', in_progress: 'info', in_review: 'warning', error: 'danger', returned: 'danger',
+    paid_late: 'success', pending_approval: 'warning', sent: 'info', dead_letter: 'danger',
     cancelled: '', disabled: '', closed: '', draft: '',
+    // Card program: enrolments, orders, cards (pages/js/data/cards.js)
+    under_review: 'warning', compliance_decline: 'danger', admin_decline: 'danger', suspended: 'danger', offboarded: '', not_enrolled: '',
+    detected: 'warning', window_closed: 'warning', stalled: 'danger', not_activated: 'warning', on_hold: 'danger', submitted: 'warning',
   };
   const humanize = (s) => String(s).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
   function badge(status, label) {

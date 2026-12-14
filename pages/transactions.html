@@ -17,6 +17,7 @@
   <script src="../design-system/js/patterns.js" defer></script>
   <script src="../design-system/js/lazy.js" defer></script>
   <script src="js/data/payments.js" defer></script>
+  <script src="js/data/refunds.js" defer></script>
   <script src="js/data/payment-links.js" defer></script>
   <script src="js/transactions.js" defer></script>
   <script src="js/create-payment.js" defer></script>
@@ -43,14 +44,15 @@
             <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
             <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="paid">Paid <span class="segmented__count" data-count="paid"></span></button>
             <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="pending">Pending <span class="segmented__count" data-count="pending"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed">Failed <span class="segmented__count" data-count="failed"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="refunded">Refunded <span class="segmented__count" data-count="refunded"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed" title="Failed, rejected or error">Failed <span class="segmented__count" data-count="failed"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="cancelled">Cancelled <span class="segmented__count" data-count="cancelled"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="refunded" title="Refunded or partially refunded">Refunded <span class="segmented__count" data-count="refunded"></span></button>
           </div>
           <select class="select select--sm" aria-label="Route" data-filter="route">
-            <option value="">All routes</option><option>Crossmint</option><option>ForumPay</option><option>Blockchain rail</option>
+            <option value="">All routes</option><option value="CROSSMINT">Crossmint</option><option value="FORUMPAY">ForumPay</option><option value="BLOCKCHAIN_RAIL">Blockchain rail</option><option value="SUNPAY">SunPay</option><option value="MLT">MLT</option>
           </select>
           <select class="select select--sm" aria-label="Method" data-filter="method">
-            <option value="">All methods</option><option value="FIAT_CARD">Card</option><option value="CRYPTO">Crypto</option>
+            <option value="">All methods</option><option value="FIAT_CARD">Card</option><option value="DIRECT_DEBIT">Direct debit</option><option value="CRYPTO">Crypto</option><option value="LOCAL">Local payment</option><option value="POS">Point of sale</option><option value="BANK_TRANSFER">Bank transfer</option>
           </select>
           <select class="select select--sm" aria-label="Date range" data-filter="range">
             <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All time</option>
