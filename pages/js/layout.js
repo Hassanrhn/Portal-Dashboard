@@ -23,6 +23,7 @@
       { group: 'cards', label: 'Cards', icon: 'cards', children: [
         { id: 'cardholders', label: 'Cardholders', href: 'cardholders.html' },
         { id: 'card-orders', label: 'Card orders', href: 'card-orders.html' },
+        { id: 'balance', label: 'Balance', href: 'balance.html' },
         { id: 'issuers', label: 'Issuers', href: 'issuers.html' },
       ] },
       { id: 'reports', label: 'Reports', icon: 'reports', href: 'reports.html' },
@@ -70,15 +71,8 @@
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
-  /* Partner shown under the wordmark. Set `logo` to an image path (e.g. 'assets/partner/niwan.svg') to replace the initial. */
-  const PARTNER = { name: 'Niwan', id: '126751', logo: null };
-  const partnerLogo = PARTNER.logo
-    ? el('img', { className: 'logo-sub__mark', attrs: { src: PARTNER.logo, alt: '', width: '16', height: '16' } })
-    : el('span', { className: 'logo-sub__mark', text: PARTNER.name.charAt(0), attrs: { 'aria-hidden': 'true' } });
-  const brandSub = el('p', { className: 'logo-sub' }, [partnerLogo, el('span', { className: 'logo-sub__text', text: `${PARTNER.name} · Partner ID #${PARTNER.id}` })]);
-
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
-    el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo, brandSub])]),
+    el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo])]),
     el('div', { className: 'sidebar__scroll' }, [
       el('nav', { className: 'nav', attrs: { 'aria-label': 'Primary' } }, NAV.primary.flatMap((item) => (item.group ? group(item) : [link(item)]))),
       el('p', { className: 'nav__section', text: 'Developers' }),

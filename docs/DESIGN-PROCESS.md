@@ -81,7 +81,8 @@ title: Design process timeline
 | 18 | Feedback round 11 | Cardholder cards panel on Overview, reviewed as image mockups in four rounds before it was built |
 | 19 | Export of round 11 | The whole prototype (pages, design system, docs) copied unchanged to `archive/v1-round11/` |
 | 20 | Round 12: gap fill from the live portal | 30 December screenshots compared with the prototype; every missing feature, text and pop-up added in the design system: Checkout design, Payment links, payment link on the receipt, webhook wildcards and delivery queue, allowed offerings and Widget scope on keys, the ForumPay guide. Frozen in `archive/v1-round12/` |
-| 21 | Portal v2 (current) | Review of round 12: badges without the dot, status on the right of the amount, copy on every row of the link pop-up, "Checkout" in the sidebar, a cleaner Checkout page, "+n" chip lists, allowed offerings in a side panel |
+| 21 | Portal v2 | Review of round 12: badges without the dot, status on the right of the amount, copy on every row of the link pop-up, "Checkout" in the sidebar, a cleaner Checkout page, "+n" chip lists, allowed offerings in a side panel |
+| 22 | Round 13 (current) | Issuer card art and tooltips, searchable country and phone selects with flags, selects fixed inside drawers, cardholder and card order screens rebuilt on the developers' APIs, the ordering steps and pay step from the old dev UI, a Balance page |
 
 ## 4. Baseline: the old portal
 

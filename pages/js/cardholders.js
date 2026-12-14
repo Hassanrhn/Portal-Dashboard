@@ -9,7 +9,7 @@
 
   const Portal = window.Portal;
   const { el, btn, iconEl, fmt } = Portal;
-  const { NOW, networkOf, issuers, cardholders, cards } = Portal.data.cards;
+  const { NOW, issuerMark, stateOf, issuers, cardholders, cards, orders } = Portal.data.cards;
   const { countries } = Portal;
   const $ = (s, scope = document) => scope.querySelector(s);
 
@@ -38,26 +38,26 @@
   }
   const countryLabel = (code) => withFlag(code, countryOf(code)?.name || code);
   const phoneLabel = (phone) => (dialOf(phone) ? withFlag(dialOf(phone).code, phone) : phone);
-  const networkMark = (issuer) => iconEl(networkOf(issuer), 'network-mark');
-  const issuerLabel = (issuer, text = issuer) => el('span', { className: 'with-flag' }, [networkMark(issuer), text]);
+  const issuerLabel = (issuer, text = issuer) => issuerMark(issuer, { text });
+  const countryName = (code) => countryOf(code)?.name || code;
+  const addressLine = (a) => [a.line1, a.line2, a.city, a.state, a.postal, countryName(a.country)].filter(Boolean).join(', ');
 
-  /** Country code select (flag + dial code) beside the number input. */
-  function phoneInput(id, phone = '') {
+  /** Searchable dial-code select (flag + code, country name as hint) beside the local number. */
+  function phoneInput(id, phone = '', fallback = 'AE') {
     const current = dialOf(phone);
-    const dial = el('select', { className: 'select', attrs: { 'aria-label': 'Country code' } }, countries.map((c) => el('option', {
-      text: `${c.flag} ${c.dial}`, attrs: { value: c.code, selected: c === current },
-    })));
+    const dial = el('select', { className: 'select', attrs: { id: `${id}-dial`, 'aria-label': 'Phone country code' } }, Portal.countryOptions({ dial: true, selected: current?.code || fallback }));
     const number = el('input', { className: 'input', attrs: { id, type: 'tel', maxlength: '15', inputmode: 'tel', autocomplete: 'off', placeholder: '50 123 4567', value: current ? phone.slice(current.dial.length + 1) : phone } });
     return { dial, number, node: el('div', { className: 'phone-row' }, [dial, number]), value: () => `${countryOf(dial.value).dial} ${number.value.trim()}` };
   }
 
-  /** Country select: flag and name in every option. */
-  function countrySelect(id, selected = '') {
-    return el('select', { className: 'select select--block', attrs: { id } }, [
-      el('option', { text: 'Select a country', attrs: { value: '' } }),
-      ...countries.map((c) => el('option', { text: `${c.flag} ${c.name}`, attrs: { value: c.code, selected: c.code === selected } })),
-    ]);
-  }
+  /** Searchable country select: flag and name in every option. */
+  const countrySelect = (id, selected = '') => el('select', { className: 'select select--block', attrs: { id } }, Portal.countryOptions({ selected, placeholder: 'Select a country' }));
+
+  /** Issuer select: each option shows the issuer's own logo. */
+  const issuerSelect = (id, selected = '') => el('select', { className: 'select select--block', attrs: { id } }, issuers.map((i) => el('option', {
+    text: i.status === 'connected' ? `${i.name} · ${i.program}` : `${i.name} (needs Cards scope)`,
+    attrs: { value: i.name, disabled: i.status !== 'connected', selected: i.name === selected, 'data-img': i.logo },
+  })));
   const cardsOf = (holder) => cards.filter((c) => c.cardholderId === holder.id);
   // Sample photos exist for the seeded cardholders only; people added in this session show initials.
   const PHOTO_IDS = new Set(cardholders.map((h) => h.id));
@@ -155,7 +155,7 @@
   });
 
   /* Shared drawer pieces ------------------------------------------------------------ */
-  const kv = (pairs) => el('dl', { className: 'kv' }, pairs.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, [v])]));
+  const kv = (pairs) => el('dl', { className: 'kv' }, pairs.filter(Boolean).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, [v])]));
   const section = (title, children, aside) => el('section', { className: 'drawer__section' }, [
     aside ? el('div', { className: 'field__row' }, [el('h3', { className: 'drawer__section-title', text: title }), aside]) : el('h3', { className: 'drawer__section-title', text: title }),
     ...children,
@@ -187,13 +187,16 @@
     });
     return el('li', { className: 'rows__item' }, [
       el('span', { className: 'table__lead' }, [
-        networkMark(card.issuer),
+        issuerMark(card.issuer),
         el('span', { className: 'rows__main' }, [
           el('span', { className: 'card-row__pan', text: pan }),
           el('span', { className: 'rows__sub', text: `${fmt.humanize(card.type)} · ${card.currency} · limit ${fmt.money(card.limit)} ${card.currency}` }),
         ]),
       ]),
-      el('span', { className: 'rows__meta' }, [Portal.badge(card.status), el('span', { className: 'card-row__switch' }, [toggle])]),
+      el('span', { className: 'rows__meta' }, [
+        card.status === 'active' ? el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: `card-orders.html?new=1&card=${encodeURIComponent(card.id)}`, 'aria-label': `Top up card ${pan}` } }, [iconEl('plus'), 'Top up']) : null,
+        Portal.badge(card.status), el('span', { className: 'card-row__switch' }, [toggle]),
+      ]),
     ]);
   }
 
@@ -231,6 +234,21 @@
     return section('Cards', [content], order);
   }
 
+  /** GET /cards/orders?cardholderPublicId=… : this person's new cards and top-ups. */
+  function ordersSection(holder) {
+    const list = orders.filter((o) => o.cardholderId === holder.id);
+    const STATE = { needs_attention: 'Needs attention', awaiting_payment: 'Awaiting payment', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };
+    const all = el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: `card-orders.html?state=all&q=${encodeURIComponent(holder.email)}` } }, ['All orders', iconEl('arrow-right')]);
+    if (!list.length) return section('Card orders', [el('p', { className: 't-meta', text: 'No orders yet.' })]);
+    return section(`Card orders · ${list.length}`, [el('ul', { className: 'rows' }, list.slice(0, 5).map((o) => el('li', { className: 'rows__item' }, [
+      el('a', { className: 'rows__main inline-link', attrs: { href: `card-orders.html?order=${encodeURIComponent(o.id)}` } }, [
+        el('span', { text: `${o.kind === 'top_up' ? 'Top-up' : 'New card'} · ${o.amount} ${o.amountCurrency}` }),
+        el('span', { className: 'rows__sub', text: `${o.owed} USDT · ${o.paymentSource === 'partner_balance' ? 'Balance' : o.network} · ${fmt.date(o.created)}` }),
+      ]),
+      Portal.badge(stateOf(o) === 'completed' ? 'delivered' : stateOf(o), stateOf(o) === 'completed' ? 'Delivered' : STATE[stateOf(o)]),
+    ])))], all);
+  }
+
   function detailBody(holder, drawer) {
     return [
       holder.status === 'suspended' ? el('div', { className: 'note note--danger' }, [iconEl('lock'), el('span', { text: 'This cardholder is suspended. Their cards decline every purchase.' })]) : null,
@@ -239,12 +257,33 @@
         ['Cardholder ID', Portal.copyable(holder.id)],
         ['Email', Portal.copyable(holder.email, { mono: false, label: 'Copy email' })],
         ['Phone', phoneLabel(holder.phone)],
-        ['Country', countryLabel(holder.country)],
+        holder.dob ? ['Date of birth', fmt.date(`${holder.dob}T00:00:00Z`)] : null,
         ['Issuer', issuerLabel(holder.issuer, `${holder.issuer} · ${issuerOf(holder.issuer).program}`)],
         ['Created', fmt.dateTime(holder.created)],
       ])]),
+      holder.enrolments?.length ? section('Enrolments', [el('ul', { className: 'rows' }, holder.enrolments.map((e) => el('li', { className: 'rows__item' }, [
+        el('span', { className: 'table__lead' }, [issuerMark(e.issuer), el('span', { className: 'rows__main' }, [
+          el('span', { text: e.issuer }),
+          el('span', { className: 'rows__sub', text: e.message ? `${e.reason} · ${e.message}` : `Sent ${fmt.dateTime(e.created)}` }),
+        ])]),
+        Portal.badge(e.status),
+      ])))]) : null,
+      holder.nationality ? section('Identity provenance', [kv([
+        ['Nationality', countryLabel(holder.nationality)],
+        ['Place of birth', countryLabel(holder.birthCountry)],
+        ['Gender', fmt.humanize(holder.gender)],
+        ['Calling code', dialOf(holder.phone) ? withFlag(dialOf(holder.phone).code, `${dialOf(holder.phone).dial} · ${dialOf(holder.phone).code}`) : '—'],
+        ['Cell number', el('span', { className: 'u-mono', text: dialOf(holder.phone) ? holder.phone.slice(dialOf(holder.phone).dial.length + 1).replace(/\s/g, '') : holder.phone })],
+      ])]) : null,
+      holder.address ? section('Residential address', [kv([
+        ['Address', [holder.address.line1, holder.address.line2].filter(Boolean).join(', ')],
+        ['City', [holder.address.city, holder.address.state].filter(Boolean).join(', ')],
+        ['Postal code', holder.address.postal],
+        ['Country', countryLabel(holder.address.country)],
+      ])]) : null,
       section('KYC', [timeline(holder.events)], el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: 'webhooks.html' } }, ['Webhooks', iconEl('arrow-right')])),
       cardsSection(holder, drawer),
+      ordersSection(holder),
     ];
   }
 
@@ -319,51 +358,92 @@
 
   function addCardholder() {
     const maxDob = new Date(NOW).toISOString().slice(0, 10);
-    const text = (id, attrs = {}) => el('input', { className: 'input', attrs: { id, type: 'text', maxlength: '40', autocomplete: 'off', ...attrs } });
-    const first = text('ac-first', { placeholder: 'Ava' });
-    const last = text('ac-last', { placeholder: 'Haddad' });
-    const email = text('ac-email', { type: 'email', maxlength: '254', inputmode: 'email', placeholder: 'ava.haddad@example.com' });
-    const phone = phoneInput('ac-phone');
-    const dob = el('input', { className: 'input', attrs: { id: 'ac-dob', type: 'date', max: maxDob, min: '1900-01-01' } });
-    const country = countrySelect('ac-country');
-    const issuer = el('select', { className: 'select select--block', attrs: { id: 'ac-issuer' } }, issuers.map((i) => el('option', {
-      text: i.status === 'connected' ? `${i.name} · ${i.program}` : `${i.name} (needs Cards scope)`,
-      attrs: { value: i.name, disabled: i.status !== 'connected' },
-    })));
-    if (filters.issuer && issuerOf(filters.issuer).status === 'connected') issuer.value = filters.issuer;
-    country.addEventListener('change', () => { if (country.value) phone.dial.value = country.value; });
+    const input = (id, attrs = {}) => el('input', { className: 'input', attrs: { id, type: 'text', maxlength: '40', autocomplete: 'off', ...attrs } });
+    const select = (id, options) => el('select', { className: 'select select--block', attrs: { id } }, options.map(([value, text]) => el('option', { text, attrs: { value } })));
+    const startIssuer = filters.issuer && issuerOf(filters.issuer).status === 'connected' ? filters.issuer : issuers.find((i) => i.status === 'connected').name;
+
+    const f = {
+      issuer: issuerSelect('ac-issuer', startIssuer),
+      first: input('ac-first', { placeholder: 'Ava' }),
+      last: input('ac-last', { placeholder: 'Haddad' }),
+      email: input('ac-email', { type: 'email', maxlength: '254', inputmode: 'email', placeholder: 'ava.haddad@example.com' }),
+      dob: el('input', { className: 'input', attrs: { id: 'ac-dob', type: 'date', max: maxDob, min: '1900-01-01' } }),
+      gender: select('ac-gender', [['', 'Select'], ['male', 'Male'], ['female', 'Female']]),
+      nationality: countrySelect('ac-nationality'),
+      birthCountry: countrySelect('ac-birth'),
+      phone: phoneInput('ac-phone'),
+      line1: input('ac-line1', { maxlength: '80', placeholder: '12 Marina Walk' }),
+      line2: input('ac-line2', { maxlength: '80', placeholder: 'Apartment, floor (optional)' }),
+      city: input('ac-city', { placeholder: 'Dubai' }),
+      country: countrySelect('ac-country'),
+      state: input('ac-state', { placeholder: 'Dubai' }),
+      postal: input('ac-postal', { maxlength: '15', placeholder: '00000' }),
+    };
+    const sentAs = el('p', { className: 'field__help', attrs: { 'aria-live': 'polite' } });
+    const showSentAs = () => {
+      const digitsOnly = f.phone.number.value.replace(/\D/g, '');
+      sentAs.textContent = digitsOnly ? `Sent to the issuer as ${countryOf(f.phone.dial.value).dial}${digitsOnly}.` : 'Pick the country, then type the number without its code.';
+    };
+    showSentAs();
+    f.phone.number.addEventListener('input', showSentAs);
+    f.phone.dial.addEventListener('change', showSentAs);
+    // Residence usually matches nationality and phone country: fill the ones still empty.
+    f.nationality.addEventListener('change', () => { if (!f.country.value) f.country.value = f.nationality.value; if (!f.birthCountry.value) f.birthCountry.value = f.nationality.value; });
+    f.country.addEventListener('change', () => { if (f.country.value && !f.phone.number.value) { f.phone.dial.value = f.country.value; showSentAs(); } });
+
+    const group = (title, children) => el('fieldset', { className: 'form-section' }, [el('legend', { className: 'form-section__title', text: title }), el('div', { className: 'form-grid form-grid--2' }, children)]);
+    const wide = (node) => el('div', { className: 'span-2' }, [node]);
 
     const drawer = Portal.drawer.open({ title: 'Add cardholder', subtitle: 'The issuer runs KYC after you submit' });
     drawer.setBody([
-      el('div', { className: 'form-grid form-grid--2' }, [
-        field('ac-first', 'First name', first),
-        field('ac-last', 'Last name', last),
-        el('div', { className: 'span-2' }, [field('ac-email', 'Email', email)]),
-        el('div', { className: 'span-2' }, [field('ac-phone', 'Phone', phone.node)]),
-        field('ac-dob', 'Date of birth', dob, `Cardholders must be ${MIN_AGE} or older.`),
-        field('ac-country', 'Country of residence', country),
-        el('div', { className: 'span-2' }, [field('ac-issuer', 'Issuer', issuer, 'Interlace is unavailable until its API key has the CARDS scope.')]),
+      group('Issuer', [wide(field('ac-issuer', 'Issuer', f.issuer, 'Interlace is unavailable until its API key has the CARDS scope.'))]),
+      group('Basic identity', [
+        field('ac-first', 'First name', f.first),
+        field('ac-last', 'Last name', f.last),
+        wide(field('ac-email', 'Email', f.email)),
+        field('ac-dob', 'Date of birth', f.dob, `Must be ${MIN_AGE} or older.`),
+        field('ac-gender', 'Gender', f.gender),
+      ]),
+      group('Identity provenance', [
+        field('ac-nationality', 'Nationality', f.nationality),
+        field('ac-birth', 'Place of birth', f.birthCountry),
+        wide(el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Phone', attrs: { for: 'ac-phone' } }), f.phone.node, sentAs])),
+      ]),
+      group('Residential address', [
+        wide(field('ac-line1', 'Address line 1', f.line1)),
+        wide(field('ac-line2', 'Address line 2', f.line2)),
+        field('ac-city', 'City', f.city),
+        field('ac-country', 'Country of residence', f.country),
+        field('ac-state', 'State / province', f.state),
+        field('ac-postal', 'Postal code', f.postal),
       ]),
     ]);
     drawer.setFooter([
       btn('Cancel', { attrs: { 'data-dialog-close': '' } }),
       btn('Add cardholder', { variant: 'primary', onClick: () => submit() }),
     ], 'KYC starts as pending');
-    first.focus();
+    f.first.focus();
 
     function validate() {
-      const age = dob.value ? ageOn(dob.value, NOW) : NaN;
+      const age = f.dob.value ? ageOn(f.dob.value, NOW) : NaN;
+      const required = (node, message) => [node, Portal.fieldError(node, node.value.trim() ? '' : message)];
       const checks = [
-        Portal.fieldError(first, NAME.test(first.value.trim()) ? '' : 'Enter a first name using letters only.'),
-        Portal.fieldError(last, NAME.test(last.value.trim()) ? '' : 'Enter a last name using letters only.'),
-        Portal.fieldError(email, !EMAIL.test(email.value.trim()) ? 'Enter a valid email address.'
-          : cardholders.some((h) => h.email === email.value.trim().toLowerCase()) ? 'A cardholder with this email already exists.' : ''),
-        Portal.fieldError(phone.number, PHONE.test(phone.number.value.trim()) ? '' : 'Enter 6 to 15 digits, without the country code.'),
-        Portal.fieldError(dob, !dob.value || Number.isNaN(age) || age > 120 ? 'Enter a date of birth.' : age < MIN_AGE ? `Cardholders must be ${MIN_AGE} or older.` : ''),
-        Portal.fieldError(country, country.value ? '' : 'Select a country.'),
-        Portal.fieldError(issuer, issuerOf(issuer.value)?.status === 'connected' ? '' : 'Select a connected issuer.'),
+        [f.issuer, Portal.fieldError(f.issuer, issuerOf(f.issuer.value)?.status === 'connected' ? '' : 'Select a connected issuer.')],
+        [f.first, Portal.fieldError(f.first, NAME.test(f.first.value.trim()) ? '' : 'Enter a first name using letters only.')],
+        [f.last, Portal.fieldError(f.last, NAME.test(f.last.value.trim()) ? '' : 'Enter a last name using letters only.')],
+        [f.email, Portal.fieldError(f.email, !EMAIL.test(f.email.value.trim()) ? 'Enter a valid email address.'
+          : cardholders.some((h) => h.email === f.email.value.trim().toLowerCase()) ? 'A cardholder with this email already exists.' : '')],
+        [f.dob, Portal.fieldError(f.dob, !f.dob.value || Number.isNaN(age) || age > 120 ? 'Enter a date of birth.' : age < MIN_AGE ? `Cardholders must be ${MIN_AGE} or older.` : '')],
+        required(f.gender, 'Select a gender.'),
+        required(f.nationality, 'Select a nationality.'),
+        required(f.birthCountry, 'Select the country of birth.'),
+        [f.phone.number, Portal.fieldError(f.phone.number, PHONE.test(f.phone.number.value.trim()) ? '' : 'Enter 6 to 15 digits, without the country code.')],
+        required(f.line1, 'Enter the street address.'),
+        required(f.city, 'Enter a city.'),
+        required(f.country, 'Select a country.'),
+        required(f.postal, 'Enter a postal code.'),
       ];
-      const firstInvalid = [first, last, email, phone.number, dob, country, issuer][checks.indexOf(false)];
+      const firstInvalid = checks.find(([, ok]) => !ok)?.[0];
       firstInvalid?.focus();
       return !firstInvalid;
     }
@@ -373,10 +453,13 @@
       const button = drawer.el.querySelector('.drawer__foot .btn--primary');
       button.setAttribute('aria-busy', 'true');
       const id = `ch_${Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+      const v = (node) => node.value.trim();
       const holder = {
-        id, first: first.value.trim(), last: last.value.trim(), name: `${first.value.trim()} ${last.value.trim()}`,
-        email: email.value.trim().toLowerCase(), phone: phone.value(), country: country.value,
-        issuer: issuer.value, kyc: 'pending', status: 'active', created: nowIso(),
+        id, first: v(f.first), last: v(f.last), name: `${v(f.first)} ${v(f.last)}`,
+        email: v(f.email).toLowerCase(), phone: f.phone.value(), country: f.country.value,
+        dob: f.dob.value, gender: f.gender.value, nationality: f.nationality.value, birthCountry: f.birthCountry.value,
+        address: { line1: v(f.line1), line2: v(f.line2), city: v(f.city), state: v(f.state), postal: v(f.postal), country: f.country.value },
+        issuer: f.issuer.value, kyc: 'pending', status: 'active', created: nowIso(),
         events: [
           { title: 'Cardholder created', desc: 'Added from Portal by pocket@pocket.com', time: nowIso(), tone: '' },
           { title: 'KYC pending', desc: 'cardholder.status_updated · waiting for document review', time: nowIso(), tone: 'warning' },

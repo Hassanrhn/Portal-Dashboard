@@ -45,6 +45,7 @@
     paid: 'success', active: 'success', connected: 'success', delivered: 'success', succeeded: 'success', approved: 'success', verified: 'success', completed: 'success', shipped: 'success', ready: 'success', open: 'info',
     pending: 'warning', awaiting_approval: 'warning', mismatch: 'danger', matched: 'success', resolved: 'success', processing: 'warning', review: 'warning', retrying: 'warning', invited: 'warning', awaiting: 'warning', in_transit: 'warning', needs_scope: 'warning', generating: 'warning',
     failed: 'danger', revoked: 'danger', rejected: 'danger', dead: 'danger', disconnected: 'danger', frozen: 'info', refunded: 'info', partially_refunded: 'info', expired: 'danger', blocked: 'danger',
+    needs_attention: 'danger', awaiting_payment: 'warning', in_progress: 'info', in_review: 'warning', error: 'danger', returned: 'danger',
     cancelled: '', disabled: '', closed: '', draft: '',
   };
   const humanize = (s) => String(s).replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
@@ -132,16 +133,34 @@
   const request = (value, { delay = 300 + Math.random() * 450, fail = false } = {}) =>
     new Promise((resolve, reject) => window.setTimeout(() => (fail ? reject(new Error('Request failed')) : resolve(value)), delay));
 
-  /* Countries: flag emoji from ISO code (no image requests), names and dialling codes. */
+  /* Countries: ISO-2 code, name, dialling code and ISO-3 code. Flags are emoji from the ISO code (no image requests). */
   const COUNTRIES = [
-    ['AE', 'United Arab Emirates', '+971'], ['SA', 'Saudi Arabia', '+966'], ['QA', 'Qatar', '+974'], ['KW', 'Kuwait', '+965'],
-    ['BH', 'Bahrain', '+973'], ['OM', 'Oman', '+968'], ['EG', 'Egypt', '+20'], ['TR', 'Türkiye', '+90'],
-    ['GB', 'United Kingdom', '+44'], ['DE', 'Germany', '+49'], ['FR', 'France', '+33'], ['US', 'United States', '+1'],
-    ['IN', 'India', '+91'], ['PK', 'Pakistan', '+92'], ['SG', 'Singapore', '+65'], ['NG', 'Nigeria', '+234'],
+    ['AE', 'United Arab Emirates', '+971', 'ARE'], ['SA', 'Saudi Arabia', '+966', 'SAU'], ['QA', 'Qatar', '+974', 'QAT'], ['KW', 'Kuwait', '+965', 'KWT'],
+    ['BH', 'Bahrain', '+973', 'BHR'], ['OM', 'Oman', '+968', 'OMN'], ['EG', 'Egypt', '+20', 'EGY'], ['JO', 'Jordan', '+962', 'JOR'],
+    ['LB', 'Lebanon', '+961', 'LBN'], ['MA', 'Morocco', '+212', 'MAR'], ['TR', 'Türkiye', '+90', 'TUR'], ['GB', 'United Kingdom', '+44', 'GBR'],
+    ['IE', 'Ireland', '+353', 'IRL'], ['DE', 'Germany', '+49', 'DEU'], ['AT', 'Austria', '+43', 'AUT'], ['CH', 'Switzerland', '+41', 'CHE'],
+    ['FR', 'France', '+33', 'FRA'], ['ES', 'Spain', '+34', 'ESP'], ['IT', 'Italy', '+39', 'ITA'], ['NL', 'Netherlands', '+31', 'NLD'],
+    ['PL', 'Poland', '+48', 'POL'], ['SE', 'Sweden', '+46', 'SWE'], ['US', 'United States', '+1', 'USA'], ['CA', 'Canada', '+1', 'CAN'],
+    ['BR', 'Brazil', '+55', 'BRA'], ['MX', 'Mexico', '+52', 'MEX'], ['IN', 'India', '+91', 'IND'], ['PK', 'Pakistan', '+92', 'PAK'],
+    ['SG', 'Singapore', '+65', 'SGP'], ['MY', 'Malaysia', '+60', 'MYS'], ['ID', 'Indonesia', '+62', 'IDN'], ['PH', 'Philippines', '+63', 'PHL'],
+    ['JP', 'Japan', '+81', 'JPN'], ['KR', 'South Korea', '+82', 'KOR'], ['HK', 'Hong Kong', '+852', 'HKG'], ['AU', 'Australia', '+61', 'AUS'],
+    ['NG', 'Nigeria', '+234', 'NGA'], ['KE', 'Kenya', '+254', 'KEN'], ['ZA', 'South Africa', '+27', 'ZAF'],
   ];
   const flagEmoji = (code) => String(code).toUpperCase().replace(/[A-Z]/g, (c) => String.fromCodePoint(0x1f1a5 + c.charCodeAt(0)));
   function flag(code) { return el('span', { className: 'flag', text: flagEmoji(code), attrs: { role: 'img', 'aria-label': (COUNTRIES.find((c) => c[0] === code) || [code, code])[1] } }); }
-  const countries = COUNTRIES.map(([code, name, dial]) => ({ code, name, dial, flag: flagEmoji(code) }));
+  const countries = COUNTRIES.map(([code, name, dial, iso3]) => ({ code, name, dial, iso3, flag: flagEmoji(code) }));
 
-  Object.assign(Portal, { flag, flagEmoji, countries, el, iconEl: icon, btn, badge, copyable, avatar, fmt, jsonBlock, codePanel, request });
+  /**
+   * <option>s for a country or dialling-code select: flag + name, or flag + dial code with the
+   * country name as a searchable hint. The value is always the ISO-2 code.
+   */
+  const countryOptions = ({ dial = false, selected = '', placeholder = '' } = {}) => [
+    placeholder ? el('option', { text: placeholder, attrs: { value: '' } }) : null,
+    ...countries.map((c) => el('option', {
+      text: dial ? c.dial : c.name,
+      attrs: { value: c.code, selected: c.code === selected, 'data-flag': c.code, 'data-hint': dial ? c.name : c.iso3 },
+    })),
+  ].filter(Boolean);
+
+  Object.assign(Portal, { flag, flagEmoji, countries, countryOptions, el, iconEl: icon, btn, badge, copyable, avatar, fmt, jsonBlock, codePanel, request });
 })();

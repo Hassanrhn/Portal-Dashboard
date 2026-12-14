@@ -47,6 +47,13 @@
           footEl.hidden = !footEl.childElementCount;
         },
         setTitle(text) { dialog.querySelector('.drawer__title').textContent = text; },
+        /** Replace the subtitle line (pass '' to hide it). */
+        setSubtitle(text) {
+          let node = dialog.querySelector('.drawer__subtitle');
+          if (!node) { node = el('p', { className: 'drawer__subtitle' }); dialog.querySelector('.drawer__titles').appendChild(node); }
+          node.textContent = text;
+          node.hidden = !text;
+        },
         close() { Portal.dialog.close(dialog); },
       };
       api.setBody(body);

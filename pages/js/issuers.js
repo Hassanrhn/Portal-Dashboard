@@ -13,7 +13,6 @@
   const $ = (s, scope = document) => scope.querySelector(s);
 
   const DAYS_30 = 30 * 86400000;
-  const NETWORK_LABEL = { visa: 'Visa', mastercard: 'Mastercard' };
   const STATUS_LABEL = { connected: 'Connected', needs_scope: 'Needs Cards scope', disconnected: 'Disconnected' };
   const SCOPE_ERROR = 'The key authenticates, but the issuer API answered 403 insufficient_scope: CARDS is missing.';
 
@@ -29,14 +28,6 @@
       active: cards.filter((c) => c.issuer === issuer.name && c.status === 'active').length,
       orders: orders.filter((o) => o.issuer === issuer.name && NOW - new Date(o.created).getTime() <= DAYS_30).length,
     };
-  }
-
-  function networkMark(network) {
-    const mark = iconEl(network, 'network-mark');
-    mark.setAttribute('role', 'img');
-    mark.setAttribute('aria-label', NETWORK_LABEL[network]);
-    mark.removeAttribute('aria-hidden');
-    return mark;
   }
 
   function stat(label, value) {
@@ -103,7 +94,7 @@
     return el('article', { className: 'card issuer', attrs: { 'aria-labelledby': `issuer-${issuer.name}` } }, [
       el('div', { className: 'card__head' }, [
         el('div', { className: 'table__lead issuer__lead' }, [
-          networkMark(issuer.network),
+          Portal.data.cards.issuerMark(issuer.name, { size: 'lg' }),
           el('div', {}, [
             el('h2', { className: 'card__title', text: issuer.name, attrs: { id: `issuer-${issuer.name}` } }),
             el('p', { className: 'issuer__program', text: issuer.program, attrs: { title: issuer.program } }),

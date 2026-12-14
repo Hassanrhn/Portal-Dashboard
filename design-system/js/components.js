@@ -220,7 +220,10 @@
 
   /** Puts a floating layer (menu, listbox, popover) in the browser top layer so it shows above open dialogs. */
   Portal.showOnTop = function showOnTop(node) {
-    document.body.appendChild(node);
+    // An open modal dialog or drawer makes the rest of the page inert, so a list appended to <body>
+    // would show but ignore clicks. Put it inside the top-most modal instead.
+    const modal = Array.from(document.querySelectorAll('dialog[open]')).filter((d) => d.matches(':modal')).pop();
+    (modal || document.body).appendChild(node);
     if (typeof node.showPopover === 'function') {
       node.popover = 'manual';
       node.showPopover();
@@ -282,11 +285,36 @@
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && openChipPop) closeChipPop(); });
   window.addEventListener('scroll', () => closeChipPop(), true);
 
+  /**
+   * Small hover/focus tooltip: Portal.tip(node, text) shows `text` above `node` (below if there is
+   * no room). Shown on top of drawers and dialogs, so it is never clipped by a table or a card.
+   */
+  let openTip = null;
+  const hideTip = () => { openTip?.remove(); openTip = null; };
+  Portal.tip = function tip(node, text) {
+    const show = () => {
+      hideTip();
+      openTip = Portal.el('div', { className: 'tip', text, attrs: { role: 'tooltip' } });
+      Portal.showOnTop(openTip);
+      const box = node.getBoundingClientRect();
+      const above = box.top - openTip.offsetHeight - 6 >= 8;
+      openTip.style.top = `${above ? box.top - openTip.offsetHeight - 6 : box.bottom + 6}px`;
+      openTip.style.left = `${Math.max(8, Math.min(box.left + box.width / 2 - openTip.offsetWidth / 2, window.innerWidth - openTip.offsetWidth - 8))}px`;
+    };
+    node.addEventListener('mouseenter', show);
+    node.addEventListener('focusin', show);
+    node.addEventListener('mouseleave', hideTip);
+    node.addEventListener('focusout', hideTip);
+    return node;
+  };
+  window.addEventListener('scroll', hideTip, true);
+
   /* Option icons: currencies get their mark or flag, issuers their card network, and known
-     routes, methods, topics and roles a matching icon. Override with <option data-icon> or data-flag. */
+     routes, methods, topics and roles a matching icon. Override with <option data-icon>, data-flag
+     or data-img (an image path, e.g. an issuer logo). */
   const CURRENCY_FLAGS = { USD: 'US', AED: 'AE', EUR: 'EU', GBP: 'GB', SAR: 'SA' };
   const OPTION_ICONS = {
-    usdt: 'usdt', usdc: 'usdc', axys: 'visa', hypercard: 'mastercard', interlace: 'visa', visa: 'visa', mastercard: 'mastercard',
+    usdt: 'usdt', usdc: 'usdc', visa: 'visa', mastercard: 'mastercard',
     crossmint: 'payments', forumpay: 'wallet', 'blockchain rail': 'link', card: 'payments', fiat_card: 'payments', crypto: 'wallet',
     trc20: 'link', erc20: 'link', polygon: 'link', virtual: 'zap', physical: 'cards',
     payments: 'payments', payouts: 'payout', refunds: 'refund', cards: 'cards', webhooks: 'webhook', 'api and keys': 'key', account: 'user', reports: 'reports',
@@ -294,6 +322,7 @@
     transactions: 'payments', fees: 'scale', 'card orders': 'truck', csv: 'file', json: 'code',
   };
   function optionIcon(option) {
+    if (option.dataset.img) return Portal.el('img', { className: 'issuer-logo', attrs: { src: option.dataset.img, alt: '', width: '24', height: '15' } });
     if (option.dataset.flag) return Portal.flag?.(option.dataset.flag);
     if (option.dataset.icon) return Portal.icon(option.dataset.icon);
     const key = option.textContent.trim().toLowerCase();
@@ -309,7 +338,10 @@
 
   /* Custom select: replaces the OS dropdown with a listbox styled like our menus while the native
      <select> stays in the DOM (hidden) as the source of truth, so forms, validation and page code keep working.
+     Lists of SEARCH_FROM options or more (or with data-search) get a search box; an option's
+     data-hint is shown as muted text and is searchable too (e.g. the country name of a dial code).
      Opt out with data-native. */
+  const SEARCH_FROM = 8;
   const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
   Object.defineProperty(HTMLSelectElement.prototype, 'value', {
     configurable: true,
@@ -366,10 +398,13 @@
     const open = () => {
       if (openList?.button === button) { closeList(); return; }
       closeList(false);
+      const pop = document.createElement('div');
+      pop.className = 'menu cselect__pop';
       const list = document.createElement('div');
-      list.className = 'menu cselect__list';
+      list.className = 'cselect__list';
       list.setAttribute('role', 'listbox');
-      Array.from(select.options).forEach((option) => {
+      list.setAttribute('aria-label', select.getAttribute('aria-label') || select.labels?.[0]?.textContent || 'Options');
+      const items = Array.from(select.options).map((option) => {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'menu__item cselect__option';
@@ -381,19 +416,42 @@
         const icon = optionIcon(option);
         if (icon) { icon.classList.add('cselect__icon'); text.appendChild(icon); }
         text.appendChild(document.createTextNode(option.textContent));
+        if (option.dataset.hint) text.appendChild(Portal.el('span', { className: 'cselect__hint', text: option.dataset.hint }));
         item.append(text, Portal.icon('check'));
+        item.dataset.search = `${option.textContent} ${option.dataset.hint || ''} ${option.value}`.toLowerCase();
         item.addEventListener('click', () => choose(option));
         list.appendChild(item);
+        return item;
       });
-      Portal.showOnTop(list);
+      let search = null;
+      if (select.hasAttribute('data-search') || select.options.length >= SEARCH_FROM) {
+        search = Portal.el('input', { className: 'input cselect__search', attrs: { type: 'search', placeholder: 'Search', autocomplete: 'off', 'aria-label': 'Search options' } });
+        const none = Portal.el('p', { className: 'cselect__none', text: 'No matches' });
+        none.hidden = true;
+        search.addEventListener('input', () => {
+          const q = search.value.trim().toLowerCase();
+          items.forEach((item) => { item.hidden = Boolean(q) && !item.dataset.search.includes(q); });
+          none.hidden = items.some((item) => !item.hidden);
+        });
+        search.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); list.querySelector('.menu__item:not(:disabled):not([hidden])')?.click(); }
+        });
+        pop.append(Portal.el('div', { className: 'cselect__search-wrap' }, [Portal.iconEl('search'), search]), list, none);
+      } else {
+        pop.appendChild(list);
+      }
+      Portal.showOnTop(pop);
       const box = button.getBoundingClientRect();
-      list.style.minWidth = `${box.width}px`;
-      const below = box.bottom + 4 + list.offsetHeight <= window.innerHeight;
-      list.style.top = `${Math.max(8, below ? box.bottom + 4 : box.top - list.offsetHeight - 4)}px`;
-      list.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - list.offsetWidth - 8))}px`;
+      pop.style.minWidth = `${Math.max(box.width, search ? 260 : 0)}px`;
+      const below = box.bottom + 4 + pop.offsetHeight <= window.innerHeight;
+      // Opening upwards: anchor the bottom edge so the list stays on the field while a search narrows it.
+      if (below || box.top - pop.offsetHeight - 4 < 8) pop.style.top = `${Math.max(8, below ? box.bottom + 4 : 8)}px`;
+      else { pop.style.top = 'auto'; pop.style.bottom = `${window.innerHeight - box.top + 4}px`; }
+      pop.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - pop.offsetWidth - 8))}px`;
       button.setAttribute('aria-expanded', 'true');
-      openList = { list, button };
-      (list.querySelector('[aria-selected="true"]') || list.querySelector('.menu__item:not(:disabled)'))?.focus();
+      openList = { list: pop, button, search };
+      if (search) search.focus();
+      else (list.querySelector('[aria-selected="true"]') || list.querySelector('.menu__item:not(:disabled)'))?.focus();
     };
     button.addEventListener('click', open);
     button.addEventListener('keydown', (event) => {
@@ -402,14 +460,17 @@
   }
   document.addEventListener('keydown', (event) => {
     if (!openList) return;
-    const items = Array.from(openList.list.querySelectorAll('.menu__item:not(:disabled)'));
+    const items = Array.from(openList.list.querySelectorAll('.menu__item:not(:disabled):not([hidden])'));
     const index = items.indexOf(document.activeElement);
-    if (event.key === 'Escape') { event.preventDefault(); closeList(); }
+    const inSearch = document.activeElement === openList.search;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeList(); }
     else if (event.key === 'ArrowDown') { event.preventDefault(); items[Math.min(items.length - 1, index + 1)]?.focus(); }
-    else if (event.key === 'ArrowUp') { event.preventDefault(); items[Math.max(0, index - 1)]?.focus(); }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); if (index <= 0 && openList.search) openList.search.focus(); else items[Math.max(0, index - 1)]?.focus(); }
     else if (event.key === 'Tab') closeList(false);
+    else if (inSearch) { /* typing goes to the search box */ }
+    else if (openList.search && event.key.length === 1) openList.search.focus();
     else if (event.key.length === 1) items.find((i) => i.textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()))?.focus();
-  });
+  }, true); // capture: Esc closes the list before a drawer or dialog sees it
   document.addEventListener('click', (event) => {
     if (openList && !openList.list.contains(event.target) && !openList.button.contains(event.target)) closeList(false);
   });

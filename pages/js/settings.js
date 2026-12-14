@@ -22,11 +22,10 @@
   const PHONE = /^[0-9 ]{6,15}$/;
 
   /* Country and phone selects (flag + name, flag + dial code), filled before the dirty snapshot -- */
-  function fillSelect(select, label) {
-    select.replaceChildren(...Portal.countries.map((c) => el('option', { text: label(c), attrs: { value: c.code, selected: c.code === select.dataset.value } })));
-  }
-  fillSelect($('[data-country-select]'), (c) => `${c.flag} ${c.name}`);
-  fillSelect($('[data-dial-select]'), (c) => `${c.flag} ${c.dial}`);
+  const countrySel = $('[data-country-select]');
+  const dialSel = $('[data-dial-select]');
+  countrySel.replaceChildren(...Portal.countryOptions({ selected: countrySel.dataset.value }));
+  dialSel.replaceChildren(...Portal.countryOptions({ dial: true, selected: dialSel.dataset.value }));
 
   /** Flag + text; the flag is decorative because the text already names the country. */
   function withFlag(code, text) {

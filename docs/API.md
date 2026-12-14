@@ -974,6 +974,20 @@ Page: `cardholders.html`. Data file: `pages/js/data/cards.js`. Scope `cards` for
   "kyc": "VERIFIED",
   "status": "ACTIVE",
   "cardCount": 2,
+  "dateOfBirth": "1994-03-18",
+  "identityProvenance": {
+    "nationality": "AE",
+    "placeOfBirth": "ARE",
+    "gender": "FEMALE",
+    "callingCode": "971",
+    "countryCallingCode": "AE",
+    "cellNumber": "4125530"
+  },
+  "residentialAddress": { "line1": "12 Marina Walk", "line2": null, "city": "Dubai", "state": "Dubai", "postalCode": "00000", "country": "AE" },
+  "enrolments": [
+    { "providerKey": "axys", "status": "APPROVED", "reasonCode": null, "message": null, "createdAt": "2026-11-25T03:10:00Z" },
+    { "providerKey": "interlace", "status": "ERROR", "reasonCode": "MISSING_SCOPE", "message": "Connection lacks the CARDS scope", "createdAt": "2026-11-25T03:11:00Z" }
+  ],
   "createdAt": "2026-11-25T03:10:00Z",
   "timeline": [
     { "title": "Cardholder created", "description": "KYC submitted to the issuer", "at": "2026-11-25T03:10:00Z", "tone": "neutral" },
@@ -1022,7 +1036,7 @@ The KPI strip (total, verified, pending, rejected) uses `counts`.
 
 #### `GET /cards/cardholders/{cardholderId}`
 
-Returns the cardholder with `cards` inline (array of card objects). Deep link `cardholders.html?cardholder=ch_…`.
+Returns the cardholder with `cards` inline (array of card objects), `enrolments`, `identityProvenance` and `residentialAddress`. The drawer also lists the latest five orders from `GET /cards/orders?cardholderPublicId=`. Deep link `cardholders.html?cardholder=ch_…`.
 
 #### `POST /cards/cardholders`
 
@@ -1034,11 +1048,14 @@ Key + session. Permission `cards:write`. `Idempotency-Key` required.
   "firstName": "Ava",
   "lastName": "Haddad",
   "email": "ava.haddad@example.com",
-  "phone": { "countryCode": "AE", "number": "412 5530" },
   "dateOfBirth": "1994-03-18",
-  "country": "AE"
+  "gender": "FEMALE",
+  "identityProvenance": { "nationality": "AE", "placeOfBirth": "ARE", "countryCallingCode": "AE", "cellNumber": "4125530" },
+  "residentialAddress": { "line1": "12 Marina Walk", "line2": null, "city": "Dubai", "state": "Dubai", "postalCode": "00000", "country": "AE" }
 }
 ```
+
+The form groups these as Basic identity, Identity provenance and Residential address. Country and calling-code fields are searchable selects with flags (`Portal.countryOptions`); the issuer field shows each issuer's card art. `placeOfBirth` is ISO-3; the others are ISO-2.
 
 Response `201` with `kyc: "PENDING"`. The issuer runs KYC and the result arrives as `cardholder.status_updated`. Cardholders must be 18 or older.
 
@@ -1092,53 +1109,89 @@ Response for option 2 (`Cache-Control: no-store`):
 
 ### 8.7 Card orders
 
-Page: `card-orders.html`. Data file: `pages/js/data/cards.js` (`orders`). Deep links: `card-orders.html?new=1&cardholder=ch_…`, `?status=`, `?issuer=`, `?type=`, `?order=`.
+Page: `card-orders.html`. Data file: `pages/js/data/cards.js` (`orders`, `quote`, `stateOf`). Deep links: `?state=needs_attention|awaiting_payment|in_progress|completed|all`, `?issuer=`, `?q=`, `?order=<publicId>`, `?new=1&cardholder=ch_…`, `?new=1&card=<cardPublicId>` (top-up).
+
+One order is either a new card (`ISSUANCE`) or money put onto an existing card (`TOP_UP`). It is paid from the partner's prepaid balance (8.7a) or by sending crypto to a one-off address.
 
 #### Card order object
 
 ```json
 {
-  "object": "card_order",
-  "cardOrderId": "co_7e20a1b9c4d5",
-  "cardholderId": "ch_5e1a02bc9d44",
-  "issuer": "Hypercard",
-  "type": "PHYSICAL",
-  "status": "SHIPPED",
-  "currency": "AED",
-  "spendingLimit": "1000.00",
-  "cardId": null,
-  "shipping": { "line1": "12 Marina Walk", "city": "Dubai", "postalCode": "00000", "country": "AE" },
-  "trackingNumber": "DHL4920175533",
+  "publicId": "3f6c1a2e-8b4d-4e0a-9c1f-2d7e5b8a6c40",
+  "requestId": "ord-7e20a1b9",
+  "type": "ISSUANCE",
+  "status": "PAID",
+  "fulfilment": "DELIVERED",
+  "paymentSource": "PARTNER_BALANCE",
+  "providerKey": "axys",
+  "network": "TRON",
+  "cardProductPublicId": "cp_axys_vv_usd",
+  "cardholderPublicId": "ch_5e1a02bc9d44",
+  "cardPublicId": "9d1e4b7a-0c2f-4a8e-b3d6-71f0e2a9c5b4",
+  "requestedAmount": "10",
+  "requestedCurrencyCode": "USD",
+  "providerShareAmount": "20.15032",
+  "serviceIssuanceFeeAmount": "19",
+  "serviceDepositFeeAmount": "1.023",
+  "partnerOwnFeeAmount": "0",
+  "owedAmount": "40.17332",
+  "currencyCode": "USDT",
+  "receivedAmount": "40.17332",
+  "paymentAddress": null,
+  "remark": null,
+  "shipping": null,
+  "trackingNumber": null,
   "failureReason": null,
+  "paidAt": "2026-11-26T22:12:00Z",
   "createdAt": "2026-11-26T22:10:00Z",
-  "timeline": [
-    { "title": "Order requested", "description": "card_order.status_updated · requested", "at": "2026-11-26T22:10:00Z", "tone": "neutral" },
-    { "title": "Processing", "description": "card_order.status_updated · issuer is creating the card", "at": "2026-11-26T22:22:00Z", "tone": "neutral" },
-    { "title": "Shipped", "description": "card_order.status_updated · handed to courier", "at": "2026-11-28T04:10:00Z", "tone": "warning" }
-  ]
+  "updatedAt": "2026-11-26T22:40:00Z"
 }
 ```
 
-`shipping` and `trackingNumber` are null for virtual cards.
+- `type`: `ISSUANCE`, `TOP_UP`. `cardPublicId` is null for an issuance until the card is opened.
+- `status` (payment): `AWAITING_PAYMENT`, `PAID`, `IN_REVIEW` (amount received differs from `owedAmount`), `CANCELLED`, `EXPIRED`.
+- `fulfilment`: `PENDING`, `PROCESSING`, `SHIPPED` (physical only), `DELIVERED`, `FAILED`, `RETURNED`.
+- `paymentSource`: `PARTNER_BALANCE`, `CRYPTO`. `network`: `TRON` (USDT TRC-20), `BSC` (USDT BEP-20).
+- `paymentAddress` is set for `CRYPTO` orders, with `paymentExpiresAt` (60 minutes after `createdAt`).
+- Amounts are decimal strings. `owedAmount` = `providerShareAmount` + `serviceIssuanceFeeAmount` (issuance only) + `serviceDepositFeeAmount` + `partnerOwnFeeAmount`. `providerShareAmount` = card fee + `requestedAmount` × the issuer's exchange rate.
+- `shipping` and `trackingNumber` are only for physical cards.
 
-#### `GET /cards/orders`
+The dashboard groups orders into five states (tabs and KPIs), computed from `status` and `fulfilment`:
 
-Key (`cards`) + session. Permission `cards:read`.
+| State | Rule |
+| --- | --- |
+| Needs attention | `IN_REVIEW`, or fulfilment `FAILED` / `RETURNED` |
+| Awaiting payment | `AWAITING_PAYMENT` |
+| In progress | `PAID` and fulfilment `PENDING`, `PROCESSING` or `SHIPPED` |
+| Completed | fulfilment `DELIVERED` |
+| Cancelled | `CANCELLED`, `EXPIRED` (only under All) |
+
+#### `GET /cards/orders?page=1&limit=20&cardholderPublicId=ch_…`
+
+Key (`cards`) + session. Permission `cards:read`. Response `{ "items": [...], "page", "limit", "total", "counts": { "needsAttention", "awaitingPayment", "inProgress", "completed" } }`.
 
 | Filter | Values |
 | --- | --- |
-| `q` | Contains on `cardOrderId`, cardholder name and email, `trackingNumber` |
-| `status` | `requested`, `processing`, `shipped`, `active`, `failed`, `cancelled` |
-| `issuer` | Issuer name |
-| `type` | `virtual`, `physical` |
-| Column filters | `currency`, `created_from`, `created_to` |
-| `sort` | `created` |
+| `cardholderPublicId` | Orders for one cardholder (cardholder drawer, "Card orders") |
+| `state` | `needs_attention`, `awaiting_payment`, `in_progress`, `completed`, `cancelled` |
+| `q` | Contains on `publicId`, `requestId`, cardholder name and email, `trackingNumber` |
+| `providerKey` | `axys`, `hypercard`, `interlace` |
+| `type` | `ISSUANCE`, `TOP_UP` |
+| `sort` | `createdAt` |
 
-The list includes `cardholder: { "name", "email" }` per row so the table needs one call.
+The list includes `cardholder: { "name", "email" }` and `card: { "last4", "product" }` per row so the table needs one call. KPIs "Cards live" and "Loaded onto cards" come from `GET /cards/orders/summary`.
 
-#### `GET /cards/orders/{cardOrderId}`
+#### `GET /cards/orders/{publicId}`
 
-Returns the order.
+Returns the order with `timeline` (title, description, at, tone).
+
+#### `GET /cards/products?providerKey=axys`
+
+Card products for the New card order drawer: `{ publicId, providerKey, name, network: "visa"|"mastercard", type: "VIRTUAL"|"PHYSICAL", currency, cardFeeAmount }`.
+
+#### `POST /cards/orders/quote`
+
+Same body as below without `Idempotency-Key`. Returns the amount fields of the order object. The drawer shows it live as "What the customer pays".
 
 #### `POST /cards/orders`
 
@@ -1146,24 +1199,56 @@ Key + session. Permission `cards:write`. `Idempotency-Key` required.
 
 ```json
 {
-  "cardholderId": "ch_5e1a02bc9d44",
-  "issuer": "Axys",
-  "type": "PHYSICAL",
-  "currency": "USD",
-  "spendingLimit": "1000.00",
-  "shipping": { "line1": "12 Marina Walk", "city": "Dubai", "postalCode": "00000", "country": "AE" }
+  "type": "ISSUANCE",
+  "cardholderPublicId": "ch_5e1a02bc9d44",
+  "cardProductPublicId": "cp_axys_vv_usd",
+  "cardPublicId": null,
+  "requestedAmount": "10",
+  "paymentSource": "CRYPTO",
+  "network": "TRON",
+  "partnerOwnFeeAmount": "0",
+  "shipping": null
 }
 ```
 
-Rules: cardholder KYC must be `VERIFIED` (`422 CARDHOLDER_NOT_VERIFIED`); `issuer` must be the cardholder's issuer and `CONNECTED`; `currency` must be one the issuer supports; spending limit 10 to 25,000 per month; `shipping` required for physical cards only. Response `201` with status `REQUESTED`.
+Rules: cardholder enrolment with the product's issuer must be `APPROVED` (`422 CARDHOLDER_NOT_ENROLLED`); `cardPublicId` is required for `TOP_UP` and must be an active card; `requestedAmount` 10 to 100,000; `shipping` required for physical products only; for `PARTNER_BALANCE` the wallet on `network` must hold `owedAmount` (`422 INSUFFICIENT_BALANCE`). Response `201`: balance orders are `PAID` at once; crypto orders are `AWAITING_PAYMENT` with `paymentAddress` and `paymentExpiresAt`.
 
-#### `POST /cards/orders/{cardOrderId}/retry`
+#### `POST /cards/orders/{publicId}/check-payment`
 
-Permission `cards:write`. Only `FAILED` orders. Sends the order to the issuer again; status returns to `REQUESTED`.
+Asks the chain watcher to look again now ("Check now" on the pay step). Returns the order.
 
-#### `POST /cards/orders/{cardOrderId}/cancel`
+#### `POST /cards/orders/{publicId}/retry`
 
-Permission `cards:write`. Only `REQUESTED` or `PROCESSING` orders. Status becomes `CANCELLED`.
+Permission `cards:write`. Only fulfilment `FAILED`. Sends the order to the issuer again.
+
+#### `POST /cards/orders/{publicId}/cancel`
+
+Permission `cards:write`. Only `AWAITING_PAYMENT`. Status becomes `CANCELLED`.
+
+### 8.7a Card balance
+
+Page: `balance.html`. Data file: `pages/js/data/cards.js` (`balance`). Deep link `balance.html?network=TRON|BSC`. One prepaid wallet per network, used to pay card orders with `paymentSource: PARTNER_BALANCE`.
+
+#### `GET /cards/balance`
+
+Key + session. Permission `cards:read`.
+
+```json
+{
+  "currencyCode": "USDT",
+  "total": "28314.27",
+  "wallets": [
+    { "network": "TRON", "standard": "TRC-20", "address": "TQ…", "balance": "23856.08", "minDepositAmount": "10", "confirmations": 20 },
+    { "network": "BSC", "standard": "BEP-20", "address": "0x…", "balance": "4458.19", "minDepositAmount": "10", "confirmations": 15 }
+  ]
+}
+```
+
+Addresses are reusable. Only USDT on the wallet's own network is credited.
+
+#### `GET /cards/balance/statement?network=TRON&kind=DEPOSIT&page=1&limit=50`
+
+Movements, newest first: `{ publicId, network, kind: "DEPOSIT"|"ISSUANCE"|"TOP_UP"|"REFUND", amount (signed), balanceAfter, orderPublicId, txHash, createdAt }`. CSV export uses the same fields.
 
 ### 8.8 Issuers
 

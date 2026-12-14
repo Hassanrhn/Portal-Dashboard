@@ -46,7 +46,7 @@
           <a class="segmented__option" href="doc-frontend.html"><i data-icon="code"></i>Frontend</a>
           <a class="segmented__option" href="doc-backend.html" aria-current="page"><i data-icon="terminal"></i>Backend</a>
         </nav>
-        <p class="doc-bar__meta t-meta"><i data-icon="file"></i><span>Markdown source <a class="inline-link u-mono" href="../docs/API.md">docs/API.md</a></span><span class="doc-bar__dot" aria-hidden="true">·</span><span>Last updated <time datetime="2026-12-10T12:20:25Z">10 Dec 2026, 12:20 UTC</time></span></p>
+        <p class="doc-bar__meta t-meta"><i data-icon="file"></i><span>Markdown source <a class="inline-link u-mono" href="../docs/API.md">docs/API.md</a></span><span class="doc-bar__dot" aria-hidden="true">·</span><span>Last updated <time datetime="2026-12-14T13:43:12Z">14 Dec 2026, 13:43 UTC</time></span></p>
       </div>
 
       <div class="docs">
@@ -652,6 +652,20 @@ GET /payments?sort=-amount&amp;status=paid&amp;amount_min=100</code></pre></div>
   &quot;kyc&quot;: &quot;VERIFIED&quot;,
   &quot;status&quot;: &quot;ACTIVE&quot;,
   &quot;cardCount&quot;: 2,
+  &quot;dateOfBirth&quot;: &quot;1994-03-18&quot;,
+  &quot;identityProvenance&quot;: {
+    &quot;nationality&quot;: &quot;AE&quot;,
+    &quot;placeOfBirth&quot;: &quot;ARE&quot;,
+    &quot;gender&quot;: &quot;FEMALE&quot;,
+    &quot;callingCode&quot;: &quot;971&quot;,
+    &quot;countryCallingCode&quot;: &quot;AE&quot;,
+    &quot;cellNumber&quot;: &quot;4125530&quot;
+  },
+  &quot;residentialAddress&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;line2&quot;: null, &quot;city&quot;: &quot;Dubai&quot;, &quot;state&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; },
+  &quot;enrolments&quot;: [
+    { &quot;providerKey&quot;: &quot;axys&quot;, &quot;status&quot;: &quot;APPROVED&quot;, &quot;reasonCode&quot;: null, &quot;message&quot;: null, &quot;createdAt&quot;: &quot;2026-11-25T03:10:00Z&quot; },
+    { &quot;providerKey&quot;: &quot;interlace&quot;, &quot;status&quot;: &quot;ERROR&quot;, &quot;reasonCode&quot;: &quot;MISSING_SCOPE&quot;, &quot;message&quot;: &quot;Connection lacks the CARDS scope&quot;, &quot;createdAt&quot;: &quot;2026-11-25T03:11:00Z&quot; }
+  ],
   &quot;createdAt&quot;: &quot;2026-11-25T03:10:00Z&quot;,
   &quot;timeline&quot;: [
     { &quot;title&quot;: &quot;Cardholder created&quot;, &quot;description&quot;: &quot;KYC submitted to the issuer&quot;, &quot;at&quot;: &quot;2026-11-25T03:10:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
@@ -669,6 +683,20 @@ GET /payments?sort=-amount&amp;status=paid&amp;amount_min=100</code></pre></div>
   &quot;kyc&quot;: &quot;VERIFIED&quot;,
   &quot;status&quot;: &quot;ACTIVE&quot;,
   &quot;cardCount&quot;: 2,
+  &quot;dateOfBirth&quot;: &quot;1994-03-18&quot;,
+  &quot;identityProvenance&quot;: {
+    &quot;nationality&quot;: &quot;AE&quot;,
+    &quot;placeOfBirth&quot;: &quot;ARE&quot;,
+    &quot;gender&quot;: &quot;FEMALE&quot;,
+    &quot;callingCode&quot;: &quot;971&quot;,
+    &quot;countryCallingCode&quot;: &quot;AE&quot;,
+    &quot;cellNumber&quot;: &quot;4125530&quot;
+  },
+  &quot;residentialAddress&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;line2&quot;: null, &quot;city&quot;: &quot;Dubai&quot;, &quot;state&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; },
+  &quot;enrolments&quot;: [
+    { &quot;providerKey&quot;: &quot;axys&quot;, &quot;status&quot;: &quot;APPROVED&quot;, &quot;reasonCode&quot;: null, &quot;message&quot;: null, &quot;createdAt&quot;: &quot;2026-11-25T03:10:00Z&quot; },
+    { &quot;providerKey&quot;: &quot;interlace&quot;, &quot;status&quot;: &quot;ERROR&quot;, &quot;reasonCode&quot;: &quot;MISSING_SCOPE&quot;, &quot;message&quot;: &quot;Connection lacks the CARDS scope&quot;, &quot;createdAt&quot;: &quot;2026-11-25T03:11:00Z&quot; }
+  ],
   &quot;createdAt&quot;: &quot;2026-11-25T03:10:00Z&quot;,
   &quot;timeline&quot;: [
     { &quot;title&quot;: &quot;Cardholder created&quot;, &quot;description&quot;: &quot;KYC submitted to the issuer&quot;, &quot;at&quot;: &quot;2026-11-25T03:10:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
@@ -708,7 +736,7 @@ GET /payments?sort=-amount&amp;status=paid&amp;amount_min=100</code></pre></div>
 <div class="prose__table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Filter</th><th>Values</th></tr></thead><tbody><tr><td><code>q</code></td><td>Contains on name, email, phone, <code>cardholderId</code>; four digits also match the <code>last4</code> of the cardholder&#39;s cards</td></tr><tr><td><code>hasCard</code></td><td><code>true</code> returns only cardholders with at least one card (Overview panel)</td></tr><tr><td><code>expand</code></td><td><code>primaryCard</code> adds the latest active card as <code>primaryCard</code></td></tr><tr><td><code>issuer</code></td><td><code>Axys</code>, <code>Hypercard</code>, <code>Interlace</code></td></tr><tr><td><code>kyc</code></td><td><code>verified</code>, <code>pending</code>, <code>rejected</code> (UI segments)</td></tr><tr><td>Column filters</td><td><code>country</code>, <code>status</code>, <code>cardCount_min</code>, <code>cardCount_max</code>, <code>created_from</code>, <code>created_to</code></td></tr><tr><td><code>sort</code></td><td><code>created</code>, <code>lastName</code></td></tr></tbody></table></div>
 <p>The KPI strip (total, verified, pending, rejected) uses <code>counts</code>.</p>
 <h4 id="get-cardscardholderscardholderid"><code>GET /cards/cardholders/{cardholderId}</code><a class="prose__anchor" href="#get-cardscardholderscardholderid" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
-<p>Returns the cardholder with <code>cards</code> inline (array of card objects). Deep link <code>cardholders.html?cardholder=ch_…</code>.</p>
+<p>Returns the cardholder with <code>cards</code> inline (array of card objects), <code>enrolments</code>, <code>identityProvenance</code> and <code>residentialAddress</code>. The drawer also lists the latest five orders from <code>GET /cards/orders?cardholderPublicId=</code>. Deep link <code>cardholders.html?cardholder=ch_…</code>.</p>
 <h4 id="post-cardscardholders"><code>POST /cards/cardholders</code><a class="prose__anchor" href="#post-cardscardholders" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
 <p>Key + session. Permission <code>cards:write</code>. <code>Idempotency-Key</code> required.</p>
 <div class="code prose__code"><div class="code__head"><span>JSON</span><button class="btn btn--ghost btn--sm" type="button" data-copy="{
@@ -716,18 +744,21 @@ GET /payments?sort=-amount&amp;status=paid&amp;amount_min=100</code></pre></div>
   &quot;firstName&quot;: &quot;Ava&quot;,
   &quot;lastName&quot;: &quot;Haddad&quot;,
   &quot;email&quot;: &quot;ava.haddad@example.com&quot;,
-  &quot;phone&quot;: { &quot;countryCode&quot;: &quot;AE&quot;, &quot;number&quot;: &quot;412 5530&quot; },
   &quot;dateOfBirth&quot;: &quot;1994-03-18&quot;,
-  &quot;country&quot;: &quot;AE&quot;
+  &quot;gender&quot;: &quot;FEMALE&quot;,
+  &quot;identityProvenance&quot;: { &quot;nationality&quot;: &quot;AE&quot;, &quot;placeOfBirth&quot;: &quot;ARE&quot;, &quot;countryCallingCode&quot;: &quot;AE&quot;, &quot;cellNumber&quot;: &quot;4125530&quot; },
+  &quot;residentialAddress&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;line2&quot;: null, &quot;city&quot;: &quot;Dubai&quot;, &quot;state&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; }
 }" data-copy-toast="Copied to clipboard" aria-label="Copy JSON example"><i data-icon="copy"></i>Copy</button></div><pre><code>{
   &quot;issuer&quot;: &quot;Axys&quot;,
   &quot;firstName&quot;: &quot;Ava&quot;,
   &quot;lastName&quot;: &quot;Haddad&quot;,
   &quot;email&quot;: &quot;ava.haddad@example.com&quot;,
-  &quot;phone&quot;: { &quot;countryCode&quot;: &quot;AE&quot;, &quot;number&quot;: &quot;412 5530&quot; },
   &quot;dateOfBirth&quot;: &quot;1994-03-18&quot;,
-  &quot;country&quot;: &quot;AE&quot;
+  &quot;gender&quot;: &quot;FEMALE&quot;,
+  &quot;identityProvenance&quot;: { &quot;nationality&quot;: &quot;AE&quot;, &quot;placeOfBirth&quot;: &quot;ARE&quot;, &quot;countryCallingCode&quot;: &quot;AE&quot;, &quot;cellNumber&quot;: &quot;4125530&quot; },
+  &quot;residentialAddress&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;line2&quot;: null, &quot;city&quot;: &quot;Dubai&quot;, &quot;state&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; }
 }</code></pre></div>
+<p>The form groups these as Basic identity, Identity provenance and Residential address. Country and calling-code fields are searchable selects with flags (<code>Portal.countryOptions</code>); the issuer field shows each issuer&#39;s card art. <code>placeOfBirth</code> is ISO-3; the others are ISO-2.</p>
 <p>Response <code>201</code> with <code>kyc: &quot;PENDING&quot;</code>. The issuer runs KYC and the result arrives as <code>cardholder.status_updated</code>. Cardholders must be 18 or older.</p>
 <h4 id="patch-cardscardholderscardholderid"><code>PATCH /cards/cardholders/{cardholderId}</code><a class="prose__anchor" href="#patch-cardscardholderscardholderid" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
 <p>Permission <code>cards:write</code>. Body: <code>email</code> and/or <code>phone</code> only. Names, date of birth and country cannot change after KYC.</p>
@@ -762,76 +793,133 @@ GET /payments?sort=-amount&amp;status=paid&amp;amount_min=100</code></pre></div>
 }</code></pre></div>
 <ul><li><code>expiresAt</code> is 30 seconds after the call. The dashboard hides the values then (the card flips back and the eye resets) and never keeps them in storage.</li><li>Rate limit: 10 calls per user per minute.</li><li>Every call is written to the audit log with the reason <code>view</code> or <code>copy</code> (the dashboard sends <code>{ &quot;reason&quot;: &quot;copy&quot; }</code>).</li><li>Errors: <code>403 PERMISSION_DENIED</code>, <code>401 RECENT_AUTH_REQUIRED</code> (the dashboard asks for the password or OTP again), <code>409 CARD_NOT_ACTIVE</code> for a card that is cancelled or not yet active (a frozen card still returns its details), <code>502 PROVIDER_UNAVAILABLE</code>.</li></ul>
 <h3 id="87-card-orders">8.7 Card orders<a class="prose__anchor" href="#87-card-orders" aria-label="Link to this section"><i data-icon="link"></i></a></h3>
-<p>Page: <code>card-orders.html</code>. Data file: <code>pages/js/data/cards.js</code> (<code>orders</code>). Deep links: <code>card-orders.html?new=1&amp;cardholder=ch_…</code>, <code>?status=</code>, <code>?issuer=</code>, <code>?type=</code>, <code>?order=</code>.</p>
+<p>Page: <code>card-orders.html</code>. Data file: <code>pages/js/data/cards.js</code> (<code>orders</code>, <code>quote</code>, <code>stateOf</code>). Deep links: <code>?state=needs_attention|awaiting_payment|in_progress|completed|all</code>, <code>?issuer=</code>, <code>?q=</code>, <code>?order=&lt;publicId&gt;</code>, <code>?new=1&amp;cardholder=ch_…</code>, <code>?new=1&amp;card=&lt;cardPublicId&gt;</code> (top-up).</p>
+<p>One order is either a new card (<code>ISSUANCE</code>) or money put onto an existing card (<code>TOP_UP</code>). It is paid from the partner&#39;s prepaid balance (8.7a) or by sending crypto to a one-off address.</p>
 <h4 id="card-order-object">Card order object<a class="prose__anchor" href="#card-order-object" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
 <div class="code prose__code"><div class="code__head"><span>JSON</span><button class="btn btn--ghost btn--sm" type="button" data-copy="{
-  &quot;object&quot;: &quot;card_order&quot;,
-  &quot;cardOrderId&quot;: &quot;co_7e20a1b9c4d5&quot;,
-  &quot;cardholderId&quot;: &quot;ch_5e1a02bc9d44&quot;,
-  &quot;issuer&quot;: &quot;Hypercard&quot;,
-  &quot;type&quot;: &quot;PHYSICAL&quot;,
-  &quot;status&quot;: &quot;SHIPPED&quot;,
-  &quot;currency&quot;: &quot;AED&quot;,
-  &quot;spendingLimit&quot;: &quot;1000.00&quot;,
-  &quot;cardId&quot;: null,
-  &quot;shipping&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;city&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; },
-  &quot;trackingNumber&quot;: &quot;DHL4920175533&quot;,
+  &quot;publicId&quot;: &quot;3f6c1a2e-8b4d-4e0a-9c1f-2d7e5b8a6c40&quot;,
+  &quot;requestId&quot;: &quot;ord-7e20a1b9&quot;,
+  &quot;type&quot;: &quot;ISSUANCE&quot;,
+  &quot;status&quot;: &quot;PAID&quot;,
+  &quot;fulfilment&quot;: &quot;DELIVERED&quot;,
+  &quot;paymentSource&quot;: &quot;PARTNER_BALANCE&quot;,
+  &quot;providerKey&quot;: &quot;axys&quot;,
+  &quot;network&quot;: &quot;TRON&quot;,
+  &quot;cardProductPublicId&quot;: &quot;cp_axys_vv_usd&quot;,
+  &quot;cardholderPublicId&quot;: &quot;ch_5e1a02bc9d44&quot;,
+  &quot;cardPublicId&quot;: &quot;9d1e4b7a-0c2f-4a8e-b3d6-71f0e2a9c5b4&quot;,
+  &quot;requestedAmount&quot;: &quot;10&quot;,
+  &quot;requestedCurrencyCode&quot;: &quot;USD&quot;,
+  &quot;providerShareAmount&quot;: &quot;20.15032&quot;,
+  &quot;serviceIssuanceFeeAmount&quot;: &quot;19&quot;,
+  &quot;serviceDepositFeeAmount&quot;: &quot;1.023&quot;,
+  &quot;partnerOwnFeeAmount&quot;: &quot;0&quot;,
+  &quot;owedAmount&quot;: &quot;40.17332&quot;,
+  &quot;currencyCode&quot;: &quot;USDT&quot;,
+  &quot;receivedAmount&quot;: &quot;40.17332&quot;,
+  &quot;paymentAddress&quot;: null,
+  &quot;remark&quot;: null,
+  &quot;shipping&quot;: null,
+  &quot;trackingNumber&quot;: null,
   &quot;failureReason&quot;: null,
+  &quot;paidAt&quot;: &quot;2026-11-26T22:12:00Z&quot;,
   &quot;createdAt&quot;: &quot;2026-11-26T22:10:00Z&quot;,
-  &quot;timeline&quot;: [
-    { &quot;title&quot;: &quot;Order requested&quot;, &quot;description&quot;: &quot;card_order.status_updated · requested&quot;, &quot;at&quot;: &quot;2026-11-26T22:10:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
-    { &quot;title&quot;: &quot;Processing&quot;, &quot;description&quot;: &quot;card_order.status_updated · issuer is creating the card&quot;, &quot;at&quot;: &quot;2026-11-26T22:22:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
-    { &quot;title&quot;: &quot;Shipped&quot;, &quot;description&quot;: &quot;card_order.status_updated · handed to courier&quot;, &quot;at&quot;: &quot;2026-11-28T04:10:00Z&quot;, &quot;tone&quot;: &quot;warning&quot; }
-  ]
+  &quot;updatedAt&quot;: &quot;2026-11-26T22:40:00Z&quot;
 }" data-copy-toast="Copied to clipboard" aria-label="Copy JSON example"><i data-icon="copy"></i>Copy</button></div><pre><code>{
-  &quot;object&quot;: &quot;card_order&quot;,
-  &quot;cardOrderId&quot;: &quot;co_7e20a1b9c4d5&quot;,
-  &quot;cardholderId&quot;: &quot;ch_5e1a02bc9d44&quot;,
-  &quot;issuer&quot;: &quot;Hypercard&quot;,
-  &quot;type&quot;: &quot;PHYSICAL&quot;,
-  &quot;status&quot;: &quot;SHIPPED&quot;,
-  &quot;currency&quot;: &quot;AED&quot;,
-  &quot;spendingLimit&quot;: &quot;1000.00&quot;,
-  &quot;cardId&quot;: null,
-  &quot;shipping&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;city&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; },
-  &quot;trackingNumber&quot;: &quot;DHL4920175533&quot;,
+  &quot;publicId&quot;: &quot;3f6c1a2e-8b4d-4e0a-9c1f-2d7e5b8a6c40&quot;,
+  &quot;requestId&quot;: &quot;ord-7e20a1b9&quot;,
+  &quot;type&quot;: &quot;ISSUANCE&quot;,
+  &quot;status&quot;: &quot;PAID&quot;,
+  &quot;fulfilment&quot;: &quot;DELIVERED&quot;,
+  &quot;paymentSource&quot;: &quot;PARTNER_BALANCE&quot;,
+  &quot;providerKey&quot;: &quot;axys&quot;,
+  &quot;network&quot;: &quot;TRON&quot;,
+  &quot;cardProductPublicId&quot;: &quot;cp_axys_vv_usd&quot;,
+  &quot;cardholderPublicId&quot;: &quot;ch_5e1a02bc9d44&quot;,
+  &quot;cardPublicId&quot;: &quot;9d1e4b7a-0c2f-4a8e-b3d6-71f0e2a9c5b4&quot;,
+  &quot;requestedAmount&quot;: &quot;10&quot;,
+  &quot;requestedCurrencyCode&quot;: &quot;USD&quot;,
+  &quot;providerShareAmount&quot;: &quot;20.15032&quot;,
+  &quot;serviceIssuanceFeeAmount&quot;: &quot;19&quot;,
+  &quot;serviceDepositFeeAmount&quot;: &quot;1.023&quot;,
+  &quot;partnerOwnFeeAmount&quot;: &quot;0&quot;,
+  &quot;owedAmount&quot;: &quot;40.17332&quot;,
+  &quot;currencyCode&quot;: &quot;USDT&quot;,
+  &quot;receivedAmount&quot;: &quot;40.17332&quot;,
+  &quot;paymentAddress&quot;: null,
+  &quot;remark&quot;: null,
+  &quot;shipping&quot;: null,
+  &quot;trackingNumber&quot;: null,
   &quot;failureReason&quot;: null,
+  &quot;paidAt&quot;: &quot;2026-11-26T22:12:00Z&quot;,
   &quot;createdAt&quot;: &quot;2026-11-26T22:10:00Z&quot;,
-  &quot;timeline&quot;: [
-    { &quot;title&quot;: &quot;Order requested&quot;, &quot;description&quot;: &quot;card_order.status_updated · requested&quot;, &quot;at&quot;: &quot;2026-11-26T22:10:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
-    { &quot;title&quot;: &quot;Processing&quot;, &quot;description&quot;: &quot;card_order.status_updated · issuer is creating the card&quot;, &quot;at&quot;: &quot;2026-11-26T22:22:00Z&quot;, &quot;tone&quot;: &quot;neutral&quot; },
-    { &quot;title&quot;: &quot;Shipped&quot;, &quot;description&quot;: &quot;card_order.status_updated · handed to courier&quot;, &quot;at&quot;: &quot;2026-11-28T04:10:00Z&quot;, &quot;tone&quot;: &quot;warning&quot; }
-  ]
+  &quot;updatedAt&quot;: &quot;2026-11-26T22:40:00Z&quot;
 }</code></pre></div>
-<p><code>shipping</code> and <code>trackingNumber</code> are null for virtual cards.</p>
-<h4 id="get-cardsorders"><code>GET /cards/orders</code><a class="prose__anchor" href="#get-cardsorders" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
-<p>Key (<code>cards</code>) + session. Permission <code>cards:read</code>.</p>
-<div class="prose__table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Filter</th><th>Values</th></tr></thead><tbody><tr><td><code>q</code></td><td>Contains on <code>cardOrderId</code>, cardholder name and email, <code>trackingNumber</code></td></tr><tr><td><code>status</code></td><td><code>requested</code>, <code>processing</code>, <code>shipped</code>, <code>active</code>, <code>failed</code>, <code>cancelled</code></td></tr><tr><td><code>issuer</code></td><td>Issuer name</td></tr><tr><td><code>type</code></td><td><code>virtual</code>, <code>physical</code></td></tr><tr><td>Column filters</td><td><code>currency</code>, <code>created_from</code>, <code>created_to</code></td></tr><tr><td><code>sort</code></td><td><code>created</code></td></tr></tbody></table></div>
-<p>The list includes <code>cardholder: { &quot;name&quot;, &quot;email&quot; }</code> per row so the table needs one call.</p>
-<h4 id="get-cardsorderscardorderid"><code>GET /cards/orders/{cardOrderId}</code><a class="prose__anchor" href="#get-cardsorderscardorderid" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
-<p>Returns the order.</p>
+<ul><li><code>type</code>: <code>ISSUANCE</code>, <code>TOP_UP</code>. <code>cardPublicId</code> is null for an issuance until the card is opened.</li><li><code>status</code> (payment): <code>AWAITING_PAYMENT</code>, <code>PAID</code>, <code>IN_REVIEW</code> (amount received differs from <code>owedAmount</code>), <code>CANCELLED</code>, <code>EXPIRED</code>.</li><li><code>fulfilment</code>: <code>PENDING</code>, <code>PROCESSING</code>, <code>SHIPPED</code> (physical only), <code>DELIVERED</code>, <code>FAILED</code>, <code>RETURNED</code>.</li><li><code>paymentSource</code>: <code>PARTNER_BALANCE</code>, <code>CRYPTO</code>. <code>network</code>: <code>TRON</code> (USDT TRC-20), <code>BSC</code> (USDT BEP-20).</li><li><code>paymentAddress</code> is set for <code>CRYPTO</code> orders, with <code>paymentExpiresAt</code> (60 minutes after <code>createdAt</code>).</li><li>Amounts are decimal strings. <code>owedAmount</code> = <code>providerShareAmount</code> + <code>serviceIssuanceFeeAmount</code> (issuance only) + <code>serviceDepositFeeAmount</code> + <code>partnerOwnFeeAmount</code>. <code>providerShareAmount</code> = card fee + <code>requestedAmount</code> × the issuer&#39;s exchange rate.</li><li><code>shipping</code> and <code>trackingNumber</code> are only for physical cards.</li></ul>
+<p>The dashboard groups orders into five states (tabs and KPIs), computed from <code>status</code> and <code>fulfilment</code>:</p>
+<div class="prose__table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>State</th><th>Rule</th></tr></thead><tbody><tr><td>Needs attention</td><td><code>IN_REVIEW</code>, or fulfilment <code>FAILED</code> / <code>RETURNED</code></td></tr><tr><td>Awaiting payment</td><td><code>AWAITING_PAYMENT</code></td></tr><tr><td>In progress</td><td><code>PAID</code> and fulfilment <code>PENDING</code>, <code>PROCESSING</code> or <code>SHIPPED</code></td></tr><tr><td>Completed</td><td>fulfilment <code>DELIVERED</code></td></tr><tr><td>Cancelled</td><td><code>CANCELLED</code>, <code>EXPIRED</code> (only under All)</td></tr></tbody></table></div>
+<h4 id="get-cardsorderspage1limit20cardholderpublicidch"><code>GET /cards/orders?page=1&amp;limit=20&amp;cardholderPublicId=ch_…</code><a class="prose__anchor" href="#get-cardsorderspage1limit20cardholderpublicidch" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Key (<code>cards</code>) + session. Permission <code>cards:read</code>. Response <code>{ &quot;items&quot;: [...], &quot;page&quot;, &quot;limit&quot;, &quot;total&quot;, &quot;counts&quot;: { &quot;needsAttention&quot;, &quot;awaitingPayment&quot;, &quot;inProgress&quot;, &quot;completed&quot; } }</code>.</p>
+<div class="prose__table" tabindex="0" role="region" aria-label="Table"><table><thead><tr><th>Filter</th><th>Values</th></tr></thead><tbody><tr><td><code>cardholderPublicId</code></td><td>Orders for one cardholder (cardholder drawer, &quot;Card orders&quot;)</td></tr><tr><td><code>state</code></td><td><code>needs_attention</code>, <code>awaiting_payment</code>, <code>in_progress</code>, <code>completed</code>, <code>cancelled</code></td></tr><tr><td><code>q</code></td><td>Contains on <code>publicId</code>, <code>requestId</code>, cardholder name and email, <code>trackingNumber</code></td></tr><tr><td><code>providerKey</code></td><td><code>axys</code>, <code>hypercard</code>, <code>interlace</code></td></tr><tr><td><code>type</code></td><td><code>ISSUANCE</code>, <code>TOP_UP</code></td></tr><tr><td><code>sort</code></td><td><code>createdAt</code></td></tr></tbody></table></div>
+<p>The list includes <code>cardholder: { &quot;name&quot;, &quot;email&quot; }</code> and <code>card: { &quot;last4&quot;, &quot;product&quot; }</code> per row so the table needs one call. KPIs &quot;Cards live&quot; and &quot;Loaded onto cards&quot; come from <code>GET /cards/orders/summary</code>.</p>
+<h4 id="get-cardsorderspublicid"><code>GET /cards/orders/{publicId}</code><a class="prose__anchor" href="#get-cardsorderspublicid" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Returns the order with <code>timeline</code> (title, description, at, tone).</p>
+<h4 id="get-cardsproductsproviderkeyaxys"><code>GET /cards/products?providerKey=axys</code><a class="prose__anchor" href="#get-cardsproductsproviderkeyaxys" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Card products for the New card order drawer: <code>{ publicId, providerKey, name, network: &quot;visa&quot;|&quot;mastercard&quot;, type: &quot;VIRTUAL&quot;|&quot;PHYSICAL&quot;, currency, cardFeeAmount }</code>.</p>
+<h4 id="post-cardsordersquote"><code>POST /cards/orders/quote</code><a class="prose__anchor" href="#post-cardsordersquote" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Same body as below without <code>Idempotency-Key</code>. Returns the amount fields of the order object. The drawer shows it live as &quot;What the customer pays&quot;.</p>
 <h4 id="post-cardsorders"><code>POST /cards/orders</code><a class="prose__anchor" href="#post-cardsorders" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
 <p>Key + session. Permission <code>cards:write</code>. <code>Idempotency-Key</code> required.</p>
 <div class="code prose__code"><div class="code__head"><span>JSON</span><button class="btn btn--ghost btn--sm" type="button" data-copy="{
-  &quot;cardholderId&quot;: &quot;ch_5e1a02bc9d44&quot;,
-  &quot;issuer&quot;: &quot;Axys&quot;,
-  &quot;type&quot;: &quot;PHYSICAL&quot;,
-  &quot;currency&quot;: &quot;USD&quot;,
-  &quot;spendingLimit&quot;: &quot;1000.00&quot;,
-  &quot;shipping&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;city&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; }
+  &quot;type&quot;: &quot;ISSUANCE&quot;,
+  &quot;cardholderPublicId&quot;: &quot;ch_5e1a02bc9d44&quot;,
+  &quot;cardProductPublicId&quot;: &quot;cp_axys_vv_usd&quot;,
+  &quot;cardPublicId&quot;: null,
+  &quot;requestedAmount&quot;: &quot;10&quot;,
+  &quot;paymentSource&quot;: &quot;CRYPTO&quot;,
+  &quot;network&quot;: &quot;TRON&quot;,
+  &quot;partnerOwnFeeAmount&quot;: &quot;0&quot;,
+  &quot;shipping&quot;: null
 }" data-copy-toast="Copied to clipboard" aria-label="Copy JSON example"><i data-icon="copy"></i>Copy</button></div><pre><code>{
-  &quot;cardholderId&quot;: &quot;ch_5e1a02bc9d44&quot;,
-  &quot;issuer&quot;: &quot;Axys&quot;,
-  &quot;type&quot;: &quot;PHYSICAL&quot;,
-  &quot;currency&quot;: &quot;USD&quot;,
-  &quot;spendingLimit&quot;: &quot;1000.00&quot;,
-  &quot;shipping&quot;: { &quot;line1&quot;: &quot;12 Marina Walk&quot;, &quot;city&quot;: &quot;Dubai&quot;, &quot;postalCode&quot;: &quot;00000&quot;, &quot;country&quot;: &quot;AE&quot; }
+  &quot;type&quot;: &quot;ISSUANCE&quot;,
+  &quot;cardholderPublicId&quot;: &quot;ch_5e1a02bc9d44&quot;,
+  &quot;cardProductPublicId&quot;: &quot;cp_axys_vv_usd&quot;,
+  &quot;cardPublicId&quot;: null,
+  &quot;requestedAmount&quot;: &quot;10&quot;,
+  &quot;paymentSource&quot;: &quot;CRYPTO&quot;,
+  &quot;network&quot;: &quot;TRON&quot;,
+  &quot;partnerOwnFeeAmount&quot;: &quot;0&quot;,
+  &quot;shipping&quot;: null
 }</code></pre></div>
-<p>Rules: cardholder KYC must be <code>VERIFIED</code> (<code>422 CARDHOLDER_NOT_VERIFIED</code>); <code>issuer</code> must be the cardholder&#39;s issuer and <code>CONNECTED</code>; <code>currency</code> must be one the issuer supports; spending limit 10 to 25,000 per month; <code>shipping</code> required for physical cards only. Response <code>201</code> with status <code>REQUESTED</code>.</p>
-<h4 id="post-cardsorderscardorderidretry"><code>POST /cards/orders/{cardOrderId}/retry</code><a class="prose__anchor" href="#post-cardsorderscardorderidretry" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
-<p>Permission <code>cards:write</code>. Only <code>FAILED</code> orders. Sends the order to the issuer again; status returns to <code>REQUESTED</code>.</p>
-<h4 id="post-cardsorderscardorderidcancel"><code>POST /cards/orders/{cardOrderId}/cancel</code><a class="prose__anchor" href="#post-cardsorderscardorderidcancel" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
-<p>Permission <code>cards:write</code>. Only <code>REQUESTED</code> or <code>PROCESSING</code> orders. Status becomes <code>CANCELLED</code>.</p>
+<p>Rules: cardholder enrolment with the product&#39;s issuer must be <code>APPROVED</code> (<code>422 CARDHOLDER_NOT_ENROLLED</code>); <code>cardPublicId</code> is required for <code>TOP_UP</code> and must be an active card; <code>requestedAmount</code> 10 to 100,000; <code>shipping</code> required for physical products only; for <code>PARTNER_BALANCE</code> the wallet on <code>network</code> must hold <code>owedAmount</code> (<code>422 INSUFFICIENT_BALANCE</code>). Response <code>201</code>: balance orders are <code>PAID</code> at once; crypto orders are <code>AWAITING_PAYMENT</code> with <code>paymentAddress</code> and <code>paymentExpiresAt</code>.</p>
+<h4 id="post-cardsorderspublicidcheck-payment"><code>POST /cards/orders/{publicId}/check-payment</code><a class="prose__anchor" href="#post-cardsorderspublicidcheck-payment" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Asks the chain watcher to look again now (&quot;Check now&quot; on the pay step). Returns the order.</p>
+<h4 id="post-cardsorderspublicidretry"><code>POST /cards/orders/{publicId}/retry</code><a class="prose__anchor" href="#post-cardsorderspublicidretry" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Permission <code>cards:write</code>. Only fulfilment <code>FAILED</code>. Sends the order to the issuer again.</p>
+<h4 id="post-cardsorderspublicidcancel"><code>POST /cards/orders/{publicId}/cancel</code><a class="prose__anchor" href="#post-cardsorderspublicidcancel" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Permission <code>cards:write</code>. Only <code>AWAITING_PAYMENT</code>. Status becomes <code>CANCELLED</code>.</p>
+<h3 id="87a-card-balance">8.7a Card balance<a class="prose__anchor" href="#87a-card-balance" aria-label="Link to this section"><i data-icon="link"></i></a></h3>
+<p>Page: <code>balance.html</code>. Data file: <code>pages/js/data/cards.js</code> (<code>balance</code>). Deep link <code>balance.html?network=TRON|BSC</code>. One prepaid wallet per network, used to pay card orders with <code>paymentSource: PARTNER_BALANCE</code>.</p>
+<h4 id="get-cardsbalance"><code>GET /cards/balance</code><a class="prose__anchor" href="#get-cardsbalance" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Key + session. Permission <code>cards:read</code>.</p>
+<div class="code prose__code"><div class="code__head"><span>JSON</span><button class="btn btn--ghost btn--sm" type="button" data-copy="{
+  &quot;currencyCode&quot;: &quot;USDT&quot;,
+  &quot;total&quot;: &quot;28314.27&quot;,
+  &quot;wallets&quot;: [
+    { &quot;network&quot;: &quot;TRON&quot;, &quot;standard&quot;: &quot;TRC-20&quot;, &quot;address&quot;: &quot;TQ…&quot;, &quot;balance&quot;: &quot;23856.08&quot;, &quot;minDepositAmount&quot;: &quot;10&quot;, &quot;confirmations&quot;: 20 },
+    { &quot;network&quot;: &quot;BSC&quot;, &quot;standard&quot;: &quot;BEP-20&quot;, &quot;address&quot;: &quot;0x…&quot;, &quot;balance&quot;: &quot;4458.19&quot;, &quot;minDepositAmount&quot;: &quot;10&quot;, &quot;confirmations&quot;: 15 }
+  ]
+}" data-copy-toast="Copied to clipboard" aria-label="Copy JSON example"><i data-icon="copy"></i>Copy</button></div><pre><code>{
+  &quot;currencyCode&quot;: &quot;USDT&quot;,
+  &quot;total&quot;: &quot;28314.27&quot;,
+  &quot;wallets&quot;: [
+    { &quot;network&quot;: &quot;TRON&quot;, &quot;standard&quot;: &quot;TRC-20&quot;, &quot;address&quot;: &quot;TQ…&quot;, &quot;balance&quot;: &quot;23856.08&quot;, &quot;minDepositAmount&quot;: &quot;10&quot;, &quot;confirmations&quot;: 20 },
+    { &quot;network&quot;: &quot;BSC&quot;, &quot;standard&quot;: &quot;BEP-20&quot;, &quot;address&quot;: &quot;0x…&quot;, &quot;balance&quot;: &quot;4458.19&quot;, &quot;minDepositAmount&quot;: &quot;10&quot;, &quot;confirmations&quot;: 15 }
+  ]
+}</code></pre></div>
+<p>Addresses are reusable. Only USDT on the wallet&#39;s own network is credited.</p>
+<h4 id="get-cardsbalancestatementnetworktronkinddepositpage1limit50"><code>GET /cards/balance/statement?network=TRON&amp;kind=DEPOSIT&amp;page=1&amp;limit=50</code><a class="prose__anchor" href="#get-cardsbalancestatementnetworktronkinddepositpage1limit50" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
+<p>Movements, newest first: <code>{ publicId, network, kind: &quot;DEPOSIT&quot;|&quot;ISSUANCE&quot;|&quot;TOP_UP&quot;|&quot;REFUND&quot;, amount (signed), balanceAfter, orderPublicId, txHash, createdAt }</code>. CSV export uses the same fields.</p>
 <h3 id="88-issuers">8.8 Issuers<a class="prose__anchor" href="#88-issuers" aria-label="Link to this section"><i data-icon="link"></i></a></h3>
 <p>Page: <code>issuers.html</code>. Data file: <code>pages/js/data/cards.js</code> (<code>issuers</code>, <code>webhooks</code>).</p>
 <h4 id="get-cardsissuers"><code>GET /cards/issuers</code><a class="prose__anchor" href="#get-cardsissuers" aria-label="Link to this section"><i data-icon="link"></i></a></h4>
