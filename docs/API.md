@@ -191,7 +191,7 @@ Enumerations are uppercase strings in the API (`PAID`, `PENDING_APPROVAL`). The 
 | Cardholder | `ACTIVE`, `SUSPENDED` |
 | Card | `ACTIVE`, `FROZEN` |
 | Card order | `REQUESTED`, `PROCESSING`, `SHIPPED`, `ACTIVE`, `FAILED`, `CANCELLED` |
-| Issuer connection | `CONNECTED`, `NEEDS_SCOPE`, `DISCONNECTED` |
+| Issuer connection | `CONNECTED`, `DISCONNECTED` |
 | API key | `ACTIVE`, `REVOKED` |
 | Webhook endpoint | `ACTIVE`, `FAILING`, `DISABLED` |
 | Webhook delivery | `DELIVERED`, `RETRYING`, `DEAD` |
@@ -1068,7 +1068,7 @@ The dashboard keeps these; the API has no route for them yet:
 
 ### 8.9 Reports: exports, statements, reconciliation
 
-Page: `reports.html` with tabs Exports, Statements and Reconciliation (`?tab=statements`). Data file: `pages/js/data/reports.js`. Key (`reports`) + session.
+Page: `reports.html` with tabs Exports, Statements and Reconciliation (`?tab=statements`). Data file: `pages/js/data/reports.js`. Session only (there is no `REPORTS` key scope; proposal, not in the current backend).
 
 #### Exports
 
@@ -1331,7 +1331,7 @@ Query: `page` (default 1), `limit` (default 20), `status` (`PENDING`, `DELIVERED
   "keyId": "pk_live_8c21…0b94f2a",
   "keyLabel": "Production checkout",
   "ip": "34.120.18.44",
-  "requestBody": { "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN", "requestId": "req_8f3a91c2e7", "referenceId": "ORD-10431", "amount": "25.00", "currency": "USD" },
+  "requestBody": { "offeringId": "CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN", "requestId": "req_8f3a91c2e7", "referenceId": "ORD-10431", "amount": "25.00", "currency": "USD" },
   "responseBody": { "message": "Amount is below the offering minimum", "error": "Unprocessable Entity", "statusCode": 422 }
 }
 ```
@@ -1362,7 +1362,7 @@ Key (any scope) + session.
   "object": "list",
   "data": [
     {
-      "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN",
+      "offeringId": "CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN",
       "provider": "Crossmint",
       "product": "PAYMENT_API",
       "variant": "START_PAYMENT",
@@ -1408,7 +1408,7 @@ Session. Permission `golive:request`. Sends the integration to the account manag
 
 #### API explorer
 
-The explorer on Docs runs only in Test mode. It calls the real Test API with the user's session (not a pasted key): `POST /payments`, `GET /payments/{requestId}`, `POST /payments/cancel`, `GET /offerings`. The server must reject explorer calls with `Portal-Environment: live` (`403`).
+The explorer on Docs runs only in Test mode. It calls the real Test API with the user's session (not a pasted key): `POST /payments`, `GET /payments/{requestId}`, `POST /payments/{requestId}/cancel`, `GET /payments/options`. The server must reject explorer calls with `Portal-Environment: live` (`403`).
 
 ### 8.14 Team, invites and roles
 
@@ -1998,11 +1998,11 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | POST | `/cards/issuers/{name}/test` | key + session | `cards:read` |
 | POST | `/cards/issuers/{name}/disconnect`, `/reconnect` | session | `cards:write` |
 | GET | `/cards/webhook-health` | session | `cards:read` |
-| GET | `/reports/exports`, `/reports/exports/{id}`, `/download` | key + session | `reports:read` |
-| POST | `/reports/exports` | key + session | `reports:write` |
-| DELETE | `/reports/exports/{id}` | key + session | `reports:write` |
-| GET | `/reports/statements`, `/{period}.csv`, `/{period}.pdf` | key + session | `reports:read` |
-| GET | `/reports/settlements`, `/summary`, `/{batchId}` | key + session | `reports:read` |
+| GET | `/reports/exports`, `/reports/exports/{id}`, `/download` | session | Proposal, not in the current backend |
+| POST | `/reports/exports` | session | Proposal, not in the current backend |
+| DELETE | `/reports/exports/{id}` | session | Proposal, not in the current backend |
+| GET | `/reports/statements`, `/{period}.csv`, `/{period}.pdf` | session | Proposal, not in the current backend |
+| GET | `/reports/settlements`, `/summary`, `/{batchId}` | session | Proposal, not in the current backend |
 | POST | `/reports/settlements/{batchId}/resolve` | session | `reports:write` |
 | GET | `/dashboard/api-keys` | session | `keys:manage` |
 | POST | `/dashboard/api-keys` (and `/api-keys/{id}/rotate`, proposal) | session | `keys:manage` |
@@ -2086,7 +2086,7 @@ These are new or changed contracts the dashboard already relies on in the protot
 
 ## 16. Replacing the sample data
 
-Each sample file sets part of `window.Portal.data`. Replace each one with calls to the endpoints below (see `docs/FRONTEND.md` for how). Field renames are listed where the prototype uses a shorter name.
+Each sample file sets part of `window.Portal.data`. Replace each one with calls to the endpoints below (see `docs/FRONTEND.md` for how). Field renames are listed where the prototype uses a shorter name. The payments, refunds, payouts, payment links and cards rows below were written before the handoff review; where they disagree with the objects in sections 8.2 to 8.8 and 8.21, those sections win.
 
 | Sample file | `Portal.data` key | Endpoints | Field mapping (prototype → API) |
 | --- | --- | --- | --- |

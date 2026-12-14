@@ -43,7 +43,9 @@
     Object.entries(PROVIDERS).forEach(([provider, { code, currency }], p) => {
       if ((d + p) % 3 === 2) return;
       const id = `stl_${code}_202611${day}`;
-      const routePayments = payments.filter((x) => x.route === provider && x.currency === currency && x.status === 'paid');
+      const paid = payments.filter((x) => x.status === 'paid');
+      const sameRoute = paid.filter((x) => x.route === provider);
+      const routePayments = sameRoute.length ? sameRoute : paid;
       const expected = (1800 + ((d * 7 + p * 13) % 11) * 437.35).toFixed(2);
       const items = (MISMATCHES[id] || []).map(([kind, index]) => {
         const payment = routePayments[index % routePayments.length];

@@ -31,9 +31,10 @@
     empty: { icon: 'search', title: 'No payments match these filters', text: 'Try a wider date range or clear the filters.', action: btn('Clear filters', { onClick: clearFilters }) },
     columns: [
       { label: 'Request ID', filter: { type: 'text', value: (p) => p.id }, render: (p) => Portal.copyable(p.id, { label: 'Copy request ID' }) },
-      { label: 'Reference', filter: { type: 'text', value: (p) => p.ref, placeholder: 'e.g. ORD-10489' }, render: (p) => el('span', { className: 'u-muted', text: p.ref }) },
+      { label: 'Order ref', filter: { type: 'text', value: (p) => p.ref, placeholder: 'e.g. ORD-10489' }, render: (p) => el('span', { className: 'u-muted', text: p.ref }) },
       { label: 'Customer', filter: { type: 'text', value: (p) => p.customer, placeholder: 'Name or email' }, render: (p) => el('span', { className: 'u-muted', text: p.customer }) },
-      { label: 'Route', filter: { type: 'options', value: (p) => p.route }, render: (p) => el('span', {}, [p.route, el('span', { className: 'cell-sub', text: methodLabels[p.method] })]) },
+      { label: 'Gateway', filter: { type: 'options', value: (p) => p.route }, render: (p) => el('span', {}, p.route) },
+      { label: 'Method', filter: { type: 'options', value: (p) => methodLabels[p.method] }, render: (p) => el('span', { className: 'u-muted', text: methodLabels[p.method] }) },
       { label: 'Status', filter: { type: 'options', value: (p) => p.status }, render: (p) => Portal.badge(p.status) },
       { label: 'Amount', num: true, filter: { type: 'number', value: (p) => p.amount }, render: (p) => el('span', {}, [fmt.money(p.amount), el('span', { className: 'amount__currency', text: ` ${p.currency}` })]) },
       { label: 'Date', num: true, filter: { type: 'date', value: (p) => p.created }, render: (p) => el('span', { className: 'u-muted', text: fmt.dateTime(p.created) }) },
