@@ -64,3 +64,11 @@
 .co-list { margin: var(--space-6) 0 0; padding-left: var(--space-16); }
 .co-list li + li { margin-top: var(--space-4); }
 .co-state .badge, td .btn { white-space: nowrap; }
+
+/* Held-up reasons, technical details, inline "Use minimum" */
+.co-stress { margin-top: var(--space-6); font-weight: var(--font-weight-semibold); }
+.co-banner .co-sums + .t-meta { margin-top: var(--space-8); }
+.co-linkbtn { padding: 0; border: 0; background: none; font: inherit; font-size: var(--font-size-12); cursor: pointer; }
+.co-tech summary { color: var(--text-secondary); font-size: var(--font-size-12); cursor: pointer; }
+.co-tech .kv { margin-top: var(--space-8); }
+.drawer .note[hidden] { display: none; }

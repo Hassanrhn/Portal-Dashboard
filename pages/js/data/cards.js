@@ -461,6 +461,21 @@
     onChange?.();
   }
 
+  /**
+   * GET /cards/{id}/sensitive: full number, expiry and CVV. Sample values made from the card ID here; the real call is
+   * throttled and audited, allowed while the card is ACTIVE or ON_HOLD, and the screen hides it again after 60 s.
+   */
+  const REVEAL_SECONDS = 60;
+  const canReveal = (card) => card.status === 'active' || card.status === 'on_hold';
+  function sensitiveOf(card) {
+    let seed = [...card.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 2147483647, 7);
+    const next = () => (seed = (seed * 16807) % 2147483647) % 10;
+    const head = (networkOf(card.issuer) === 'mastercard' ? '5' : '4') + Array.from({ length: 11 }, next).join('');
+    const pan = `${head}${card.last4}`.replace(/(\d{4})(?=\d)/g, '$1 ');
+    const month = String((seed % 12) + 1).padStart(2, '0');
+    return { pan, expiry: `${month}/${28 + (seed % 4)}`, cvv: String(100 + (seed % 900)) };
+  }
+
   /** Card network ('visa' or 'mastercard') printed on an issuer's cards; used only for card artwork. */
   const networkOf = (issuer) => ISSUERS.find((i) => i.name === issuer)?.network || 'visa';
 
@@ -480,7 +495,7 @@
     cards: {
       NOW, NETWORK_DECIMALS, INTERLACE_NETWORK_REFUSAL, GENDER, CARD_STATUS_LABEL, ORDER_STATUS_LABEL, FREEZE_REASONS,
       networkOf, issuerMark, quote, roundUp, stateOf, isMoving, chipOf, fulfilmentLabel, reasonOf,
-      enrolmentInfo, enrolmentGroup, enrolmentOf, enrolmentStatus, cardBadge, requestCardStatus, formDialog,
+      enrolmentInfo, enrolmentGroup, enrolmentOf, enrolmentStatus, cardBadge, requestCardStatus, formDialog, sensitiveOf, canReveal, REVEAL_SECONDS,
       issuers: ISSUERS, countries: COUNTRIES, cardholders, cards, orders, webhooks, balance,
     },
   });

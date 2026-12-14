@@ -1,6 +1,9 @@
 /*
  * Overview page: KPIs, scrubbable volume chart, share bars and the recent payments table.
- * Reads Portal.data.overview (overview-data.js). All DOM is built with createElement/textContent.
+ * Reads Portal.data.overview (overview-data.js). Real source: GET /dashboard/analytics/kpis
+ * (filters startDate, endDate, gatewayKey) → kpis { grossVolume, totalTransactions, successfulTransactions,
+ * successRate } and breakdowns { byGateway, byMethod, byCurrency, failureReasons } — breakdowns are COUNTS of
+ * payments, not volume. The daily series and the period deltas are proposals (not in the API). All DOM is built with createElement/textContent.
  */
 (function () {
   'use strict';
@@ -16,7 +19,11 @@
   const money = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const dayLabel = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const stamp = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
-  const titleCase = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const { fmt } = Portal;
+  const count = (n) => fmt.count(Math.round(n));
+  /* Status tabs group the eight PaymentStatus values. */
+  const GROUPS = { failed: ['failed', 'rejected', 'error'], refunded: ['refunded', 'partially_refunded'] };
+  const inGroup = (status, filter) => filter === 'all' || status === filter || (GROUPS[filter] || []).includes(status);
 
   function el(tag, { className, text, attrs } = {}, children = []) {
     const node = document.createElement(tag);
@@ -66,8 +73,9 @@
     setDelta($('[data-kpi-delta="rate"]'), range.rateDelta, { unit: ' pts' });
     setDelta($('[data-kpi-delta="paid"]'), range.paidDelta, { unit: '', decimals: 0 });
     $('[data-kpi-period]').textContent = range.period;
-    $('[data-kpi="rate-detail"]').textContent = `${range.paid} of ${range.payments} payments`;
-    $('[data-kpi="paid-detail"]').textContent = `${range.payments - range.paid} failed or pending`;
+    // successRate is the API's own figure; it is not successfulTransactions ÷ totalTransactions.
+    $('[data-kpi="rate-detail"]').textContent = 'As reported for the period';
+    $('[data-kpi="paid-detail"]').textContent = `Out of ${fmt.count(range.payments)} total`;
   }
 
   /* Volume chart ------------------------------------------------------------- *
@@ -367,7 +375,7 @@
       rows.forEach(([, share], i) => {
         const r = host.shareRows[i];
         r.seg.style.setProperty('flex-grow', String(share));
-        tween(r.value, total * share, money);
+        tween(r.value, total * share, count);
         tween(r.pct, share * 100, (n) => `${Math.round(n)}%`);
       });
       return;
@@ -377,7 +385,7 @@
     host.shareRows = rows.map(([name, share, color], i) => {
       const seg = el('span', { className: `share__seg ${color}` });
       seg.style.setProperty('--i', String(i));
-      const value = el('span', { className: 'share__value', text: money(total * share) });
+      const value = el('span', { className: 'share__value', text: count(total * share) });
       const pct = el('span', { className: 'share__pct', text: `${Math.round(share * 100)}%` });
       value.dataset.current = String(total * share);
       pct.dataset.current = String(share * 100);
@@ -415,12 +423,11 @@
     const copyIcon = Portal.icon('copy'); copyIcon.classList.add('icon-copy');
     const checkIcon = Portal.icon('check'); checkIcon.classList.add('icon-check');
     copyBtn.append(copyIcon, checkIcon);
-    const statusClass = { paid: 'badge--success', pending: 'badge--warning', failed: 'badge--danger', cancelled: '' }[p.status];
     const row = el('tr', { className: 'is-entering' }, [
       el('td', {}, [el('span', { className: 'copy' }, [el('span', { className: 'u-mono', text: p.id }), copyBtn])]),
       el('td', { className: 'u-muted', text: p.ref }),
       el('td', { text: p.route }),
-      el('td', {}, [el('span', { className: `badge ${statusClass}`.trim(), text: titleCase(p.status) })]),
+      el('td', {}, [Portal.badge(p.status)]),
       el('td', { className: 'is-num' }, [el('span', { text: p.amount }), el('span', { className: 'amount__currency', text: p.currency })]),
       el('td', { className: 'is-num u-muted', text: stamp(p.date) }),
     ]);
@@ -429,7 +436,7 @@
   }
 
   function renderPayments(filter) {
-    const rows = data.payments.filter((p) => filter === 'all' || p.status === filter);
+    const rows = data.payments.filter((p) => inGroup(p.status, filter));
     if (!rows.length) {
       const cell = el('td', { className: 'table__empty', text: `No ${filter} payments in this period.`, attrs: { colspan: '6' } });
       tbody.replaceChildren(el('tr', {}, [cell]));
@@ -478,7 +485,7 @@
     ['route', 'currency'].forEach((kind) => {
       const host = $(`[data-share="${kind}"]`);
       if (!host.shareRows) { Portal.lazy.reload(`share-${kind}`); return; }
-      request(Number(range.total)).then((total) => { if (token === rangeRequest) renderShare(host, (currentRange().shares || data.shares)[kind], total); });
+      request(range.payments).then((total) => { if (token === rangeRequest) renderShare(host, (currentRange().shares || data.shares)[kind], total); });
     });
   }
 
@@ -493,7 +500,7 @@
     },
   });
   ['route', 'currency'].forEach((kind) => Portal.lazy.register(`share-${kind}`, {
-    fetch: () => request(Number(currentRange().total)),
+    fetch: () => request(currentRange().payments),
     render: (total) => renderShare($(`[data-share="${kind}"]`), (currentRange().shares || data.shares)[kind], total),
   }));
   Portal.lazy.register('payments', { fetch: () => request(data.payments), render: () => renderPayments(state.status) });

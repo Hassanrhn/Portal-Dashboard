@@ -47,6 +47,7 @@
         </div>
         <div class="card__body cd-onramp__intro">
           <div class="chips" data-onramp-flags></div>
+          <p class="t-meta" data-onramp-limits></p>
           <p class="t-meta">The on-ramp is a separate product: <code>POST /widget/onramp-sessions</code> with <code>reference</code> and <code>customer.email</code>, then send the buyer to the <code>url</code>. Tick <code>onramp_session.status_updated</code> on a <a class="inline-link" href="webhooks.html">webhook endpoint</a> to hear about it. Nothing is paid to you: the crypto goes to the buyer's own wallet.</p>
         </div>
         <div data-skeleton class="skeleton-list" data-rows="5"></div>
@@ -92,17 +93,17 @@
               <div class="field">
                 <label class="field__label" for="cd-logo">Logo</label>
                 <div class="cd-logo">
-                  <select class="select" id="cd-logo" name="logoMode" aria-describedby="cd-logo-help">
-                    <option value="none">No logo</option>
-                    <option value="upload">Upload an image</option>
-                    <option value="url">Link to an image</option>
+                  <select class="select" id="cd-logo" name="logoKind" aria-describedby="cd-logo-help">
+                    <option value="">No logo</option>
+                    <option value="DATA">Upload an image</option>
+                    <option value="LINK">Link to an image</option>
                   </select>
                   <span class="cd-logo__upload" data-logo-upload hidden>
                     <input class="u-sr-only" type="file" id="cd-logo-file" accept="image/png,image/jpeg,image/webp" data-logo-file>
                     <label class="btn" for="cd-logo-file"><i data-icon="upload"></i>Choose file</label>
                     <span class="t-meta" data-logo-name>No file chosen</span>
                   </span>
-                  <input class="input" type="url" id="cd-logo-url" name="logoUrl" maxlength="300" placeholder="https://yourcompany.com/logo.png" aria-label="Logo image link" data-logo-url hidden>
+                  <input class="input" type="url" id="cd-logo-url" name="logoValue" maxlength="300" placeholder="https://yourcompany.com/logo.png" aria-label="Logo image link" data-logo-url hidden>
                 </div>
                 <p class="field__help" id="cd-logo-help">PNG, JPEG or WebP up to 24 KB, or an https link on your own host.</p>
               </div>
@@ -113,6 +114,7 @@
           <section class="cd-step" aria-labelledby="cardpage-title">
             <div class="cd-step__label"><span class="cd-step__num" aria-hidden="true">4</span><div><h3 class="cd-step__title" id="cardpage-title">Card payment page</h3><p class="t-meta">Where a buyer pays by card. The API can override it per payment (<code>crossmintPage</code>).</p></div></div>
             <div class="radio-cards cd-pages" role="radiogroup" aria-labelledby="cardpage-title" data-card-pages></div>
+            <div class="note" data-card-page-note hidden><i data-icon="info"></i><span>Our own page is not set up on this environment yet, so card payments open on Crossmint's page whatever you choose here.</span></div>
           </section>
 
           <!-- 5 Links -->

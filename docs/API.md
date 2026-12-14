@@ -76,8 +76,8 @@ X-Api-Key: pk_live_8c21d0b94f2a.Xq3…40 characters…
 
 - The part before the dot is the key ID (`pk_live_…` or `pk_test_…`). It is not secret and appears in logs and in the dashboard.
 - The part after the dot is the secret (40 characters, base62). The API stores only a hash of it (for example Argon2id or HMAC-SHA256 with a server pepper). It is returned once, at creation or rotation, and never again.
-- A key has **scopes** (`payments`, `cards`, `reports`), an optional **offering restriction** (a list of offering IDs) and an optional **IP allowlist** (IPv4 addresses or CIDR ranges). A request outside these fails with `403`.
-- The key's prefix sets the environment. A `pk_test_` key can only reach Test data.
+- A key has **scopes** (`PAYMENTS`, `CARDS`, `REFUNDS`, `WIDGET`) and optional **allowed offerings**. A request without the scope it needs fails with `403`. Allowed offerings record intent only: the payment routes do not enforce them yet. An **IP allowlist** per key is a proposal (15.2).
+- Real key IDs are `pk_<12 hex>` (for example `pk_b5bf4637fd59`). Test and Live keys with `pk_test_` / `pk_live_` prefixes are a proposal (15.2); the prototype uses them.
 - Keys never authenticate dashboard-only endpoints.
 
 ### 2.2 Dashboard session
@@ -91,17 +91,19 @@ Set-Cookie: portal_session=<opaque>; Path=/; HttpOnly; Secure; SameSite=Strict; 
 - `HttpOnly`, `Secure` and `SameSite=Strict` are required. The prototype never stores tokens in `localStorage`.
 - The lifetime follows Settings → Security → Session timeout (15 minutes to 8 hours, default 1 hour). It is an idle timeout, renewed on activity.
 - **CSRF:** every state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) with session auth must send `X-CSRF-Token`. The token comes from `GET /me` (field `csrfToken`) and is bound to the session. The server rejects a missing or wrong token with `403 CSRF_TOKEN_INVALID`. The server should also check `Origin` against the dashboard host.
-- **Recent authentication:** some actions need the user to have entered their password or 2FA code in the last 10 minutes: creating, rotating or revoking API keys, revealing a webhook signing secret, changing roles, disabling 2FA, approving payouts and closing the account. If not, the server replies `403 REAUTH_REQUIRED`, and the dashboard asks for the 2FA code and calls `POST /auth/reauth`.
+- **Recent authentication:** some actions need the user to have entered their password or 2FA code in the last 10 minutes: creating, rotating or revoking API keys, rotating a webhook signing secret, changing roles, disabling 2FA, approving payouts and closing the account. If not, the server replies `403 REAUTH_REQUIRED`, and the dashboard asks for the 2FA code and calls `POST /auth/reauth`.
 - The dashboard is served from a different origin than the API, so the API sends CORS headers that allow only the dashboard origin, with `Access-Control-Allow-Credentials: true`.
 
 ### 2.3 Which auth each endpoint accepts
 
 | Group | Server key | Session |
 | --- | --- | --- |
-| Payments, refunds, payouts (create, read, cancel) | Yes, `payments` scope | Yes |
+| Payments, payouts (create, read, cancel) | Yes, `PAYMENTS` scope | Yes |
+| Refunds | Yes, `REFUNDS` scope (not included in `PAYMENTS`) | Yes |
+| Widget (hosted checkout) sessions | Yes, `WIDGET` scope | Yes |
 | Payout approval | No | Yes |
-| Cardholders, cards, card orders, issuers (read, test connection) | Yes, `cards` scope | Yes |
-| Exports, statements, settlements | Yes, `reports` scope | Yes |
+| Cardholders, cards, card orders, issuers (read, test connection) | Yes, `CARDS` scope | Yes |
+| Exports, statements, settlements | No key scope exists for these (there is no `REPORTS` scope) | Yes |
 | Offerings | Yes, any scope | Yes |
 | Overview metrics, search, logs, events | No | Yes |
 | API keys, webhooks, team, settings, sessions, support, go-live | No | Yes |
@@ -164,7 +166,6 @@ IDs are opaque strings with a type prefix, so a pasted ID tells the dashboard (a
 | `inv_` | Invite | `inv_01` |
 | `ses_` | Signed-in session | `ses_01` |
 | `TKT-` | Support ticket | `TKT-2041` |
-| `whsec_` | Webhook signing secret (value, not an ID) | `whsec_…` |
 
 Partner-supplied references keep their own format: `referenceId` (for example `ORD-10492`) and the payout `reference` (for example `WD-2060`).
 
@@ -334,9 +335,8 @@ Every error has the same shape:
 | 401 | `INVALID_API_KEY` | Unknown, revoked or malformed key |
 | 401 | `SESSION_EXPIRED` | Session cookie missing or timed out |
 | 401 | `RECENT_AUTH_REQUIRED` | The action needs the password or a one-time passcode again (card details, payout approval, key changes) |
-| 403 | `MISSING_SCOPE` | Key lacks the scope (for example `cards`). The message names the scope |
-| 403 | `OFFERING_NOT_ALLOWED` | Key is restricted to other offerings |
-| 403 | `IP_NOT_ALLOWED` | Caller IP not in the key's or organization's allowlist |
+| 403 | `MISSING_SCOPE` | Key lacks the scope (for example `CARDS`). The message names the scope |
+| 403 | `IP_NOT_ALLOWED` | Caller IP not in the organization's allowlist (a per-key allowlist is a proposal) |
 | 403 | `PERMISSION_DENIED` | The user's role does not allow this action |
 | 403 | `CSRF_TOKEN_INVALID` | Missing or wrong CSRF token |
 | 403 | `REAUTH_REQUIRED` | Action needs recent password or 2FA |
@@ -347,7 +347,7 @@ Every error has the same shape:
 | 409 | `PAYMENT_NOT_REFUNDABLE` | Payment is not `PAID` or already fully refunded |
 | 409 | `PAYOUT_NOT_CANCELLABLE` | Payout already broadcast |
 | 409 | `SELF_APPROVAL_NOT_ALLOWED` | Approver is the requester |
-| 409 | `ENDPOINT_LIMIT_REACHED` | Already 10 webhook endpoints |
+| 409 | `ENDPOINT_LIMIT_REACHED` | Already 10 webhook endpoints on the account (the live API answers "You already hold 10.") |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Same key, different body |
 | 409 | `CARD_NOT_ACTIVE` | Card is cancelled or not yet active |
 | 422 | `AMOUNT_BELOW_MINIMUM` | Below the offering or payout minimum |
@@ -441,7 +441,7 @@ Rules the server enforces:
 - A user cannot approve a payout they requested (`409 SELF_APPROVAL_NOT_ALLOWED`).
 - A user cannot change their own role or remove themselves. There must always be at least one Admin.
 - `GET /me` returns the user's permissions, so the dashboard can hide or disable actions. Hiding is a convenience; the server is the gate.
-- Server keys are not users. Their scopes map as: `payments` → `payments:*`, `refunds:write`, `payouts:read`, `payouts:write` (not approve); `cards` → `cards:*`; `reports` → `reports:read`.
+- Server keys are not users. Their scopes map as: `PAYMENTS` → `payments:*`, `payouts:read`, `payouts:write` (not approve); `REFUNDS` → `refunds:write`; `CARDS` → `cards:*`; `WIDGET` → opening widget sessions.
 
 Whether the backend supports these four roles today is an [open question](#151-open-questions).
 
@@ -1414,169 +1414,150 @@ Settlement batch object:
 
 ### 8.10 API keys
 
-Page: `api-keys.html` (`?scope=cards` opens Create with Cards preselected). Data file: `pages/js/data/developers.js` (`apiKeys`, `offerings`). Session only. Permission `keys:manage`. Create, rotate and revoke need recent auth.
+Page: `api-keys.html` (`?scope=cards` opens Create with Cards preselected). Data file: `pages/js/data/developers.js` (`apiKeys`, `offerings`). Session (JWT) only. Permission `keys:manage`.
+
+Real routes (Part 7 of the handoff): `GET /dashboard/api-keys`, `POST /dashboard/api-keys`, `PATCH /dashboard/api-keys/{keyId}` (allowed offerings only), `DELETE /dashboard/api-keys/{keyId}` (revoke). Everything else in this section is marked **Proposal, not in the current backend**.
 
 #### API key object
 
 ```json
 {
-  "object": "api_key",
-  "keyId": "pk_live_b180d98bee5b",
-  "name": "integrated-widget-partner-example",
-  "environment": "live",
-  "scopes": ["payments", "widget"],
-  "offerings": [
-    "BLOCKCHAIN_RAIL.*",
+  "keyId": "pk_b180d98bee5b",
+  "label": "integrated-widget-partner-example",
+  "status": "ACTIVE",
+  "scopes": ["PAYMENTS", "WIDGET"],
+  "allowedOfferings": [
+    "BLOCKCHAIN_RAIL",
     "CROSSMINT.ONRAMP.EXTERNAL_WALLET.PAYIN",
     "CROSSMINT.ONRAMP.EXTERNAL_WALLET.QUERY",
     "FORUMPAY.PAYMENT_API.START_PAYMENT.PAYIN"
   ],
-  "ipAllowlist": [],
-  "status": "ACTIVE",
-  "createdAt": "2026-09-03T08:02:00Z",
-  "createdBy": "marco@theorangecard.com",
   "lastUsedAt": "2026-11-27T10:25:00Z",
-  "lastUsedIp": "34.120.18.44",
-  "previousSecretExpiresAt": null
+  "createdAt": "2026-09-03T08:02:00Z"
 }
 ```
 
 The secret is never part of this object.
 
-- `scopes`: `payments`, `cards`, `reports`, `widget` (round 12; lets the key open checkout and on-ramp sessions, 8.22).
-- `offerings` (round 12): an empty list means **Unlimited**: the key reaches every offering the account is granted, including ones granted later. Otherwise each entry is an exact offering ID or a provider wildcard `PROVIDER.*` (all of that provider's offerings, including later ones). A call outside the list fails with `403 OFFERING_NOT_ALLOWED`.
+- `keyId`: `pk_<12 hex>`. The prototype shows `pk_live_…` / `pk_test_…` IDs because it keeps the Test/Live proposal below.
+- `label`: optional, at most 100 characters (the API answers `400` above that). A key without a label shows as "Unlabeled key".
+- `scopes`: `PAYMENTS`, `CARDS`, `REFUNDS`, `WIDGET`. `REFUNDS` is deliberately not part of `PAYMENTS`: a key needs it explicitly to refund. `WIDGET` opens hosted checkout sessions (8.22). The dashboard shows them as Payments API, Cards API, Refunds API and Widget API.
+- `allowedOfferings`: `null` means **Unlimited** (everything the account is granted, including later grants). Otherwise at most 50 entries, each either a bare gateway key such as `FORUMPAY` (every offering of that gateway, including later ones) or a full offering ID. The valid set comes from the partner's own grants (`GET /dashboard/settings` → `allowedOfferings`). When the account has no grants yet, the picker says: "No offerings granted to your account yet. A key you mint now reaches everything the platform grants you later."
+- **The list records intent only.** The payment routes do not yet enforce it; a limited key still reaches everything the account is granted today. The dashboard says so next to the picker.
 
-#### `GET /api-keys?environment=live`
+#### `GET /dashboard/api-keys`
 
-Filters: `environment` (`live`, `test`; the UI's segmented control), `q` (contains on name and key ID), `status`. Sort: `created`, `lastUsed`, `name`.
+Returns an array of key objects. Filtering by environment, `q` and sorting happen in the dashboard (server-side filters are a proposal).
 
-#### `POST /api-keys`
-
-```json
-{
-  "name": "Production checkout",
-  "environment": "live",
-  "scopes": ["payments", "cards"],
-  "offerings": [],
-  "ipAllowlist": ["34.120.18.0/24"]
-}
-```
-
-Response `201`, the only time the full secret is returned:
+#### `POST /dashboard/api-keys`
 
 ```json
 {
-  "object": "api_key",
-  "keyId": "pk_live_8c21d0b94f2a",
-  "name": "Production checkout",
-  "environment": "live",
-  "scopes": ["payments", "cards"],
-  "status": "ACTIVE",
-  "createdAt": "2026-11-27T12:00:00Z",
-  "secret": "pk_live_8c21d0b94f2a.Xq3m9Lw0bT7vK2cP8nR4sY6uA1dF5gH0jZ3eW9qB"
+  "label": "Production checkout",
+  "scopes": ["PAYMENTS", "CARDS"],
+  "allowedOfferings": ["FORUMPAY"]
 }
 ```
 
-- `secret` is the full header value (`keyId.secret`).
-- Responses that carry a secret send `Cache-Control: no-store`.
-- Rules: name 1 to 100 characters (round 12, matching the live API); at least one scope; offerings must exist and be enabled, or be `PROVIDER.*` for a provider the account has; up to 20 IPv4 addresses or CIDR ranges.
+- `label` optional (max 100); `scopes` required, at least one; `allowedOfferings` sent only when the list is not empty (omitted = Unlimited), max 50.
+- Response `201` carries the full secret once (`keyId.secret`), the only time it is returned. The dashboard shows it with a copy button and an "I have copied this key" acknowledgement before the dialog can close. Responses carrying a secret send `Cache-Control: no-store`.
+- **Proposal, not in the current backend:** `environment` (`test` / `live`) and `ipAllowlist` (IPv4 or CIDR, up to 20) on create.
 
-#### `PATCH /api-keys/{keyId}`
+#### `PATCH /dashboard/api-keys/{keyId}`
 
-Rename, or change allowed offerings (round 12, the "Edit allowed offerings" pop-up): `{ "name": "Checkout v2" }` or `{ "offerings": ["FORUMPAY.*"] }` (`[]` = Unlimited). Takes effect on the next request; recent auth required for `offerings`. Scopes are fixed after creation; create a new key to change them.
+Body `{ "allowedOfferings": [...] }` or `{ "allowedOfferings": null }` to lift the limit. The field is required; nothing else can be changed. Scopes are fixed after creation; create a new key to change them.
 
-#### `POST /api-keys/{keyId}/rotate`
+**Proposal, not in the current backend:** renaming (`{ "label": "Checkout v2" }`), as offered by the row menu's Rename.
 
-Creates a new secret. The key ID stays the same. The old secret keeps working for 24 hours.
+#### `POST /api-keys/{keyId}/rotate` (proposal)
 
-```flow
-title: API key rotation with a 24-hour overlap
-(Rotate, with recent 2FA) -> New secret returned once, no-store -> Old and new secret both accepted
-[24 hours passed?]
-  |not yet| Deploy the new secret to every server -> @Old and new secret both accepted
-  |yes| Old secret fails with 401 INVALID_API_KEY -> (Only the new secret works)
-|if the key leaks| POST /api-keys/{keyId}/revoke -> (Every request fails at once)
-```
+**Proposal, not in the current backend.** Creates a new secret with the same key ID; the old secret keeps working for 24 hours. Today the only way to replace a secret is to create a new key and revoke the old one.
 
-```json
-{ "object": "api_key", "keyId": "pk_live_8c21d0b94f2a", "secret": "pk_live_8c21d0b94f2a.N2…", "previousSecretExpiresAt": "2026-11-28T12:00:00Z" }
-```
+#### `DELETE /dashboard/api-keys/{keyId}`
 
-#### `POST /api-keys/{keyId}/revoke`
-
-Requests with this key fail immediately with `401 INVALID_API_KEY`. Cannot be undone. Returns the key with `status: "REVOKED"`.
+Revokes the key. Requests with it fail immediately with `401`. Cannot be undone.
 
 ### 8.11 Webhooks
 
-Page: `webhooks.html`. Data file: `pages/js/data/developers.js` (`webhookEndpoints`, `webhookEvents`). Session only. Permission `webhooks:manage`. Environment-scoped.
+Page: `webhooks.html`. Data file: `pages/js/data/developers.js` (`webhookEndpoints`, `webhookDeliveries`, `webhookEvents`, `webhookRetryMinutes`). Session (JWT) only. Permission `webhooks:manage`.
 
-Limits: at most 10 endpoints per environment; at most 5 delivery attempts with backoff, then the delivery is dead-lettered.
+Limits: at most 10 endpoints per **account** (not per environment; `POST` answers `409` "You already hold 10."). A failed delivery is retried 1, 5, 30 and 120 minutes later: 5 attempts in all, then it is dead-lettered.
 
 #### Endpoint object
 
 ```json
 {
-  "object": "webhook_endpoint",
-  "endpointId": "we_1a2b3c4d5e6f70",
+  "publicId": "3c1f9a2e-7b04-4d6e-8a15-0f2b9c4d7e61",
   "url": "https://cards.theorangecard.com/hooks/issuing",
   "description": "Card program lifecycle",
-  "events": ["cardholder.status_updated", "card.*", "card_order.status_updated"],
-  "enabled": true,
-  "status": "FAILING",
-  "secretHint": "whsec_••••••••••••7Qx2",
-  "stats7d": { "delivered": 12, "failed": 4, "successRate": 75.0, "lastDeliveryAt": "2026-11-27T11:52:00Z" },
-  "createdAt": "2026-08-20T09:30:00Z"
+  "enabledEvents": ["card.*", "card_order.status_updated", "cardholder.status_updated"],
+  "status": "ENABLED",
+  "createdAt": "2026-08-20T09:30:00Z",
+  "updatedAt": "2026-08-20T09:30:00Z"
 }
 ```
 
-`events` lists exact event types, an object wildcard `object.*` (every event of that object, including types added later) or `*` (every event, including types added later). Round 12: the live portal supports wildcards, so the API keeps them; the dashboard makes them an explicit, labelled choice and greys out the types a wildcard already covers. `card.otp_code` is sensitive (it carries a one-time passcode); it is sent only to endpoints that list it, `card.*` or `*`, and the dashboard marks it OTP.
+- `status` is `ENABLED` or `DISABLED`, nothing else. The dashboard's red "Failing" chip is a separate **health** indicator it computes from recent deliveries (the latest delivery to an enabled endpoint did not get through); it is not a status and not a filter value.
+- `enabledEvents`: exact types, `<group>.*` (the group is the text **before the first dot**, so `card.*` does not include `card_order.*`) or `*` (everything, including types added later). Stored normalised: trimmed, de-duplicated, sorted, and `["*"]` alone when `*` is present. `card.otp_code` carries a one-time code; the dashboard tags it OTP.
+- `description`: up to 100 characters, nullable; blank or `null` clears it. `url`: `https` only, up to 500 characters; a host that is `localhost`, has no dot, or is or resolves to a private, loopback, link-local or reserved address is refused.
+- The signing secret is **never** part of this object and can never be read again. It is answered once, by create and by rotate-secret. The dashboard shows only a masked placeholder afterwards.
 
-Other fields: `description` up to 100 characters (empty string clears it); `url` up to 500 characters; `enabled` (`true`/`false`). Disabling an endpoint stops new deliveries and drops deliveries waiting for a retry. `status` (`ACTIVE`, `FAILING`, `DISABLED`) is computed.
-
-#### Endpoints
+#### Routes
 
 | Method and path | Notes |
 | --- | --- |
-| `GET /webhooks` | List with the count ("4 of 10 endpoints") |
-| `POST /webhooks` | Body `{ "url", "description", "events", "enabled" }`. Returns the endpoint plus `secret` (`whsec_…`) once. `409 ENDPOINT_LIMIT_REACHED` at 10 |
-| `GET /webhooks/{endpointId}` | Endpoint detail |
-| `PATCH /webhooks/{endpointId}` | URL, description, events, or `enabled` |
-| `DELETE /webhooks/{endpointId}` | Stops all deliveries permanently. `204` |
-| `POST /webhooks/{endpointId}/secret/reveal` | Recent auth. Returns `{ "secret": "whsec_…" }`. The dashboard shows it for 10 seconds, then masks it again |
-| `POST /webhooks/{endpointId}/secret/rotate` | Recent auth. Returns the new secret. Deliveries are signed with both the old and new secret for 24 hours |
-| `GET /webhooks/{endpointId}/deliveries` | Filters: `status` (`delivered`, `retrying`, `dead`), `event`, `created_from`, `created_to` |
-| `GET /webhooks/deliveries?status=&endpointId=` | Round 12: the global delivery queue across endpoints, newest first. `status`: `pending`, `retrying`, `delivered`, `dead`. Each row has `attempts`/`maxAttempts`, `nextAttemptAt` (null when halted or delivered), `deliveredAt` and the last `httpStatus` |
-| `GET /webhooks/deliveries/{deliveryId}` | Delivery with request headers, payload, response status, response body (first 4 KB) and attempt history |
-| `POST /webhooks/deliveries/{deliveryId}/retry` | Resends now. Allowed for `RETRYING` and `DEAD` |
-| `POST /webhooks/{endpointId}/test` | Body `{ "event": "payment.status_updated" }`. Sends a sample payload marked `"test": true` and returns the delivery |
-| `GET /webhooks/event-types` | The catalogue grouped by object (section 9), with `sensitive: true` on `card.otp_code`, for the event picker |
+| `GET /dashboard/webhook-endpoints` | `{ items: [endpoint] }`, oldest first; deleted ones left out |
+| `POST /dashboard/webhook-endpoints` | Body `{ url, description?, enabledEvents }`. Always starts `ENABLED` (the create form has no status control). `201` endpoint plus `secret`, shown once. `409` at 10 |
+| `GET /dashboard/webhook-endpoints/{endpointPublicId}` | One endpoint |
+| `PATCH /dashboard/webhook-endpoints/{endpointPublicId}` | Any of `url`, `description`, `enabledEvents`, `status`. `DISABLED` dead-letters deliveries still waiting to be sent ("dropped, marked failed"); `ENABLED` resumes for new events only |
+| `DELETE /dashboard/webhook-endpoints/{endpointPublicId}` | Final. `204`. Deliveries still waiting for it are dead-lettered; its past deliveries stay in the queue |
+| `POST /dashboard/webhook-endpoints/{endpointPublicId}/rotate-secret` | Endpoint plus the new `secret`, shown once. The old secret stops working immediately, including for deliveries still waiting to be retried. No overlap |
+| `GET /dashboard/webhook-event-types` | `{ groups: ["payment", "card", …], eventTypes: ["payment.status_updated", …] }` |
+| `GET /dashboard/webhooks` | Delivery queue, see below |
+| `GET /dashboard/webhooks/{publicId}` | One delivery |
 
-URL rules: `https` only, public hostname, no `localhost`, no IP literals in private ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, ::1, fc00::/7), up to 500 characters, unique per environment. The server must resolve the hostname at delivery time and refuse private addresses as well, to prevent SSRF through DNS rebinding.
+There is no reveal route: the secret cannot be shown again. The dashboard reuses one "shown once" panel for create and rotate, with a copy button and an acknowledgement before it closes.
 
-Delivery object:
+#### Delivery queue: `GET /dashboard/webhooks`
+
+Query: `page` (default 1), `limit` (default 20), `status` (`PENDING`, `DELIVERED`, `DEAD_LETTER`), `endpointPublicId` (exact match on one of your endpoints, deleted ones included; another partner's or an unknown ID matches nothing). Response `{ items, page, limit, total }`.
 
 ```json
 {
-  "object": "webhook_delivery",
-  "deliveryId": "dl_4e5f6a7b8c9d",
-  "endpointId": "we_1a2b3c4d5e6f70",
-  "eventId": "evt_0c9d8e7f6a5b",
-  "event": "cardholder.status_updated",
-  "objectId": "ch_5e1a02bc9d44",
-  "status": "DEAD",
-  "attempts": 5,
-  "maxAttempts": 5,
-  "httpStatus": 503,
-  "durationMs": 10000,
-  "createdAt": "2026-11-27T11:52:00Z",
-  "nextAttemptAt": null,
-  "payload": { "id": "evt_0c9d8e7f6a5b", "type": "cardholder.status_updated", "createdAt": "2026-11-27T11:52:00Z", "data": { "cardholderId": "ch_5e1a02bc9d44", "issuer": "Interlace", "status": "VERIFIED" } }
+  "publicId": "7a1e4c20-9d3b-4f58-8e61-2c0b7f9a3d15",
+  "endpointPublicId": "3c1f9a2e-7b04-4d6e-8a15-0f2b9c4d7e61",
+  "eventType": "cardholder.status_updated",
+  "status": "DEAD_LETTER",
+  "attemptCount": 5,
+  "lastResponseStatus": 404,
+  "lastError": "HTTP 404",
+  "deliveredAt": null,
+  "createdAt": "2026-11-27T11:52:00Z"
 }
 ```
 
+| Status | Label | Notes |
+| --- | --- | --- |
+| `PENDING` | Pending / retrying | Not delivered yet. There is no separate retrying state |
+| `DELIVERED` | Delivered | |
+| `DEAD_LETTER` | Dead letter (filter: "Dead letter (failed)") | After 5 attempts, or when the endpoint was disabled or deleted |
+
+- `attemptCount` counts failed attempts: `0` means delivered on the first try. The dashboard shows it as "0 / 5".
+- The dashboard computes "Next attempt" for a `PENDING` delivery from `createdAt`, `attemptCount` and the 1, 5, 30, 120 minute schedule.
+- "Last response" shows `lastError`, or `HTTP <lastResponseStatus>` (for example "HTTP 200", "HTTP 404").
+- Deliveries with no `endpointPublicId` predate per-endpoint webhooks and show a "Legacy" chip.
+- Filters in the dashboard: status (applies at once), endpoint UUID (exact, on Apply or Enter), Refresh.
+
+#### Proposals, not in the current backend
+
+- **Retry a dead letter.** The dashboard shows Retry only for `DEAD_LETTER` and would call `PATCH /dashboard/webhooks/{publicId}/retry`. The backend does not publish this route (only staff have `PATCH /webhook-deliveries/{publicId}/retry`), so today it would answer `404`.
+- **Send test event**: `POST /dashboard/webhook-endpoints/{id}/test` with `{ "eventType" }`.
+- **Delivery detail with duration, response body and attempt history.** The real delivery only has the fields above; the prototype adds `durationMs` and a sample response.
+- The prototype's duplicate-URL rule was removed; the API allows two endpoints with the same URL.
+
 ### 8.12 Event logs and request logs
 
-Page: `event-logs.html` with two tabs: API requests (with a live tail) and Events. Data file: `pages/js/data/developers.js` (`apiRequests`, `events`, `simulateRequest`). Session only. Permission `logs:read`. Environment-scoped. Retention: 30 days (proposal).
+**Proposal, not in the current backend.** The whole Event logs page (`event-logs.html`, tabs API requests with a live tail, and Events) has no backend: none of the routes below exist. Data file: `pages/js/data/developers.js` (`apiRequests`, `events`, `simulateRequest`). Session only. Permission `logs:read`. Retention: 30 days (proposal).
 
 #### Logged request object
 
@@ -1590,25 +1571,25 @@ Page: `event-logs.html` with two tabs: API requests (with a live tail) and Event
   "status": 422,
   "durationMs": 212,
   "keyId": "pk_live_8c21…0b94f2a",
-  "keyName": "Production checkout",
+  "keyLabel": "Production checkout",
   "ip": "34.120.18.44",
   "requestBody": { "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN", "requestId": "req_8f3a91c2e7", "referenceId": "ORD-10431", "amount": "25.00", "currency": "USD" },
-  "responseBody": { "error": { "status": 422, "code": "AMOUNT_BELOW_MINIMUM", "message": "Amount is below the offering minimum" } }
+  "responseBody": { "message": "Amount is below the offering minimum", "error": "Unprocessable Entity", "statusCode": 422 }
 }
 ```
 
-- The `X-Api-Key` header is never logged. `keyId` is stored; the dashboard shows it masked (`pk_live_…94f2a`).
+- The `X-Api-Key` header is never logged. `keyId` is stored; the dashboard shows it masked.
 - Bodies are redacted before storage: any field named `secret`, `password`, `token`, `code`, `cvv`, `pan`, `cardNumber` becomes `"[redacted]"`.
 
-| Method and path | Notes |
+| Method and path (all proposals) | Notes |
 | --- | --- |
-| `GET /logs/requests` | Filters: `status` (`all`, `2xx`, `4xx`, `5xx`), `method`, `path_contains`, `keyId`, `q` (contains on request ID and path), `time_from`, `time_to`, `durationMs_min`, `durationMs_max`. Sort `time` |
+| `GET /logs/requests` | Filters: `status` (`all`, `2xx`, `4xx`, `5xx`), `method`, `path_contains`, `keyId`, `q`, `time_from`, `time_to`, `durationMs_min`, `durationMs_max`. Sort `time` |
 | `GET /logs/requests/{id}` | Detail for the drawer |
-| `GET /logs/requests/stream` | Live tail. Server-Sent Events (`text/event-stream`), one `request` event per logged call. Same filters. The dashboard pauses it when the tab is hidden |
-| `GET /events` | Filters: `type`, `objectId`, `q` (contains on type and object ID), `created_from`, `created_to` |
-| `GET /events/{eventId}` | Event with payload and `deliveries: { delivered, total }` |
+| `GET /logs/requests/stream` | Live tail. Server-Sent Events, one `request` event per logged call. The dashboard pauses it when the tab is hidden |
+| `GET /events` | Filters: `type`, `objectId`, `q`, `created_from`, `created_to` |
+| `GET /events/{eventId}` | Event with its flat payload and `deliveries: { delivered, total }` |
 
-If Server-Sent Events are not possible, the dashboard can poll `GET /logs/requests?time[gt]=<last>` every 5 seconds.
+If Server-Sent Events are not possible, the dashboard can poll `GET /logs/requests?time_from=<last>` every 5 seconds.
 
 ### 8.13 Docs: offerings, go-live checklist
 
@@ -1736,7 +1717,7 @@ Page: `settings.html`, tabs Organization, Security, Checkout, Notifications and 
 
 #### `GET /settings` and `PATCH /settings`
 
-`PATCH` accepts any subset of the object; the server validates every field it receives and returns all errors at once (`errors[]` with `field` paths such as `checkout.successUrl`), so the dashboard can jump to the first one.
+`PATCH` accepts any subset of the object; the server validates every field it receives and returns all errors at once (`errors[]` with `field` paths such as `organization.supportEmail`), so the dashboard can jump to the first one.
 
 ```json
 {
@@ -1755,9 +1736,7 @@ Page: `settings.html`, tabs Organization, Security, Checkout, Notifications and 
     "ipAllowlist": ["94.200.18.0/24"]
   },
   "checkout": {
-    "successUrl": "https://shop.theorangecard.com/checkout/success",
-    "cancelUrl": "https://shop.theorangecard.com/checkout/cancel",
-    "returnDomains": ["shop.theorangecard.com", "theorangecard.com"]
+    "checkoutReturnUrl": "https://shop.theorangecard.com/checkout/return"
   },
   "notifications": {
     "rules": {
@@ -1785,12 +1764,13 @@ Validation (mirrors the form):
 | `reportingCurrency` | `USD`, `USDC`, `USDT`, `AED` |
 | `sessionTimeoutMinutes` | One of 15, 30, 60, 240, 480 |
 | `ipAllowlist` | IPv4 or CIDR, up to 2,000 characters in total. Saving a list that excludes the caller's own IP fails with `422 WOULD_LOCK_OUT` |
-| `successUrl`, `cancelUrl` | `https://`, valid public hostname, up to 300 characters, host must be in `returnDomains` |
-| `returnDomains` | Hostnames, up to 1,000 characters in total |
+| `checkoutReturnUrl` | Nullable. `https://`, valid public hostname |
 | `thresholdPct` | Integer 50–99 (the form's rule) |
 | `recipients` | Up to 10 valid emails |
 
 Turning on `require2fa` and changing `ipAllowlist` need recent auth.
+
+**Checkout return URL (real backend).** One field, `checkoutReturnUrl` (nullable), read from `GET /dashboard/settings` and written with `PATCH /dashboard/settings/checkout-return-url` body `{ "checkoutReturnUrl": "https://…" }`. After a hosted checkout the buyer's browser goes there with only `?requestId=<id>` appended (no status: read the payment or wait for the webhook). Empty state: "No browser redirect configured." The hosts a per-session `returnUrl` may use are set by staff; the Checkout tab shows them read-only. Separate success and cancel URLs and partner-editable return domains are not in the backend.
 
 #### Sessions (Settings → Security)
 
@@ -2055,113 +2035,84 @@ Rate limit in the guide: 100 requests per minute per key; on `429`, `500` or `50
 
 ## 9. Webhook events
 
-Every event has the same envelope:
+The body is **flat**: `eventType` first, the object's fields, then `occurredAt`. There is no envelope and no event `id` in the body; de-duplicate on the `X-Webhook-Id` header (section 10), which is the same on every retry.
 
-```json
-{
-  "id": "evt_0c9d8e7f6a5b",
-  "type": "payment.status_updated",
-  "createdAt": "2026-11-27T10:46:00Z",
-  "environment": "live",
-  "test": false,
-  "data": { }
-}
-```
-
-- `id` is stable across retries, so receivers can de-duplicate.
-- Events can arrive out of order. `data.updatedAt` (where present) tells the receiver which state is newest.
-- Receivers must answer `2xx` within 10 seconds. Anything else is a failure and is retried with backoff (about 1 minute, 5 minutes, 30 minutes, 2 hours), up to 5 attempts in total, then dead-lettered.
+- Events can arrive out of order; use `occurredAt` and re-read the object when it matters.
+- Receivers answer any `2xx`. Anything else is a failure and is retried after 1, 5, 30 and 120 minutes (5 attempts in all), then dead-lettered.
+- Always branch on `eventType`, and acknowledge and ignore a type you do not handle.
 
 ```flow
 title: Webhook delivery with retries and dead letter
-(Event created) -> Sign timestamp.body with HMAC-SHA256 -> POST to the endpoint
-[2xx within 10 seconds?]
+(Event occurs) -> Sign timestamp.body with HMAC-SHA256 -> POST to the endpoint
+[2xx?]
   |yes| (DELIVERED)
-  |no| RETRYING -> [5 attempts used?]
-    |no| Wait 1 min, 5 min, 30 min, then 2 h -> @POST to the endpoint
-    |yes| DEAD, dead-lettered -> Endpoint FAILING and a webhook.endpoint_failing notification
-|manual retry| POST /webhooks/deliveries/{deliveryId}/retry -> @POST to the endpoint
+  |no| PENDING -> [5 attempts used?]
+    |no| Wait 1, 5, 30, then 120 min -> @POST to the endpoint
+    |yes| (DEAD_LETTER)
+|endpoint disabled or deleted| PENDING deliveries -> (DEAD_LETTER)
 ```
+
+The catalogue (`GET /dashboard/webhook-event-types`) has exactly these 12 types:
 
 | Event | Group | Sent when |
 | --- | --- | --- |
-| `payment.created` | Payments | A payment is accepted |
-| `payment.status_updated` | Payments | A payment changes status |
-| `refund.status_updated` | Payments | A refund is created or changes status |
-| `payout.status_updated` | Payments | A payout changes status (including approval) |
-| `card_order.status_updated` | Cards | A card order changes status |
-| `cardholder.status_updated` | Cards | KYC or cardholder status changes |
-| `partner_balance.entry_recorded` | Payments | A balance entry is posted (round 12) |
-| `widget_session.status_updated` | Payments | A checkout (widget) session changes status (round 12) |
-| `onramp_session.status_updated` | Payments | An on-ramp session changes status (round 12) |
-| `card.status_updated` | Cards | A card is frozen, unfrozen, blocked or expires (round 12) |
-| `card.activated` | Cards | A physical card is activated (round 12) |
-| `card.otp_code` | Cards | An issuer one-time passcode for the cardholder. **Sensitive**: carries a code; subscribe only if you forward it to the cardholder (round 12) |
-| `card_transaction.updated` | Cards | A card authorisation or settlement is created or changes (round 12) |
-| `card_deposit.status_updated` | Cards | A top-up of a card balance (round 12) |
+| `payment.status_updated` | payment | A payment changes status |
+| `refund.status_updated` | refund | A refund changes status |
+| `cardholder.status_updated` | cardholder | A cardholder's enrolment status changes with one provider |
+| `card.status_updated` | card | A card's status moves (block, unblock, …) |
+| `card.activated` | card | A card finished activation and is open |
+| `card.otp_code` | card | A 3-D Secure one-time code (Interlace). **Sensitive**: carries `code`, `issuedAt`, `expiresAt` (about 7 minutes). Show it to the cardholder, never log it |
+| `card_transaction.updated` | card_transaction | A card transaction is created or changes |
+| `card_order.status_updated` | card_order | A card order's status or fulfilment changes |
+| `card_deposit.status_updated` | card_deposit | A card top-up changes status |
+| `partner_balance.entry_recorded` | partner_balance | An entry is posted to your balance statement |
+| `widget_session.status_updated` | widget_session | A checkout (widget) session changes status |
+| `onramp_session.status_updated` | onramp_session | An on-ramp session changes status |
 
-Wildcards: `object.*` subscribes to every type of one object, `*` to everything; both include types added later.
+Wildcards: `<group>.*` subscribes to every type of one group (the text before the first dot), `*` to everything; both include types added later.
 
-Payload examples (from `developers.js`):
+Payload examples:
 
 ```json
-{ "id": "evt_1f2e3d4c5b6a", "type": "payment.status_updated", "createdAt": "2026-11-27T10:46:00Z", "environment": "live", "test": false,
-  "data": { "requestId": "req_8f3a91c2e7", "referenceId": "ORD-10492", "status": "PAID", "amount": "25.00", "currency": "USD", "offeringId": "CROSSMINT.PAYMENT_API.START_PAYMENT.PAYIN", "updatedAt": "2026-11-27T10:46:00Z" } }
+{ "eventType": "payment.status_updated", "paymentPublicId": "pay_…", "gatewayKey": "MLT", "status": "PAID", "referenceNumber": "order-10293", "amount": "25.00", "currency": "AED", "occurredAt": "2026-08-01T12:00:05.000Z" }
 ```
 
 ```json
-{ "id": "evt_2a3b4c5d6e7f", "type": "refund.status_updated", "createdAt": "2026-11-27T12:55:00Z", "environment": "live", "test": false,
-  "data": { "refundId": "rf_3b1c9e0a47", "requestId": "req_e04b7a19c5", "status": "SUCCEEDED", "amount": "32.75", "currency": "USD" } }
+{ "eventType": "card.otp_code", "cardPublicId": "3f9a2c14-…", "cardholderPublicId": "7d0e2c4a-…", "code": "••••••", "issuedAt": "2026-11-27T11:50:00.000Z", "expiresAt": "2026-11-27T11:57:00.000Z", "occurredAt": "2026-11-27T11:50:00.000Z" }
 ```
 
 ```json
-{ "id": "evt_3c4d5e6f7a8b", "type": "payout.status_updated", "createdAt": "2026-11-26T14:31:00Z", "environment": "live", "test": false,
-  "data": { "payoutId": "po_a41f0c2e9b", "reference": "WD-2055", "status": "PAID", "amount": "150.00", "currency": "USDT", "network": "TRC20", "txHash": "9f1c…", "offeringId": "FORUMPAY.PAYMENT_API.WITHDRAWAL.PAYOUT" } }
+{ "eventType": "partner_balance.entry_recorded", "entryPublicId": "…", "type": "PREFUNDING_PAYMENT", "direction": "CREDIT", "amount": "2000", "balanceAfter": "11000", "network": "TRON", "currency": "USDT", "orderPublicId": null, "transactionId": "…", "occurredAt": "…" }
 ```
 
-```json
-{ "id": "evt_4d5e6f7a8b9c", "type": "card_order.status_updated", "createdAt": "2026-11-27T11:48:00Z", "environment": "live", "test": false,
-  "data": { "cardOrderId": "co_7e20a1b9c4d5", "cardholderId": "ch_5e1a02bc9d44", "issuer": "Axys", "status": "SHIPPED", "trackingNumber": "DHL4920175533" } }
-```
-
-```json
-{ "id": "evt_5e6f7a8b9c0d", "type": "cardholder.status_updated", "createdAt": "2026-11-27T10:05:00Z", "environment": "live", "test": false,
-  "data": { "cardholderId": "ch_5e1a02bc9d44", "issuer": "Interlace", "kyc": "VERIFIED", "status": "ACTIVE" } }
-```
-
-The payloads never include secrets, full card numbers or full customer records; the receiver calls the API with its key for more.
+The payloads never include secrets or full card numbers (the OTP code is masked in the dashboard); the receiver calls the API with its key for more.
 
 ## 10. Webhook signatures
 
-Each delivery is signed with the endpoint's signing secret using HMAC-SHA256.
+Each delivery is a `POST` with a JSON body and these headers:
 
-Headers on every delivery:
+| Header | Meaning |
+| --- | --- |
+| `X-Webhook-Signature` | Hex HMAC-SHA256, keyed by the endpoint's signing secret, of `<X-Webhook-Timestamp>.<raw body>`. No `v1=` prefix, one signature |
+| `X-Webhook-Timestamp` | Milliseconds since epoch |
+| `X-Webhook-Id` | The same on every retry. **De-duplicate on it** |
+| `X-Webhook-Event` | The event type |
 
-```http
-Content-Type: application/json
-Portal-Event-Id: evt_0c9d8e7f6a5b
-Portal-Delivery-Id: dl_4e5f6a7b8c9d
-Portal-Timestamp: 1795781160
-Portal-Signature: v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd
-User-Agent: Portal-Webhooks/1.0
-```
-
-- The signed string is `<Portal-Timestamp>.<raw request body>`. The signature is the hex HMAC-SHA256 of it with the secret.
-- During the 24 hours after a secret rotation, the header carries two signatures: `v1=<new>,v1=<old>`. Receivers accept the delivery if any of them matches.
-- Receivers compare in constant time and reject timestamps more than 5 minutes from their clock, to stop replays.
-- Receivers must verify against the raw body bytes, before any JSON parsing.
+- Compute the HMAC over the raw body bytes, before any JSON parsing, and compare in constant time.
+- Reject a timestamp more than 5 minutes (300,000 ms) from your clock, to stop replays.
+- Rotating the secret stops the old one at once, including for deliveries still waiting to be retried. There is no overlap and no dual signature: deploy the new secret immediately.
 
 Node example (also shown on the Docs page):
 
 ```js
 import crypto from 'node:crypto';
 
-export function isValidSignature(rawBody, timestamp, signatureHeader, secret) {
+// signature = X-Webhook-Signature (hex), timestamp = X-Webhook-Timestamp (milliseconds since epoch)
+export function isValidSignature(rawBody, timestamp, signature, secret) {
   const expected = crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
-  const fresh = Math.abs(Date.now() / 1000 - Number(timestamp)) < 300;
-  const candidates = signatureHeader.split(',').map((part) => part.trim().replace(/^v1=/, ''));
-  const ok = candidates.some((sig) => sig.length === expected.length
-    && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)));
+  if (expected.length !== signature.length) return false;
+  const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+  const fresh = Math.abs(Date.now() - Number(timestamp)) < 300000; // reject replays older than 5 minutes
   return ok && fresh;
 }
 ```
@@ -2187,11 +2138,12 @@ The server re-checks every rule the dashboard checks. The UI rules are a conveni
 | Date of birth | 18 years or older, at most 120 | Add cardholder |
 | Card spending limit | 10.00–25,000.00 per month | New card order |
 | Shipping | Street ≥ 4 characters, city ≥ 2, postal code `^[A-Za-z0-9 -]{3,10}$`, country required (physical cards only) | New card order |
-| API key name | 1–60 characters | Create key, rename |
-| API key scopes | At least one of `payments`, `cards`, `reports` | Create key |
+| API key label | Optional, at most 100 characters | Create key, rename (proposal) |
+| API key scopes | At least one of `PAYMENTS`, `CARDS`, `REFUNDS`, `WIDGET` | Create key |
+| Allowed offerings | At most 50 entries; a bare gateway key or a full offering ID | Create key, Edit allowed offerings |
 | IP allowlist entry | IPv4 or IPv4 CIDR (`/0`–`/32`) | Create key, Settings |
 | Webhook URL | See [8.11](#811-webhooks) | Add endpoint |
-| Webhook events | At least one | Add endpoint |
+| Webhook events | At least one; exact type, `<group>.*` or `*` | Add endpoint |
 | Export range | `from` ≤ `to`, ≤ 366 days | New export |
 | Invite emails | Valid emails, up to 10 per call, no duplicates | Invite members |
 | Support message | 1–2,000 characters | New request, reply |
@@ -2204,7 +2156,7 @@ The server re-checks every rule the dashboard checks. The UI rules are a conveni
 2. **Authorization on every call.** Check role permission, key scope, offering restriction, IP allowlist and environment for each request. Object lookups are always scoped to the organization and environment; a guessed ID from another partner returns `404`.
 3. **Secrets are never retrievable after creation.**
    - API key secrets are returned once (create and rotate) and stored only as a hash.
-   - Webhook signing secrets must be stored encrypted (they are needed to sign). They can be revealed again only through the explicit reveal call with recent auth, and every reveal is audited.
+   - Webhook signing secrets must be stored encrypted (they are needed to sign). They are answered once, on create and on rotate, and can never be revealed again.
    - Responses carrying secrets send `Cache-Control: no-store`.
    - Full card numbers, expiry and CVV come only from `POST /cards/{cardId}/details`: never stored, logged, cached or put in an export, event or webhook payload, and every call is audited.
 4. **Masked keys in logs.** No log, export, error message or event payload contains `X-Api-Key` or a secret. Key IDs are shown masked (`pk_live_…94f2a`). Request and response bodies are redacted before storage (see [8.12](#812-event-logs-and-request-logs)).
@@ -2232,7 +2184,7 @@ Every state-changing action is written to an append-only audit log, kept for at 
 | `ip`, `userAgent` | Caller details |
 | `changes` | Before and after for settings and roles (secrets never included) |
 
-Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revoke; API key create, rotate, revoke, rename; webhook create, update, delete, secret reveal and rotate; payment create and cancel; refund create; payout create, approve, reject, cancel; cardholder create, edit, suspend; card freeze and unfreeze; card details viewed or copied (`card.details_viewed`, with the reason); card order create, retry, cancel; issuer disconnect and reconnect; export create, download and delete; batch resolve; member invite, role change, removal; settings change; go-live request; account close request.
+Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revoke; API key create, rotate, revoke, rename; webhook create, update, delete and secret rotate; payment create and cancel; refund create; payout create, approve, reject, cancel; cardholder create, edit, suspend; card freeze and unfreeze; card details viewed or copied (`card.details_viewed`, with the reason); card order create, retry, cancel; issuer disconnect and reconnect; export create, download and delete; batch resolve; member invite, role change, removal; settings change; go-live request; account close request.
 
 `GET /audit-log` (session, `team:manage`) lists entries with filters `actor`, `action` (comma-separated), `target`, `at_from`, `at_to`. The prototype has no audit page yet; it is a suggested addition to Settings → Security.
 
@@ -2284,19 +2236,20 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 | GET | `/reports/statements`, `/{period}.csv`, `/{period}.pdf` | key + session | `reports:read` |
 | GET | `/reports/settlements`, `/summary`, `/{batchId}` | key + session | `reports:read` |
 | POST | `/reports/settlements/{batchId}/resolve` | session | `reports:write` |
-| GET | `/api-keys` | session | `keys:manage` |
-| POST | `/api-keys`, `/api-keys/{id}/rotate`, `/revoke` | session | `keys:manage` |
-| PATCH | `/api-keys/{id}` | session | `keys:manage` |
+| GET | `/dashboard/api-keys` | session | `keys:manage` |
+| POST | `/dashboard/api-keys` (and `/api-keys/{id}/rotate`, proposal) | session | `keys:manage` |
+| PATCH, DELETE | `/dashboard/api-keys/{keyId}` (PATCH: allowed offerings only) | session | `keys:manage` |
 | GET | `/payment-links`, `/payment-links/{id}`, `/payment-links/{id}/payments` | key + session | `payments:read` |
 | POST | `/payment-links`, `/payment-links/{id}/deactivate`, `/activate` | key + session | `payments:write` |
 | GET | `/checkout/design`, `/checkout/features` | session | any |
 | PUT | `/checkout/design` | session | `settings:manage` |
 | GET, POST | `/widget/sessions`, `/widget/sessions/{id}`, `/cancel`, `/widget/methods`, `/widget/onramp-sessions` | key (`widget` scope) + session | `payments:write` |
-| GET | `/webhooks/deliveries` (global queue) | session | `webhooks:manage` |
-| GET | `/webhooks`, `/webhooks/{id}`, `/deliveries`, `/webhooks/deliveries/{id}`, `/webhooks/event-types` | session | `webhooks:manage` |
-| POST | `/webhooks`, `/secret/reveal`, `/secret/rotate`, `/test`, `/webhooks/deliveries/{id}/retry` | session | `webhooks:manage` |
-| PATCH, DELETE | `/webhooks/{id}` | session | `webhooks:manage` |
-| GET | `/logs/requests`, `/logs/requests/{id}`, `/logs/requests/stream`, `/events`, `/events/{id}` | session | `logs:read` |
+| GET | `/dashboard/webhooks`, `/dashboard/webhooks/{publicId}` (delivery queue) | session | `webhooks:manage` |
+| GET | `/dashboard/webhook-endpoints`, `/dashboard/webhook-endpoints/{id}`, `/dashboard/webhook-event-types` | session | `webhooks:manage` |
+| POST | `/dashboard/webhook-endpoints`, `/dashboard/webhook-endpoints/{id}/rotate-secret` | session | `webhooks:manage` |
+| PATCH, DELETE | `/dashboard/webhook-endpoints/{id}` | session | `webhooks:manage` |
+| POST, PATCH | `/dashboard/webhook-endpoints/{id}/test`, `/dashboard/webhooks/{publicId}/retry` (proposals, not in the backend) | session | `webhooks:manage` |
+| GET | `/logs/requests`, `/logs/requests/{id}`, `/logs/requests/stream`, `/events`, `/events/{id}` (proposals, not in the backend) | session | `logs:read` |
 | GET | `/offerings` | key + session | any |
 | GET | `/onboarding/checklist` | session | any |
 | POST | `/onboarding/go-live` | session | `golive:request` |
@@ -2330,7 +2283,7 @@ Actions to audit at minimum: sign-in, failed sign-in, 2FA changes, session revok
 9. **2FA enforcement.** When the organization requires 2FA, can a member turn TOTP off, and do backup codes count as a second factor for `POST /auth/reauth`?
 10. **Notifications retention.** How long are notifications kept, and are deletes soft (hidden per user) or hard?
 11. **Partner API paths (round 12).** Which is canonical: the live guide's `/payments/options`, `/payments/{requestId}/cancel`, `/payments/payouts`, or this spec's `/offerings`, `/payments/cancel`, `/payouts`? See 8.23.
-12. **Offering enforcement (round 12).** The live portal says offering limits on keys are recorded but not enforced yet. The dashboard shows `403 OFFERING_NOT_ALLOWED`. When is it enforced?
+12. **Offering enforcement (round 12).** Offering limits on keys are recorded but not enforced yet; the dashboard says so next to the picker. When will the payment routes enforce them, and with which error?
 
 ### 15.2 Proposals that need backend sign-off
 
@@ -2353,9 +2306,15 @@ These are new or changed contracts the dashboard already relies on in the protot
 | 13 | `hasCard`, `expand=primaryCard` and `last4` search on `GET /cards/cardholders` | [8.2](#82-overview), [8.6](#86-cardholders-and-cards) | Overview cardholder panel |
 | 14 | `POST /cards/{cardId}/details`, the `cards:reveal` permission, issuer secure display or pass-through | [8.6](#86-cardholders-and-cards) | Eye, Copy and card back on Overview |
 | 15 | Payment link object, `usage` totals and `GET /payment-links/{id}/payments` | [8.21](#821-payment-links) | Payment links page and the receipt link section |
-| 16 | `PATCH /api-keys/{id}` with `offerings`, `[]` = Unlimited, `PROVIDER.*` | [8.10](#810-api-keys) | Edit allowed offerings |
-| 17 | Global `GET /webhooks/deliveries` with `status` and `endpointId` | [8.11](#811-webhooks) | Delivery queue |
-| 18 | `enabled` instead of writable `status` on endpoints; URL ≤ 500 | [8.11](#811-webhooks) | Status radio in the endpoint form |
+| 16 | API key rotate (`POST /api-keys/{keyId}/rotate`, same key ID, 24 h overlap) | [8.10](#810-api-keys) | Rotate secret in the key menu |
+| 17 | API key rename (`label` on `PATCH /dashboard/api-keys/{keyId}`) | [8.10](#810-api-keys) | Rename in the key menu |
+| 18 | Test and Live key environments (`pk_test_` / `pk_live_`, separate data) | [8.10](#810-api-keys), [6](#6-test-and-live-environments) | Live/Test filter, environment choice on Create |
+| 19 | Per-key IP allowlist | [8.10](#810-api-keys) | IP allowlist on Create |
+| 20 | Webhook "Send test event" (`POST /dashboard/webhook-endpoints/{id}/test`) | [8.11](#811-webhooks) | Deliveries tab of an endpoint |
+| 21 | Partner retry of a dead letter: publish `PATCH /dashboard/webhooks/{publicId}/retry` (the portal calls it; only the staff route exists) | [8.11](#811-webhooks) | Retry delivery, `DEAD_LETTER` only |
+| 22 | Duplicate-URL check on endpoints (removed from the prototype; not planned unless wanted) | [8.11](#811-webhooks) | None now |
+| 23 | Event logs backend: `/logs/requests` (+ `/stream`) and `/events` | [8.12](#812-event-logs-and-request-logs) | The whole Event logs page |
+| 24 | Delivery detail: duration, response body and attempt history | [8.11](#811-webhooks) | Delivery detail in the endpoint drawer |
 
 ## 16. Replacing the sample data
 
@@ -2378,9 +2337,10 @@ Each sample file sets part of `window.Portal.data`. Replace each one with calls 
 | | `cards.webhooks` | `GET /cards/webhook-health` | `last` → `lastAt` |
 | | `cards.countries`, `networkOf` | None (frontend constants) | |
 | `pages/js/data/developers.js` | `offerings` | `GET /offerings` | List of IDs → objects with `offeringId` |
-| | `apiKeys` | `GET /api-keys` | `id` → `keyId`; `env` → `environment`; `ips` → `ipAllowlist`; `created` → `createdAt`; `lastUsed` → `lastUsedAt` |
-| | `webhookEndpoints` | `GET /webhooks`, `GET /webhooks/{id}/deliveries` | `id` → `endpointId`; `secret` is **not** in the list; use `secretHint` and the reveal call; `deliveries[].code` → `httpStatus`, `.time` → `createdAt`, `.duration` → `durationMs` |
-| | `webhookEvents` (round 12 shape: `{ object: { area, types, sensitive? } }`), `expandWebhookEvents` | `GET /webhooks/event-types`; the server expands wildcards | The frontend helper only shows what a wildcard covers |
+| | `apiKeys` | `GET /dashboard/api-keys` | `id` → `keyId`; `offerings` → `allowedOfferings` (`[]` → `null`); scopes upper-case; `created` → `createdAt`; `lastUsed` → `lastUsedAt`; `env` and `ips` are proposals |
+| | `webhookEndpoints` | `GET /dashboard/webhook-endpoints` | Same field names as the API. No secret, ever |
+| | `webhookDeliveries` | `GET /dashboard/webhooks` | Same field names as the API; `eventId`, `objectId`, `payload` and `durationMs` are prototype-only |
+| | `webhookEvents` (`{ group: { area, types, sensitive? } }`), `expandWebhookEvents` | `GET /dashboard/webhook-event-types` (`{ groups, eventTypes }`) | `area` and `sensitive` stay in the frontend |
 | | `events` | `GET /events` | `created` → `createdAt`; `delivered`, `total` → `deliveries.delivered`, `.total` |
 | | `apiRequests`, `simulateRequest` | `GET /logs/requests`, `GET /logs/requests/stream` | `duration` → `durationMs`; `keyId` arrives masked |
 | `pages/js/data/payment-links.js` | `paymentLinks`, `paymentLinkWays`, `paymentLinkUsage`, `paymentLinkFor` | `GET /payment-links`, `GET /payment-links/{id}/payments`; `paymentLinkFor(requestId)` → `metadata.paymentLink` on the payment | `id` → `linkId`; `mode` `fixed`/`customer` → `amountMode`; `way` → `paymentWay` (uppercase); usage computed by the server |

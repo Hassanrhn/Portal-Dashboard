@@ -7,3 +7,18 @@
 .drawer .form-grid { align-items: start; }
 .with-flag { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; }
 .drawer .rows__item { padding-inline: 0; }
+
+/* Card view inside the cardholder drawer */
+.ch-cardlink { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ch-cardlink:hover .card-row__pan { text-decoration: underline; }
+.ch-reveal { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); flex-wrap: wrap; padding: var(--space-12) var(--space-16); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); }
+.ch-reveal__row { display: inline-flex; align-items: center; gap: var(--space-8); }
+.ch-actions { display: flex; gap: var(--space-8); flex-wrap: wrap; }
+.ch-list { margin: var(--space-6) 0 0; padding-left: var(--space-16); }
+.co-boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
+.co-box { display: grid; gap: var(--space-4); padding: var(--space-12) var(--space-16); border: var(--border-width) solid var(--border-default); border-radius: var(--radius-8); }
+.co-box__title { color: var(--text-secondary); font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.co-box__main { font-weight: var(--font-weight-semibold); }
+.co-tags, .co-step__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.drawer [hidden] { display: none; }
+@media (max-width: 600px) { .co-boxes { grid-template-columns: minmax(0, 1fr); } }

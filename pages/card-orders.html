@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Card orders</h1>
-          <p class="page__sub">New cards and top-ups across your issuers: what lands on the card, what it costs and how it was paid. Changes arrive by the card_order.status_updated webhook.</p>
+          <p class="page__sub">New cards and top-ups across your issuers: what lands on the card, what it costs and how it was paid. A paid order is carried out by the platform itself; changes arrive by the card_order.status_updated webhook.</p>
         </div>
         <div class="page__actions">
           <button class="btn btn--lg" type="button" data-export><i data-icon="download"></i>Export CSV</button>
@@ -82,12 +82,12 @@
             <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="completed">Completed <span class="segmented__count" data-count="completed"></span></button>
             <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
             </div>
-            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Name, card, reference…" aria-label="Search card orders" maxlength="80" data-filter="q"></div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Name, cardholder ID, card ID, reference…" aria-label="Search card orders, or look up a cardholder or issued card ID" maxlength="80" data-filter="q"></div>
             <select class="select select--sm" aria-label="Issuer" data-filter="issuer">
               <option value="">All issuers</option><option data-img="assets/issuers/axys.png">Axys</option><option data-img="assets/issuers/hypercard.png">Hypercard</option><option data-img="assets/issuers/interlace.png">Interlace</option>
             </select>
             <select class="select select--sm" aria-label="Order type" data-filter="kind">
-              <option value="">New cards and top-ups</option><option value="issuance">New cards</option><option value="top_up">Top-ups</option>
+              <option value="">New cards and top-ups</option><option value="issuance">New cards</option><option value="deposit">Top-ups</option>
             </select>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>

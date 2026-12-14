@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Payouts</h1>
-          <p class="page__sub">Withdrawals from your balance to crypto wallets through ForumPay. Select a row for details.</p>
+          <p class="page__sub">USDT withdrawals to a crypto address through ForumPay, up to what your paid deposits brought in. Withdrawals cannot be undone. Select a row for details.</p>
         </div>
         <div class="page__actions">
           <button class="btn btn--lg" type="button" data-export><i data-icon="download"></i>Export CSV</button>
@@ -40,23 +40,23 @@
       <div class="stack">
         <section class="kpi-strip" aria-label="Payout summary" data-lazy="payout-kpis" aria-busy="true">
           <div class="kpi">
-            <p class="kpi__label">Available USDT</p>
+            <p class="kpi__label">Available to withdraw</p>
             <div class="skeleton-stack page-kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
-              <p class="kpi__value t-figure"><span data-kpi="USDT">0.00</span><span class="kpi__unit">USDT</span></p>
-              <p class="kpi__meta" data-kpi-meta="USDT"></p>
+              <p class="kpi__value t-figure"><span data-kpi="available">0.00</span><span class="kpi__unit">USDT</span></p>
+              <p class="kpi__meta" data-kpi-meta="available"></p>
             </div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">Available USDC</p>
+            <p class="kpi__label">Not paid yet</p>
             <div class="skeleton-stack page-kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
-              <p class="kpi__value t-figure"><span data-kpi="USDC">0.00</span><span class="kpi__unit">USDC</span></p>
-              <p class="kpi__meta" data-kpi-meta="USDC"></p>
+              <p class="kpi__value t-figure"><span data-kpi="in-flight">0.00</span><span class="kpi__unit">USDT</span></p>
+              <p class="kpi__meta" data-kpi-meta="in-flight"></p>
             </div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">Awaiting approval</p>
+            <p class="kpi__label">Pending approval</p>
             <div class="skeleton-stack page-kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
               <p class="kpi__value t-figure"><span data-kpi="awaiting">0</span></p>
@@ -67,7 +67,7 @@
             <p class="kpi__label">Paid out, last 30 days</p>
             <div class="skeleton-stack page-kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content>
-              <p class="kpi__value t-figure"><span data-kpi="paid">0.00</span><span class="kpi__unit">USD eq.</span></p>
+              <p class="kpi__value t-figure"><span data-kpi="paid">0.00</span><span class="kpi__unit">USDT</span></p>
               <p class="kpi__meta" data-kpi-meta="paid"></p>
             </div>
           </div>
@@ -78,15 +78,12 @@
             <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="WD-2058, po_… or 0x71C7…" aria-label="Search payouts" maxlength="80" data-filter="q"></div>
             <div class="segmented segmented--sm" role="radiogroup" aria-label="Status" data-segmented data-filter="status">
               <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="awaiting_approval">Awaiting approval <span class="segmented__count" data-count="awaiting_approval"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="processing">Processing <span class="segmented__count" data-count="processing"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="pending_approval">Pending approval <span class="segmented__count" data-count="pending_approval"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="in_progress" title="Approved or sent">In progress <span class="segmented__count" data-count="in_progress"></span></button>
               <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="paid">Paid <span class="segmented__count" data-count="paid"></span></button>
               <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed">Failed <span class="segmented__count" data-count="failed"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="cancelled">Cancelled <span class="segmented__count" data-count="cancelled"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="rejected">Rejected <span class="segmented__count" data-count="rejected"></span></button>
             </div>
-            <select class="select select--sm" aria-label="Currency" data-filter="currency">
-              <option value="">All currencies</option><option>USDT</option><option>USDC</option>
-            </select>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>
           </div>

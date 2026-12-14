@@ -5,11 +5,12 @@
  *   - Search (combobox): name, email or last 4 digits. ↑ ↓ move, Enter selects, Esc closes. "/" focuses it.
  *   - ← → (or the arrow buttons) switch cardholder while focus is in the panel but not in the search field.
  *   - On the card: Copy (full number) and Freeze / Unfreeze top-right, the eye on the number row shows the full number.
- *   - Click the card (or Enter / Space on it) to flip: number, expiry and CVV with copy. The back hides after 30 s.
+ *   - Click the card (or Enter / Space on it) to flip: number, expiry and CVV with copy. Both reveals hide after 60 s
+ *     with a visible countdown, and are offered only while the card is ACTIVE or ON_HOLD (frozen).
+ *   - Freeze asks for a reason; the issuer answers SUBMITTED first ("Freeze requested") and the card freezes once applied.
  *
- * Data: Portal.data.cards (pages/js/data/cards.js). Replace with GET /cardholders?has_card=true and the card
- * endpoints listed in docs/API.md. Full number, expiry and CVV are sample values made from the card ID here;
- * in production they come from the issuer's secure card-details call and are never stored by Portal.
+ * Data: Portal.data.cards (pages/js/data/cards.js). Replace with GET /cards/cardholders and GET /cards. Full number,
+ * expiry and CVV come from GET /cards/{id}/sensitive (throttled and audited; sample values here) and are never stored.
  */
 (function () {
   'use strict';
@@ -18,22 +19,13 @@
   const host = document.querySelector('[data-lazy="holders"]');
   if (!host || !Portal.data?.cards) return;
   const { el, iconEl, badge, avatar } = Portal;
-  const { networkOf, cardholders, cards } = Portal.data.cards;
+  const { networkOf, cardholders, cards, sensitiveOf, canReveal, cardBadge, requestCardStatus, CARD_STATUS_LABEL, REVEAL_SECONDS } = Portal.data.cards;
 
-  const REVEAL_SECONDS = 30;
   const MAX_RESULTS = 5;
   const byId = new Map(cardholders.map((h) => [h.id, h]));
   const request = (value) => new Promise((resolve) => window.setTimeout(() => resolve(value), 300 + Math.random() * 400));
 
-  /** Sample secure details, deterministic per card. Production: issuer card-details call (PCI scope stays with the issuer). */
-  function details(card) {
-    let seed = [...card.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) % 2147483647, 7);
-    const next = () => (seed = (seed * 16807) % 2147483647) % 10;
-    const head = (networkOf(card.issuer) === 'mastercard' ? '5' : '4') + Array.from({ length: 11 }, next).join('');
-    const pan = `${head}${card.last4}`.replace(/(\d{4})(?=\d)/g, '$1 ');
-    const month = String((seed % 12) + 1).padStart(2, '0');
-    return { pan, expiry: `${month}/${28 + (seed % 4)}`, cvv: String(100 + (seed % 900)) };
-  }
+  const details = sensitiveOf;
 
   /** Cardholders with at least one card, newest first (the order of the Cardholders table). */
   function buildList() {
@@ -55,7 +47,7 @@
   ])]);
   const masked = (card) => `••••  ••••  ••••  ${card.last4}`;
   const typeLabel = (card) => (card.type === 'physical' ? 'Physical' : 'Virtual');
-  const fmtTime = (s) => `0:${String(s).padStart(2, '0')}`;
+  const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   function render(list) {
     const body = host.querySelector('[data-holders]');
@@ -112,7 +104,7 @@
           const opt = el('div', { className: 'hc-opt', attrs: { id: `hc-opt-${n}`, role: 'option', 'aria-selected': String(n === state.active) } }, [
             photo(holder, 'sm'),
             el('div', { className: 'hc-who' }, [el('b', {}, highlight(holder.name, q)), el('span', {}, subText)]),
-            badge(card.status),
+            cardBadge(card),
           ]);
           opt.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the field
           opt.addEventListener('click', () => choose(i));
@@ -198,6 +190,8 @@
     const net = el('span', { className: 'pc__netwrap' });
     const rows = el('div', { className: 'pc__details' });
     const timer = el('span', { className: 'pc__timer', attrs: { 'aria-hidden': 'true' } });
+    const frontTimer = el('span', { className: 'pc__timer pc__timer--front', attrs: { 'aria-live': 'off', hidden: true } });
+    const frostText = el('span', { text: 'Frozen' });
 
     const setIcon = (button, name) => {
       button.querySelector('svg')?.remove();
@@ -208,10 +202,10 @@
       el('div', { className: 'pc__inner' }, [
         el('div', { className: 'pc__face pc__front' }, [
           el('div', { className: 'pc__top' }, [wordmark()]),
-          el('div', { className: 'pc__mid' }, [el('span', { className: 'pc__chip' }), el('div', { className: 'pc__numrow' }, [num, eye])]),
+          el('div', { className: 'pc__mid' }, [el('span', { className: 'pc__chip' }), el('div', { className: 'pc__numrow' }, [num, frontTimer, eye])]),
           el('div', { className: 'pc__bottom' }, [meta, net]),
           el('div', { className: 'pc__tools' }, [copyTool.button, freezeTool.button]),
-          el('div', { className: 'pc__frost', attrs: { 'aria-hidden': 'true' } }, [iconEl('snowflake'), el('span', { text: 'Frozen' })]),
+          el('div', { className: 'pc__frost', attrs: { 'aria-hidden': 'true' } }, [iconEl('snowflake'), frostText]),
         ]),
         el('div', { className: 'pc__face pc__back', attrs: { 'aria-hidden': 'true' } }, [
           el('div', { className: 'pc__stripe' }), rows,
@@ -222,26 +216,32 @@
 
     function paintCard() {
       const { card, holder } = current();
-      const frozen = card.status === 'frozen';
+      const frozen = card.status !== 'active';
+      const revealable = canReveal(card);
       const secure = details(card);
       pcard.classList.toggle('is-frozen', frozen);
+      frostText.textContent = card.pending ? (card.pending === 'on_hold' ? 'Freeze requested' : 'Unfreeze requested') : CARD_STATUS_LABEL[card.status];
       pcard.classList.toggle('is-flipped', state.flipped);
-      pcard.setAttribute('aria-label', `${holder.name}'s ${card.type} card ending ${card.last4}${frozen ? ', frozen' : ''}. Press Enter to ${state.flipped ? 'flip back' : 'see the card details'}.`);
+      pcard.setAttribute('aria-label', `${holder.name}'s ${card.type} card ending ${card.last4}${frozen ? `, ${CARD_STATUS_LABEL[card.status].toLowerCase()}` : ''}. Press Enter to ${state.flipped ? 'flip back' : 'see the card details'}.`);
       pcard.querySelector('.pc__back').setAttribute('aria-hidden', String(!state.flipped));
       pcard.querySelector('.pc__front').toggleAttribute('inert', state.flipped);
       pcard.querySelector('.pc__back').toggleAttribute('inert', !state.flipped);
       num.textContent = state.revealed ? secure.pan.replace(/ /g, '  ') : masked(card);
-      eye.disabled = frozen;
+      eye.disabled = !revealable;
+      copyTool.button.disabled = !revealable;
+      freezeTool.button.disabled = !revealable || !!card.pending;
+      frontTimer.hidden = !state.revealed;
       eye.setAttribute('aria-pressed', String(state.revealed));
       eye.setAttribute('aria-label', state.revealed ? 'Hide card number' : 'Show card number');
       eyeTip.textContent = state.revealed ? 'Hide number' : 'Show number';
       setIcon(eye, state.revealed ? 'eye-off' : 'eye');
       if (!copyTool.button.classList.contains('is-done')) { setIcon(copyTool.button, 'copy'); copyTool.tip.textContent = 'Copy number'; }
       setIcon(freezeTool.button, 'snowflake');
-      freezeTool.button.setAttribute('aria-pressed', String(frozen));
-      freezeTool.button.setAttribute('aria-label', frozen ? 'Unfreeze card' : 'Freeze card');
-      freezeTool.tip.textContent = frozen ? 'Unfreeze' : 'Freeze';
-      freezeTool.button.classList.toggle('is-tip', frozen);
+      const onHold = card.status === 'on_hold';
+      freezeTool.button.setAttribute('aria-pressed', String(onHold));
+      freezeTool.button.setAttribute('aria-label', onHold ? 'Unfreeze card' : 'Freeze card');
+      freezeTool.tip.textContent = card.pending ? 'Waiting for the issuer' : onHold ? 'Unfreeze' : 'Freeze';
+      freezeTool.button.classList.toggle('is-tip', onHold);
       meta.replaceChildren(el('b', { text: holder.name }), el('span', { text: `${typeLabel(card)} · ${card.currency} · ${card.issuer}` }));
       net.replaceChildren(iconEl(networkOf(card.issuer), 'pc__net'));
       const row = (label, value, toast) => el('div', { className: 'pc__row' }, [
@@ -262,7 +262,7 @@
     }
 
     function stopTimers() {
-      window.clearTimeout(revealTimer);
+      window.clearInterval(revealTimer);
       window.clearInterval(backTimer);
     }
 
@@ -279,6 +279,7 @@
     }
 
     function flip(toBack = !state.flipped) {
+      if (toBack && !canReveal(current().card)) return;
       stopTimers();
       state.flipped = toBack;
       state.revealed = false;
@@ -302,9 +303,17 @@
 
     eye.addEventListener('click', () => {
       window.clearTimeout(revealTimer);
+      window.clearInterval(revealTimer);
       state.revealed = !state.revealed;
       paintCard();
-      if (state.revealed) revealTimer = window.setTimeout(() => { state.revealed = false; paintCard(); }, REVEAL_SECONDS * 1000);
+      if (!state.revealed) return;
+      let left = REVEAL_SECONDS;
+      frontTimer.textContent = `Hides in ${fmtTime(left)}`;
+      revealTimer = window.setInterval(() => {
+        left -= 1;
+        frontTimer.textContent = `Hides in ${fmtTime(left)}`;
+        if (left <= 0) { window.clearInterval(revealTimer); state.revealed = false; paintCard(); }
+      }, 1000);
     });
 
     copyTool.button.addEventListener('click', async () => {
@@ -320,25 +329,10 @@
       window.setTimeout(() => { b.classList.remove('is-done', 'is-tip'); paintCard(); }, 1600);
     });
 
-    freezeTool.button.addEventListener('click', async () => {
+    freezeTool.button.addEventListener('click', () => {
       const { card, holder } = current();
-      const pan = `•••• ${card.last4}`;
-      if (card.status === 'active') {
-        const ok = await Portal.confirm({
-          title: `Freeze card ${pan}?`, confirmLabel: 'Freeze card', cancelLabel: 'Keep active',
-          message: 'New purchases are declined while the card is frozen. You can unfreeze it at any time.',
-          details: [['Cardholder', holder.name], ['Issuer', card.issuer], ['Card', `${typeLabel(card)} ${pan}`]],
-        });
-        if (!ok) return;
-        card.status = 'frozen';
-        state.revealed = false;
-        Portal.toast(`Card ${pan} frozen`, { icon: 'snowflake' });
-      } else {
-        card.status = 'active';
-        Portal.toast(`Card ${pan} unfrozen`);
-      }
-      paintCard();
-      freezeTool.button.focus();
+      // PUT /cards/{id}/status: a reason is required to freeze; the issuer answers SUBMITTED, then applies it.
+      requestCardStatus(card, holder, () => { if (current().card === card) paintCard(); });
     });
 
     /* ← → anywhere in the panel except the search field */

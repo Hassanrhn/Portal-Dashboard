@@ -520,7 +520,11 @@
       ]);
       const nameField = field('no-name', 'Name on card', nameOnCard, 'Printed on the card. Axys needs one; it is prefilled from the profile.');
       const remarkField = field('no-remark', 'Remark for the provider (optional)', remark, 'Sent to the provider with the top-up, up to 255 characters. It cannot be changed after ordering.');
-      const feeField = field('no-fee', '', el('div', { className: 'input-affix input-affix--suffix' }, [ownFee, el('span', { className: 'input-affix__addon', text: 'USDT' })]), 'What you charge your own customer. It is added to what is sent and carried untouched. Leave at 0 to charge nothing.');
+      const feeAddon = el('span', { className: 'input-affix__addon', text: 'USDT' });
+      const feeField = field('no-fee', '', el('div', { className: 'input-affix input-affix--suffix' }, [ownFee, feeAddon]), 'What you charge your own customer. It is added to what is sent and carried untouched. Leave at 0 to charge nothing.');
+      const openTopUp = el('div', { className: 'note note--warning', attrs: { hidden: true } });
+      const cardBalanceNow = el('p', { className: 'field__help' });
+      cardField.append(cardBalanceNow);
       const networkGroup = group('', network);
       const sourceGroup = group('', source, balance.enabled ? null : NO_BALANCE);
       sourceGroup.firstChild.append(n(3, 'How to pay'));
@@ -555,8 +559,19 @@
         networkHelp.textContent = issuerNow()?.wholeCents ? INTERLACE_NETWORK_REFUSAL : '';
         networkHelp.hidden = !networkHelp.textContent;
       }
+      /** Own fee in USDT: typed in USDT for a new card, as a percent of the amount for a top-up. */
+      const ownFeeUsdt = (amt) => {
+        const v = FEE.test(ownFee.value.trim()) ? Number(ownFee.value) : 0;
+        return kindNow() === 'deposit' ? Math.round(amt * v) / 100 : v;
+      };
       function refresh() {
         const top = kindNow() === 'deposit';
+        feeAddon.textContent = top ? '%' : 'USDT';
+        const c = top ? cardNow() : null;
+        cardBalanceNow.textContent = c?.balance ? `Card balance now: ${fmt.money(c.balance.available)} ${c.currency}` : '';
+        const open = c && orders.find((o) => o.kind === 'deposit' && o.cardId === c.id && isMoving(o));
+        openTopUp.hidden = !open;
+        openTopUp.replaceChildren(...(open ? [iconEl('alert'), el('span', {}, [`A top-up is still open on this card (${chipOf(open)[1]}). Check it before ordering another. `, el('a', { className: 'inline-link', attrs: { href: `card-orders.html?order=${encodeURIComponent(open.id)}` } }, ['View it'])])] : []));
         productField.hidden = top;
         cardField.hidden = !top;
         const iss = issuerNow();
@@ -564,15 +579,16 @@
         nameField.hidden = top || iss?.nameOnCard !== 'required';
         remarkField.hidden = !top;
         currencyAddon.textContent = p?.currency || 'USD';
-        const fee = FEE.test(ownFee.value.trim()) ? Number(ownFee.value) : 0;
         if (!p) { amountHelp.textContent = 'This is what lands on the card.'; useMin.hidden = true; pays.replaceChildren(el('p', { className: 't-meta', text: 'Choose a cardholder and a product to see the price.' })); return; }
         const lim = limitsFor(p, kindNow(), iss);
         useMin.hidden = false;
-        amountHelp.textContent = `This is what lands on the card. ${lim.allowZero ? `0, or ${lim.min}` : lim.min} to ${fmt.count(lim.max)} ${p.currency}${lim.cents ? ', in whole cents' : ', up to 8 decimal places'}.`;
+        amountHelp.textContent = lim.allowZero
+          ? `This product needs no opening deposit — 0 is fine. Otherwise ${lim.min} to ${fmt.count(lim.max)} ${p.currency}${lim.cents ? ', in whole cents' : ''}.`
+          : `This is what lands on the card. Minimum ${lim.min} ${p.currency}, at most ${fmt.count(lim.max)}; fees are on top${lim.cents ? '. Whole cents only' : ''}.`;
         const value = amount.value.trim();
         if (!value || amountError(value, lim, p.currency)) { pays.replaceChildren(el('p', { className: 't-meta', text: value ? amountError(value, lim, p.currency) : `Enter an amount to see the price.` })); return; }
-        const q = quote({ kind: top ? 'deposit' : 'issuance', amount: Number(value), product: p, ownFee: fee, network: networkNow() });
-        pays.replaceChildren(el('p', { className: 'co-quote__title', text: 'What the customer pays' }), sums(quoteRows(q, top ? 'deposit' : 'issuance', p.currency, networkNow())), el('p', { className: 't-meta', text: 'Indicative. The order answers the exact figure.' }));
+        const q = quote({ kind: top ? 'deposit' : 'issuance', amount: Number(value), product: p, ownFee: ownFeeUsdt(Number(value)), network: networkNow() });
+        pays.replaceChildren(el('p', { className: 'co-quote__title', text: 'What the customer pays' }), sums(quoteRows(q, top ? 'deposit' : 'issuance', p.currency, networkNow(), c?.balance?.available ?? null)), el('p', { className: 't-meta', text: 'Indicative. The order answers the exact figure.' }));
       }
 
       fillHolders();
@@ -593,11 +609,12 @@
           el('div', { className: 'span-2' }, [field('no-issuer', 'Issuer', issuer, 'Set from the cardholder.')]),
         ]),
         el('div', { className: 'co-steps' }, [productField, cardField]),
+        openTopUp,
         amountField,
         nameField,
-        remarkField,
         sourceGroup,
         networkGroup,
+        remarkField,
         feeField,
         pays,
       ]);
@@ -613,21 +630,21 @@
           const net = networkNow();
           const fromBalance = sourceNow() === 'partner_balance';
           const lim = p ? limitsFor(p, kindNow(), iss) : null;
-          const q = p && lim && !amountError(amt, lim, p.currency) ? quote({ kind: top ? 'deposit' : 'issuance', amount: Number(amt), product: p, ownFee: Number(ownFee.value) || 0, network: net }) : null;
+          const q = p && lim && !amountError(amt, lim, p.currency) ? quote({ kind: top ? 'deposit' : 'issuance', amount: Number(amt), product: p, ownFee: ownFeeUsdt(Number(amt)), network: net }) : null;
           const needsName = !top && iss?.nameOnCard === 'required';
           const checks = [
             [holder, Portal.fieldError(holder, holderNow() ? '' : 'Select an approved cardholder.')],
             top ? [card, Portal.fieldError(card, cardNow() ? '' : 'This cardholder has no active card to top up.')] : [product, Portal.fieldError(product, productNow() ? '' : 'Select a card product.')],
             [amount, Portal.fieldError(amount, !p ? '' : amountError(amt, lim, p.currency))],
             needsName ? [nameOnCard, Portal.fieldError(nameOnCard, nameOnCard.value.trim() ? '' : 'Enter the name to print on the card.')] : null,
-            [ownFee, Portal.fieldError(ownFee, FEE.test(ownFee.value.trim()) ? '' : 'Enter 0 or a positive amount, up to 6 decimal places.')],
+            [ownFee, Portal.fieldError(ownFee, FEE.test(ownFee.value.trim()) && (!top || Number(ownFee.value) <= 100) ? '' : top ? 'Enter a percent from 0 to 100.' : 'Enter 0 or a positive amount, up to 6 decimal places.')],
             [amount, !fromBalance || !q || Number(q.payable) <= (walletOf(net)?.balance || 0) ? true : Portal.fieldError(amount, `Your ${NETWORKS[net].label} balance (${fmt.money(walletOf(net)?.balance || 0)} USDT) does not cover ${usdt(q.payable)}. Pick the other network or pay at the order's own address.`)],
           ].filter(Boolean);
           const invalid = checks.find(([, ok]) => !ok);
           if (invalid) { invalid[0].focus(); return; }
           Object.assign(values, {
             kind: top ? 'deposit' : 'issuance', cardholderId: holder.value, cardId: top ? card.value : '', productId: p.id,
-            amount: String(Number(amt)), source: sourceNow(), network: net, ownFee: String(Number(ownFee.value)),
+            amount: String(Number(amt)), source: sourceNow(), network: net, ownFee: String(ownFeeUsdt(Number(amt))),
             nameOnCard: needsName ? nameOnCard.value.trim().slice(0, 150) : '', remark: top ? remark.value.trim().slice(0, 255) : '',
           });
           reviewStep();
@@ -656,11 +673,11 @@
           values.remark ? ['Remark for the provider', values.remark] : null,
           ['Paid with', crypto ? `${NETWORKS[values.network].label} at the order's own address` : `Your balance · ${NETWORKS[values.network].label}`],
         ]),
-        section('What the customer pays', [sums(quoteRows(q, values.kind, p.currency, values.network)), el('p', { className: 't-meta', text: 'Indicative. The order answers the exact figure.' })]),
+        section('What the customer pays', [sums(quoteRows(q, values.kind, p.currency, values.network, values.kind === 'deposit' ? cards.find((c) => c.id === values.cardId).balance?.available ?? null : null)), el('p', { className: 't-meta', text: 'Indicative. The order answers the exact figure.' })]),
       ]);
       drawer.setFooter([
         btn('Back', { onClick: detailsStep }),
-        btn(crypto ? 'Create order and get address' : `Pay ${usdt(q.payable)} from balance`, { variant: 'primary', onClick: () => create(p, q) }),
+        btn(crypto ? 'Continue to payment' : `Pay ${usdt(q.payable)} from balance`, { variant: 'primary', onClick: () => create(p, q) }),
       ]);
     }
 
