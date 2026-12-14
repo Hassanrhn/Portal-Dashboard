@@ -188,6 +188,7 @@
   }
 
   Portal.createPayment = open;
+  Portal.paymentOfferings = OFFERINGS;
   document.addEventListener('click', (event) => {
     if (event.target.closest('[data-create-payment]')) open();
   });

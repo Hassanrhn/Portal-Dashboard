@@ -19,6 +19,7 @@
         { id: 'checkout-design', label: 'Checkout', href: 'checkout-design.html' },
         { id: 'payouts', label: 'Payouts', href: 'payouts.html' },
         { id: 'refunds', label: 'Refunds', href: 'refunds.html' },
+        { id: 'sandbox', label: 'Payment Sandbox', href: 'sandbox.html' },
       ] },
       { group: 'cards', label: 'Cards', icon: 'cards', children: [
         { id: 'cardholders', label: 'Cardholders', href: 'cardholders.html' },

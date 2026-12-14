@@ -370,20 +370,45 @@
     return logo;
   }
 
+  /* Donut (as in the real portal): one SVG circle per segment, pathLength 100, a small gap between arcs. */
+  const SVG = 'http://www.w3.org/2000/svg';
+  function placeArcs(shareRows, grow = 1) {
+    let start = 0;
+    const gap = shareRows.length > 1 ? 1.2 : 0;
+    shareRows.forEach((r) => {
+      const len = Math.max(0, r.share * 100 * grow - gap);
+      r.seg.setAttribute('stroke-dasharray', `${len} ${100 - len}`);
+      r.seg.setAttribute('stroke-dashoffset', String(25 - start));
+      start += r.share * 100 * grow;
+    });
+  }
+
   function renderShare(host, rows, total) {
     if (host.shareRows?.length === rows.length) {
       rows.forEach(([, share], i) => {
         const r = host.shareRows[i];
-        r.seg.style.setProperty('flex-grow', String(share));
+        r.share = share;
         tween(r.value, total * share, count);
         tween(r.pct, share * 100, (n) => `${Math.round(n)}%`);
       });
+      placeArcs(host.shareRows);
+      host.donutTotal.textContent = count(total);
       return;
     }
-    const bar = el('div', { className: 'share__bar', attrs: { 'aria-hidden': 'true' } });
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('class', 'share__donut');
+    svg.setAttribute('aria-hidden', 'true');
+    const track = document.createElementNS(SVG, 'circle');
+    [['cx', 50], ['cy', 50], ['r', 40], ['class', 'share__track']].forEach(([k, v]) => track.setAttribute(k, v));
+    svg.appendChild(track);
+    host.donutTotal = el('span', { className: 'share__total-value', text: count(total) });
+    const bar = el('div', { className: 'share__ring' }, [svg, el('span', { className: 'share__total' }, [host.donutTotal, el('span', { className: 'share__total-label', text: 'payments' })])]);
     const list = el('ul', { className: 'share__list' });
+    host.classList.add('share--donut');
     host.shareRows = rows.map(([name, share, color], i) => {
-      const seg = el('span', { className: `share__seg ${color}` });
+      const seg = document.createElementNS(SVG, 'circle');
+      [['cx', 50], ['cy', 50], ['r', 40], ['pathLength', 100], ['class', `share__arc ${color}`]].forEach(([k, v]) => seg.setAttribute(k, v));
       seg.style.setProperty('--i', String(i));
       const value = el('span', { className: 'share__value', text: count(total * share) });
       const pct = el('span', { className: 'share__pct', text: `${Math.round(share * 100)}%` });
@@ -404,14 +429,14 @@
         node.addEventListener('pointerenter', () => focus(true));
         node.addEventListener('pointerleave', () => focus(false));
       });
-      bar.appendChild(seg);
+      svg.appendChild(seg);
       list.appendChild(row);
       return { seg, value, pct, share };
     });
     host.replaceChildren(bar, list);
-    // Grow in from zero on first render (one frame at 0, then the real shares).
-    if (reducedMotion.matches) host.shareRows.forEach((r) => r.seg.style.setProperty('flex-grow', String(r.share)));
-    else requestAnimationFrame(() => requestAnimationFrame(() => host.shareRows.forEach((r) => r.seg.style.setProperty('flex-grow', String(r.share)))));
+    // Sweep in from zero on first render (one frame at 0, then the real shares).
+    if (reducedMotion.matches) placeArcs(host.shareRows);
+    else { placeArcs(host.shareRows, 0); requestAnimationFrame(() => requestAnimationFrame(() => placeArcs(host.shareRows))); }
   }
 
   /* Payments table ----------------------------------------------------------- */

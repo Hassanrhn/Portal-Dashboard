@@ -38,6 +38,7 @@
       { label: 'Status', filter: { type: 'options', value: (p) => p.status }, render: (p) => Portal.badge(p.status) },
       { label: 'Amount', num: true, filter: { type: 'number', value: (p) => p.amount }, render: (p) => el('span', {}, [fmt.money(p.amount), el('span', { className: 'amount__currency', text: ` ${p.currency}` })]) },
       { label: 'Date', num: true, filter: { type: 'date', value: (p) => p.created }, render: (p) => el('span', { className: 'u-muted', text: fmt.dateTime(p.created) }) },
+      { label: 'Action', render: (p) => btn('View receipt', { variant: 'ghost', size: 'sm', attrs: { 'aria-label': `View receipt for ${p.ref}` }, onClick: () => openReceipt(p) }) },
     ],
   });
 
@@ -261,6 +262,40 @@
     const drawer = Portal.drawer.open({ title: `Payment ${p.ref}`, subtitle: `${p.route} · ${fmt.dateTime(p.created)}` });
     drawer.setBody(detailBody(p));
     drawer.setFooter(actionsFor(p, drawer));
+  }
+
+  /* Receipt: what the customer was charged, as in the real portal's "View Receipt". Download gives a plain-text copy. */
+  function receiptRows(p) {
+    return [
+      ['Request ID', p.id], ['Order ref', p.ref], ['Status', Portal.badge(p.status)],
+      ['Amount', `${fmt.money(p.amount)} ${p.currency}`], ['Gateway', p.route], ['Method', methodLabels[p.method]],
+      ...(p.chain ? [['Network', chainLabels[p.chain] || p.chain]] : []),
+      ['Customer', p.customer || '—'], ['Created', fmt.dateTime(p.created)],
+      ...(p.completedAt ? [['Completed', fmt.dateTime(p.completedAt)]] : []),
+    ];
+  }
+
+  function openReceipt(p) {
+    const drawer = Portal.drawer.open({ title: 'Receipt', subtitle: `${p.ref} · ${fmt.dateTime(p.created)}` });
+    drawer.setBody([
+      el('div', { className: 'amount-hero' }, [
+        el('span', { className: 'amount-hero__value', text: fmt.money(p.amount) }),
+        el('span', { className: 'amount-hero__currency', text: p.currency }),
+      ]),
+      el('section', { className: 'drawer__section' }, [el('h3', { className: 'drawer__section-title', text: 'Receipt' }), kv(receiptRows(p))]),
+    ]);
+    const download = () => {
+      const text = receiptRows(p).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : p.status.toUpperCase()}`).join('\n');
+      const url = URL.createObjectURL(new Blob([`Payment receipt\n\n${text}\n`], { type: 'text/plain' }));
+      const a = el('a', { attrs: { href: url, download: `receipt-${p.id}.txt` } });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    drawer.setFooter([
+      btn('Close', { attrs: { 'data-dialog-close': '' } }),
+      btn('Open payment', { onClick: () => { drawer.close(); openPayment(p); } }),
+      btn('Download', { variant: 'primary', iconName: 'download', onClick: download }),
+    ]);
   }
 
   async function cancelPayment(p, drawer) {
