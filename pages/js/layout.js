@@ -15,17 +15,17 @@
       { id: 'overview', label: 'Overview', icon: 'home', href: 'overview.html' },
       { group: 'payments', label: 'Payments', icon: 'payments', children: [
         { id: 'transactions', label: 'Transactions', href: 'transactions.html' },
+        { id: 'payment-links', label: 'Payment Links', href: 'payment-links.html' },
+        { id: 'checkout-design', label: 'Checkout', href: 'checkout-design.html' },
         { id: 'payouts', label: 'Payouts', href: 'payouts.html' },
         { id: 'refunds', label: 'Refunds', href: 'refunds.html' },
-        { id: 'payment-links', label: 'Payment links', href: 'payment-links.html' },
-        { id: 'checkout-design', label: 'Checkout', href: 'checkout-design.html' },
       ] },
       { group: 'cards', label: 'Cards', icon: 'cards', children: [
         { id: 'cardholders', label: 'Cardholders', href: 'cardholders.html' },
         { id: 'card-orders', label: 'Card orders', href: 'card-orders.html' },
-        { id: 'balance', label: 'Balance', href: 'balance.html' },
         { id: 'issuers', label: 'Issuers', href: 'issuers.html' },
       ] },
+      { id: 'balance', label: 'Partner Balance', icon: 'payout', href: 'balance.html' },
       { id: 'reports', label: 'Reports', icon: 'reports', href: 'reports.html' },
     ],
     developers: [
@@ -71,6 +71,11 @@
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
+  async function confirmLogout() {
+    const ok = await Portal.confirm({ title: 'Log out?', message: 'Are you sure you want to log out of the Partner Portal?', confirmLabel: 'Log out', cancelLabel: 'Stay signed in', tone: 'danger' });
+    if (ok) window.location.assign('login.html');
+  }
+
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
     el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo])]),
     el('div', { className: 'sidebar__scroll' }, [
@@ -80,14 +85,10 @@
     ]),
     el('div', { className: 'sidebar__foot' }, [
       ...NAV.footer.map((item) => link(item)),
-      el('div', { className: 'meter' }, [
-        el('div', { className: 'meter__row' }, [el('b', { className: 't-label', text: 'API requests' }), el('span', { text: '18.6k of 20.0k' })]),
-        el('div', { className: 'progress', attrs: { role: 'progressbar', 'aria-label': 'API requests used this month', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '93' } }, [el('div', { className: 'progress__fill', attrs: { 'data-progress': '93' } })]),
-      ]),
       el('div', { className: 'user' }, [
         el('span', { className: 'user__avatar', text: 'P', attrs: { 'aria-hidden': 'true' } }),
         el('span', { className: 'user__name', text: 'pocket@pocket.com' }),
-        el('a', { className: 'btn btn--ghost btn--icon btn--sm', attrs: { href: 'login.html', 'aria-label': 'Sign out' } }, [iconEl('logout')]),
+        el('button', { className: 'btn btn--ghost btn--icon btn--sm', attrs: { type: 'button', 'aria-label': 'Log out', title: 'Log out' }, on: { click: confirmLogout } }, [iconEl('logout')]),
       ]),
     ]),
   ]);

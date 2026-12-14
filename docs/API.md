@@ -518,7 +518,7 @@ Session.
 
 #### `GET /me/usage`
 
-Session. Feeds the sidebar meter ("API requests, 18.6k of 20.0k").
+Session. Monthly API quota. The sidebar meter was removed in round 13; the endpoint is kept for a later usage view.
 
 ```json
 { "period": "2026-11", "resetsAt": "2026-12-01T00:00:00Z", "apiRequests": { "used": 18600, "limit": 20000, "level": "danger" } }

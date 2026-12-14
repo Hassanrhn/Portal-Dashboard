@@ -15,6 +15,7 @@
   const KIND = { deposit: 'Deposit', card_order: 'New card', top_up: 'Top-up', refund: 'Refund' };
   const KIND_TONE = { deposit: 'paid', card_order: 'draft', top_up: 'open', refund: 'refunded' };
   const NETWORK_NAME = { TRON: 'TRON (TRC-20)', BSC: 'BNB Smart Chain (BEP-20)' };
+  const networkMark = (network, text) => el('span', { className: 'issuer-mark' }, [iconEl(network === 'BSC' ? 'bsc' : 'tron'), text]);
   const money = (v) => fmt.money(Math.abs(v).toFixed(2));
   const filters = { q: '', network: '', kind: '' };
   const params = new URLSearchParams(window.location.search);
@@ -48,7 +49,7 @@
     const last = balance.movements.find((m) => m.network === w.network);
     return el('article', { className: 'card bal-wallet', attrs: { 'aria-label': w.label } }, [
       el('div', { className: 'card__head' }, [
-        el('div', {}, [el('h3', { className: 'card__title', text: w.label }), el('p', { className: 't-meta', text: NETWORK_NAME[w.network] })]),
+        el('div', {}, [el('h3', { className: 'card__title' }, [networkMark(w.network, w.label)]), el('p', { className: 't-meta', text: NETWORK_NAME[w.network] })]),
         el('div', { className: 'bal-wallet__amount' }, [el('span', { className: 'bal-wallet__label', text: 'Your balance' }), el('span', { className: 'bal-wallet__value' }, [money(w.balance), el('small', { text: 'USDT' })])]),
       ]),
       el('div', { className: 'card__body bal-wallet__body' }, [
@@ -72,7 +73,7 @@
     columns: [
       { label: 'When', filter: { type: 'date', value: (m) => m.time }, render: (m) => el('span', { className: 'u-muted', text: fmt.dateTime(m.time) }) },
       { label: 'What', filter: { type: 'options', value: (m) => m.kind, label: (k) => KIND[k] }, render: (m) => Portal.badge(KIND_TONE[m.kind], KIND[m.kind]) },
-      { label: 'Network', filter: { type: 'options', value: (m) => m.network }, render: (m) => m.network },
+      { label: 'Network', filter: { type: 'options', value: (m) => m.network }, render: (m) => networkMark(m.network, m.network) },
       { label: 'Amount', num: true, filter: { type: 'number', value: (m) => m.amount }, render: (m) => el('span', { className: `u-num${m.amount > 0 ? ' bal-amount--in' : ''}`, text: `${m.amount > 0 ? '+' : '−'}${money(m.amount)} USDT` }) },
       { label: 'Balance after', num: true, filter: { type: 'number', value: (m) => m.after }, render: (m) => el('span', { className: 'u-num', text: `${money(m.after)} USDT` }) },
       { label: 'Reference', filter: { type: 'text', value: (m) => m.reference }, render: (m) => (m.orderId
