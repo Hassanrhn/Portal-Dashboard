@@ -476,7 +476,230 @@
   });
   document.addEventListener('scroll', (event) => { if (openList && !openList.list.contains(event.target)) closeList(false); }, true);
   window.addEventListener('resize', () => closeList(false));
-  const enhanceAll = (scope = document) => scope.querySelectorAll('select.select').forEach(enhanceSelect);
+
+  /*
+   * Date field (v3): every <input type="date" class="input"> gets a design-system calendar instead of the
+   * browser's. The native input stays (hidden) and keeps the ISO value, min, max, events and errors, so page
+   * code is unchanged. Calendar: month title (click for years), prev/next, Mo–Su grid, Clear and Today.
+   * Keys: arrows move a day/week, PageUp/PageDown a month, Enter picks, Esc closes.
+   */
+  const nativeInputValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const parseIso = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? new Date(`${v}T00:00:00`) : null);
+  const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const monthTitle = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
+  const monthShort = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+  let openDate = null;
+  function closeDate(focusButton = true) {
+    if (!openDate) return;
+    openDate.pop.remove();
+    openDate.button.setAttribute('aria-expanded', 'false');
+    if (focusButton) openDate.button.focus();
+    openDate = null;
+  }
+  function enhanceDate(input) {
+    if (input.dataset.enhanced || input.hasAttribute('data-native')) return;
+    input.dataset.enhanced = 'true';
+    const button = Portal.el('button', { className: `${input.className} cdate`, attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' } });
+    const label = Portal.el('span', { className: 'cdate__label' });
+    button.append(label, Portal.icon('calendar'));
+    const sync = () => {
+      const d = parseIso(nativeInputValue.get.call(input));
+      label.textContent = d ? longDate.format(d) : (input.getAttribute('placeholder') || 'Select a date');
+      label.classList.toggle('is-placeholder', !d);
+      button.disabled = input.disabled;
+      button.setAttribute('aria-invalid', input.getAttribute('aria-invalid') || 'false');
+      button.setAttribute('aria-label', `${input.getAttribute('aria-label') || input.labels?.[0]?.textContent || 'Date'}: ${d ? longDate.format(d) : 'none'}`);
+    };
+    Object.defineProperty(input, 'value', { configurable: true, get() { return nativeInputValue.get.call(this); }, set(v) { nativeInputValue.set.call(this, v); sync(); } });
+    input.classList.add('cselect__native');
+    input.tabIndex = -1;
+    input.setAttribute('aria-hidden', 'true');
+    input.after(button);
+    input.labels?.forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); button.focus(); }));
+    input.addEventListener('focus', () => button.focus());
+    ['change', 'portal:sync'].forEach((type) => input.addEventListener(type, sync));
+    new MutationObserver(sync).observe(input, { attributes: true, attributeFilter: ['disabled', 'aria-invalid', 'value'] });
+    sync();
+
+    const pick = (value) => {
+      nativeInputValue.set.call(input, value);
+      sync();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      closeDate();
+    };
+    const allowed = (d) => {
+      const v = iso(d);
+      return !(input.min && v < input.min) && !(input.max && v > input.max);
+    };
+
+    function open() {
+      if (openDate?.button === button) { closeDate(); return; }
+      closeDate(false);
+      closeList(false);
+      const selected = parseIso(input.value);
+      const today = new Date(Portal.data?.cards?.NOW || Date.now());
+      let view = new Date((selected || (input.max && parseIso(input.max) < today ? parseIso(input.max) : today)).getTime());
+      view.setDate(1);
+      let mode = 'days';
+      let focusIso = iso(selected || today);
+      const pop = Portal.el('div', { className: 'menu cdate__pop', attrs: { role: 'dialog', 'aria-label': 'Choose a date' } });
+      const title = Portal.el('button', { className: 'cdate__title', attrs: { type: 'button', 'aria-live': 'polite' } });
+      const prev = Portal.btn('Previous', { iconName: 'chevron-left', iconOnly: true, variant: 'ghost', size: 'sm' });
+      const next = Portal.btn('Next', { iconName: 'chevron-right', iconOnly: true, variant: 'ghost', size: 'sm' });
+      const body = Portal.el('div', { className: 'cdate__body' });
+      const foot = Portal.el('div', { className: 'cdate__foot' }, [
+        Portal.btn('Clear', { variant: 'ghost', size: 'sm', onClick: () => pick('') }),
+        Portal.btn('Today', { variant: 'ghost', size: 'sm', attrs: { disabled: !allowed(today) }, onClick: () => pick(iso(today)) }),
+      ]);
+      pop.append(Portal.el('div', { className: 'cdate__head' }, [title, Portal.el('span', { className: 'cdate__nav' }, [prev, next])]), body, foot);
+
+      function render() {
+        body.replaceChildren();
+        if (mode === 'days') {
+          title.textContent = monthTitle.format(view);
+          title.append(Portal.icon('chevron-down'));
+          body.appendChild(Portal.el('div', { className: 'cdate__week' }, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => Portal.el('span', { text: d }))));
+          const grid = Portal.el('div', { className: 'cdate__grid', attrs: { role: 'grid' } });
+          const start = new Date(view.getTime());
+          start.setDate(1 - ((view.getDay() + 6) % 7));
+          for (let i = 0; i < 42; i++) {
+            const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+            const v = iso(d);
+            const day = Portal.el('button', { className: 'cdate__day', text: String(d.getDate()), attrs: { type: 'button', 'data-iso': v, tabindex: v === focusIso ? '0' : '-1', 'aria-label': longDate.format(d), 'aria-pressed': String(selected ? v === iso(selected) : false), disabled: !allowed(d) } });
+            if (d.getMonth() !== view.getMonth()) day.classList.add('is-outside');
+            if (v === iso(today)) day.classList.add('is-today');
+            day.addEventListener('click', () => pick(v));
+            grid.appendChild(day);
+          }
+          body.appendChild(grid);
+        } else if (mode === 'years') {
+          const first = view.getFullYear() - (view.getFullYear() % 12);
+          title.textContent = `${first} – ${first + 11}`;
+          body.appendChild(Portal.el('div', { className: 'cdate__cells' }, Array.from({ length: 12 }, (_, i) => first + i).map((y) => {
+            const cell = Portal.el('button', { className: 'cdate__cell', text: String(y), attrs: { type: 'button', 'aria-pressed': String(y === view.getFullYear()) } });
+            cell.addEventListener('click', () => { view.setFullYear(y); mode = 'months'; render(); });
+            return cell;
+          })));
+        } else {
+          title.textContent = String(view.getFullYear());
+          body.appendChild(Portal.el('div', { className: 'cdate__cells' }, Array.from({ length: 12 }, (_, m) => {
+            const cell = Portal.el('button', { className: 'cdate__cell', text: monthShort.format(new Date(2000, m, 1)), attrs: { type: 'button', 'aria-pressed': String(m === view.getMonth()) } });
+            cell.addEventListener('click', () => { view.setMonth(m); mode = 'days'; focusIso = iso(view); render(); });
+            return cell;
+          })));
+        }
+      }
+      const step = (n) => {
+        if (mode === 'days') view.setMonth(view.getMonth() + n);
+        else if (mode === 'years') view.setFullYear(view.getFullYear() + 12 * n);
+        else view.setFullYear(view.getFullYear() + n);
+        render();
+      };
+      prev.addEventListener('click', () => step(-1));
+      next.addEventListener('click', () => step(1));
+      title.addEventListener('click', () => { mode = mode === 'days' ? 'years' : 'days'; render(); });
+      pop.addEventListener('keydown', (event) => {
+        const day = event.target.closest('.cdate__day');
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeDate(); return; }
+        if (!day) return;
+        const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+        const d = parseIso(day.dataset.iso);
+        if (moves[event.key]) d.setDate(d.getDate() + moves[event.key]);
+        else if (event.key === 'PageUp') d.setMonth(d.getMonth() - 1);
+        else if (event.key === 'PageDown') d.setMonth(d.getMonth() + 1);
+        else return;
+        event.preventDefault();
+        focusIso = iso(d);
+        if (d.getMonth() !== view.getMonth() || d.getFullYear() !== view.getFullYear()) { view = new Date(d.getFullYear(), d.getMonth(), 1); render(); }
+        pop.querySelectorAll('.cdate__day').forEach((b) => b.setAttribute('tabindex', b.dataset.iso === focusIso ? '0' : '-1'));
+        pop.querySelector(`[data-iso="${focusIso}"]`)?.focus();
+      });
+      render();
+      Portal.showOnTop(pop);
+      const box = button.getBoundingClientRect();
+      const below = box.bottom + 4 + pop.offsetHeight <= window.innerHeight;
+      pop.style.top = `${Math.max(8, below ? box.bottom + 4 : box.top - pop.offsetHeight - 4)}px`;
+      pop.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - pop.offsetWidth - 8))}px`;
+      button.setAttribute('aria-expanded', 'true');
+      openDate = { pop, button };
+      (pop.querySelector('.cdate__day[tabindex="0"]:not(:disabled)') || pop.querySelector('.cdate__day:not(:disabled)'))?.focus();
+    }
+    button.addEventListener('click', open);
+    button.addEventListener('keydown', (event) => { if (['ArrowDown', 'Enter', ' '].includes(event.key)) { event.preventDefault(); open(); } });
+  }
+  document.addEventListener('click', (event) => {
+    // composedPath: a click on a cell that re-renders (year, month) is no longer inside the pop by now.
+    if (openDate && !event.composedPath().includes(openDate.pop) && !openDate.button.contains(event.target)) closeDate(false);
+  });
+  document.addEventListener('scroll', (event) => { if (openDate && !openDate.pop.contains(event.target)) closeDate(false); }, true);
+  window.addEventListener('resize', () => closeDate(false));
+
+  /*
+   * Upload field (v3): every <input type="file" class="input"> becomes a drop zone with an icon, "Choose a file
+   * or drag it here", the accepted types and, once chosen, the file name, size and Remove. The native input
+   * stays inside (visually hidden) so its change event, files and errors work as before.
+   */
+  function enhanceFile(input) {
+    if (input.dataset.enhanced || input.hasAttribute('data-native')) return;
+    input.dataset.enhanced = 'true';
+    const types = (input.accept || '').split(',').map((t) => t.trim().split('/').pop().replace('jpeg', 'JPEG').replace('png', 'PNG').replace('pdf', 'PDF').replace('webp', 'WebP')).filter(Boolean);
+    const zone = Portal.el('label', { className: 'cupload', attrs: { for: input.id || null } });
+    const empty = Portal.el('span', { className: 'cupload__empty' }, [
+      Portal.el('span', { className: 'cupload__icon' }, [Portal.icon('upload')]),
+      Portal.el('span', { className: 'cupload__text' }, [
+        Portal.el('span', {}, [Portal.el('span', { className: 'cupload__link', text: 'Choose a file' }), ' or drag it here']),
+        Portal.el('span', { className: 'cupload__hint', text: types.length ? `${types.join(', ')} · up to 10 MB` : 'Up to 10 MB' }),
+      ]),
+    ]);
+    const nameEl = Portal.el('span', { className: 'cupload__name' });
+    const sizeEl = Portal.el('span', { className: 'cupload__hint' });
+    const remove = Portal.btn('Remove', { variant: 'ghost', size: 'sm' });
+    const chosen = Portal.el('span', { className: 'cupload__chosen' }, [
+      Portal.el('span', { className: 'cupload__icon' }, [Portal.icon('file')]),
+      Portal.el('span', { className: 'cupload__text' }, [nameEl, sizeEl]),
+      remove,
+    ]);
+    input.classList.add('cupload__native');
+    input.replaceWith(zone);
+    zone.append(input, empty, chosen);
+    const sync = () => {
+      const file = input.files?.[0];
+      zone.classList.toggle('has-file', Boolean(file));
+      empty.hidden = Boolean(file);
+      chosen.hidden = !file;
+      if (file) {
+        nameEl.textContent = file.name;
+        sizeEl.textContent = file.size >= 1048576 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+      }
+      zone.classList.toggle('is-invalid', input.getAttribute('aria-invalid') === 'true');
+    };
+    input.addEventListener('change', sync);
+    new MutationObserver(sync).observe(input, { attributes: true, attributeFilter: ['aria-invalid'] });
+    remove.addEventListener('click', (event) => {
+      event.preventDefault();
+      input.value = '';
+      sync();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.focus();
+    });
+    ['dragenter', 'dragover'].forEach((type) => zone.addEventListener(type, (event) => { event.preventDefault(); zone.classList.add('is-dragging'); }));
+    ['dragleave', 'drop'].forEach((type) => zone.addEventListener(type, () => zone.classList.remove('is-dragging')));
+    zone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      if (!event.dataTransfer?.files?.length) return;
+      input.files = event.dataTransfer.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    sync();
+  }
+
+  const enhanceAll = (scope = document) => {
+    scope.querySelectorAll('select.select').forEach(enhanceSelect);
+    scope.querySelectorAll('input.input[type="date"]').forEach(enhanceDate);
+    scope.querySelectorAll('input.input[type="file"]').forEach(enhanceFile);
+  };
   Portal.enhanceSelects = enhanceAll;
   enhanceAll();
 

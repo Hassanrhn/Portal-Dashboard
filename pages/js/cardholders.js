@@ -65,7 +65,7 @@
   const countrySelect = (id, selected = '') => el('select', { className: 'select select--block', attrs: { id } }, Portal.countryOptions({ selected, placeholder: 'Select a country' }));
   /** Issuer select: each option shows the issuer's own logo. One CARDS key reaches all of them. */
   const issuerSelect = (id, selected = '') => el('select', { className: 'select select--block', attrs: { id } }, issuers.map((i) => el('option', {
-    text: `${i.name} · ${i.program}`, attrs: { value: i.name, disabled: i.status !== 'connected', selected: i.name === selected, 'data-img': i.logo },
+    text: i.name, attrs: { value: i.name, disabled: i.status !== 'connected', selected: i.name === selected, 'data-img': i.logo },
   })));
   const cardsOf = (holder) => cards.filter((c) => c.cardholderId === holder.id);
   // Sample photos exist for the seeded cardholders only; people added in this session show initials.
@@ -95,12 +95,11 @@
     columns: [
       { label: 'Cardholder', filter: { type: 'text', value: (h) => `${h.name} ${h.email} ${h.id}`, placeholder: 'Name, email or ID' }, render: (h) => el('span', { className: 'table__lead' }, [
         avatarOf(h),
-        el('span', {}, [h.name, el('span', { className: 'cell-sub', text: h.email })]),
+        el('span', {}, [h.name, el('span', { className: 'cell-sub u-mono', text: h.id })]),
       ]) },
-      { label: 'Country', filter: { type: 'options', value: (h) => h.country, label: (code) => countryOf(code)?.name || code }, render: (h) => countryLabel(h.country) },
-      { label: 'Issuer', filter: { type: 'options', value: (h) => h.issuer }, render: (h) => issuerLabel(h.issuer) },
+      { label: 'Email', filter: { type: 'text', value: (h) => h.email, placeholder: 'name@example.com' }, render: (h) => el('span', { className: 'u-muted', text: h.email }) },
+      { label: 'Issuer', filter: { type: 'options', value: (h) => h.issuer }, render: (h) => issuerMark(h.issuer) },
       { label: 'Enrolment', filter: { type: 'options', value: (h) => enrolmentInfo(enrolmentStatus(h)).label }, render: (h) => enrolmentBadge(enrolmentStatus(h), h.issuer) },
-      { label: 'Cards', num: true, filter: { type: 'number', value: (h) => cardsOf(h).length }, render: (h) => fmt.count(cardsOf(h).length) },
       { label: 'Created', num: true, filter: { type: 'date', value: (h) => h.created }, render: (h) => el('span', { className: 'u-muted', text: fmt.date(h.created) }) },
     ],
   });
@@ -291,7 +290,7 @@
   function enrolmentsSection(holder, drawer) {
     const rows = holder.enrolments.map((e) => el('li', { className: 'rows__item' }, [
       el('span', { className: 'table__lead' }, [issuerMark(e.issuer), el('span', { className: 'rows__main' }, [
-        el('span', { text: `${e.issuer} · ${e.providerKey}` }),
+        el('span', { text: e.issuer }),
         el('span', { className: 'rows__sub', text: e.message ? `${e.reason} · ${e.message}` : `Sent ${fmt.dateTime(e.created)}` }),
       ])]),
       el('span', { className: 'rows__meta' }, [enrolmentAction(holder, e, drawer), enrolmentBadge(e.status, e.issuer)]),
@@ -317,7 +316,7 @@
         ['Email', Portal.copyable(holder.email, { mono: false, label: 'Copy email' })],
         ['Phone', phoneLabel(holder.phone)],
         holder.dob ? ['Date of birth', fmt.date(`${holder.dob}T00:00:00Z`)] : null,
-        ['Issuer', issuerLabel(holder.issuer, `${holder.issuer} · ${issuerOf(holder.issuer).program}`)],
+        ['Issuer', issuerLabel(holder.issuer)],
         ['Created', fmt.dateTime(holder.created)],
       ])]),
       enrolmentsSection(holder, drawer),
@@ -542,7 +541,7 @@
         ['State', cardBadge(card)],
         card.freezeReason && card.status === 'on_hold' ? ['Frozen because', fmt.humanize(card.freezeReason)] : null,
         ['Card ID', Portal.copyable(card.id)],
-        ['Issuer', issuerLabel(card.issuer, `${card.issuer} · ${issuerOf(card.issuer).providerKey}`)],
+        ['Issuer', issuerLabel(card.issuer)],
       ])]),
       section(`Top-ups onto this card · ${topups.length}`, [smallTable([['Date'], ['Requested', true], ['Credited', true], ['Status'], ['Note']],
         topups.map((o) => [fmt.date(o.created), `${o.amount} ${o.amountCurrency}`, o.fulfilment === 'delivered' ? `${o.credited} ${o.amountCurrency}` : '—', Portal.badge(...chipOf(o)), o.remark || '—']), 'No top-ups yet.')]),

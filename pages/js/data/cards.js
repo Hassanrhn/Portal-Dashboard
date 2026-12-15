@@ -485,7 +485,7 @@
    */
   function issuerMark(name, { text = null, size = '' } = {}) {
     const issuer = ISSUERS.find((i) => i.name === name);
-    const tip = issuer ? `${issuer.name} · ${issuer.program}` : name;
+    const tip = issuer ? issuer.name : name;
     const logo = window.Portal.el('img', { className: `issuer-logo${size ? ` issuer-logo--${size}` : ''}`, attrs: { src: issuer?.logo || '', alt: text === null ? `${name} logo` : '', width: '32', height: '20' } });
     if (text === null) return window.Portal.tip(window.Portal.el('span', { className: 'issuer-mark' }, [logo]), tip);
     return window.Portal.tip(window.Portal.el('span', { className: 'issuer-mark' }, [logo, text]), tip);

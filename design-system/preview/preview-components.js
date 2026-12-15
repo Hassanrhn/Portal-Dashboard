@@ -173,6 +173,40 @@
     ];
   });
 
+  /* Date picker (v3) ------------------------------------------------------------------- */
+  page('date', 'Date picker', 'A native <input type="date" class="input"> is upgraded to a button and our own calendar. The native input stays hidden and keeps the ISO value (YYYY-MM-DD), min, max, events and errors. Click the month title to jump by year, for dates of birth.', ['--input-', '--accent-solid', '--surface-raised-'], (h) => {
+    const field = (id, label, attrs = {}) => el('div', { className: 'field' }, [el('label', { className: 'field__label', text: label, attrs: { for: id } }), el('input', { className: 'input', attrs: { id, type: 'date', ...attrs } })]);
+    const dob = field('pv-dob', 'Date of birth', { max: '2026-11-27', min: '1900-01-01' });
+    const out = el('span', { className: 't-meta', text: 'Value: none' });
+    dob.querySelector('input').addEventListener('change', (e) => { out.textContent = `Value: ${e.target.value || 'none'}`; });
+    const bad = field('pv-expiry', 'Expiry date', { min: '2026-11-27' });
+    Portal.fieldError(bad.querySelector('input'), 'Choose a date after today.');
+    return [
+      h.example('Date field', [el('div', { className: 'pv-grid-2' }, [el('div', { className: 'pv-stack pv-stack--tight' }, [dob, out]), field('pv-issued', 'Issue date', { value: '2024-03-14', max: '2026-11-27' })])], {
+        note: 'Keyboard: Enter or ↓ opens; arrows move a day or a week, PageUp/PageDown a month, Enter picks, Esc closes. Days outside min/max are disabled. Clear empties the field; Today picks today.',
+        code: '<input class="input" id="ac-dob" type="date" min="1900-01-01" max="2026-11-27">\n// Upgraded automatically by components.js. Read input.value as YYYY-MM-DD.\n// Add data-native to keep the browser\'s own date picker.',
+      }),
+      h.example('Invalid and disabled', [el('div', { className: 'pv-grid-2' }, [bad, field('pv-locked', 'Locked', { disabled: true, value: '2026-01-05' })])], {}),
+    ];
+  });
+
+  /* File upload (v3) ------------------------------------------------------------------- */
+  page('upload', 'File upload', 'A native <input type="file" class="input"> is upgraded to a drop zone: click to choose or drag a file onto it. Once chosen it shows the name, the size and Remove. The native input stays inside, so change events, files and errors work as before.', ['--input-', '--accent-subtle', '--accent-text'], (h) => {
+    const field = (id, label, help, attrs = {}) => el('div', { className: 'field' }, [el('label', { className: 'field__label', text: label, attrs: { for: id } }), el('input', { className: 'input', attrs: { id, type: 'file', ...attrs } }), help ? el('p', { className: 'field__help', text: help }) : null]);
+    const bad = field('pv-up-bad', 'Back of the document', null, { accept: 'image/jpeg,image/png' });
+    Portal.fieldError(bad.querySelector('input'), 'Use a JPEG or PNG image.');
+    return [
+      h.example('Upload field', [el('div', { className: 'pv-grid-2' }, [
+        field('pv-up-front', 'Front of the document', 'The page with the photo.', { accept: 'image/jpeg,image/png' }),
+        field('pv-up-selfie', 'Selfie', 'A clear photo of the person\'s face.', { accept: 'image/jpeg,image/png' }),
+      ])], {
+        note: 'The hint lists the accepted types from the accept attribute. Dropping a file sets input.files and fires change.',
+        code: '<input class="input" id="doc-front" type="file" accept="image/jpeg,image/png">\n// Upgraded automatically by components.js. Add data-native to keep the browser control.',
+      }),
+      h.example('Invalid', [el('div', { className: 'pv-narrow' }, [bad])], {}),
+    ];
+  });
+
   /* Checkbox and radio cards ------------------------------------------------------------ */
   page('checks', 'Checkbox and radio cards', 'Checkboxes and radios for short lists; radio cards for choices that need a description.', ['--accent-solid', '--accent-subtle', '--input-border'], (h) => [
     h.example('Checkboxes', [h.stack(check('checkbox', 'payment.created', { checked: true, name: 'ev' }), check('checkbox', 'payment.status_updated', { name: 'ev' }), check('checkbox', 'refund.status_updated', { name: 'ev', desc: 'Sent when a refund settles or fails.' }))]),

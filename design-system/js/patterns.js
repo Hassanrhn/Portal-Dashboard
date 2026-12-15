@@ -377,10 +377,12 @@
     placePopover(node, anchor);
     anchor.setAttribute('aria-expanded', 'true');
     openPopover = { node, anchor };
-    node.addEventListener('focusout', (event) => { if (event.relatedTarget && !node.contains(event.relatedTarget)) closeFilterPopover({ restoreFocus: false }); });
+    node.addEventListener('focusout', (event) => { if (event.relatedTarget && !node.contains(event.relatedTarget) && !event.relatedTarget.closest('.cdate__pop, .cselect__pop')) closeFilterPopover({ restoreFocus: false }); });
     node.querySelector('input:not([type="checkbox"]), input')?.focus();
   }
-  document.addEventListener('click', (event) => { if (openPopover && !openPopover.node.contains(event.target) && !openPopover.anchor.contains(event.target)) closeFilterPopover({ restoreFocus: false }); });
+  // A calendar or option list opened from inside the filter lives in its own layer: clicks there are not "outside".
+  const inFloatingLayer = (event) => event.composedPath().some((n) => n.classList?.contains('cdate__pop') || n.classList?.contains('cselect__pop'));
+  document.addEventListener('click', (event) => { if (openPopover && !openPopover.node.contains(event.target) && !openPopover.anchor.contains(event.target) && !inFloatingLayer(event)) closeFilterPopover({ restoreFocus: false }); });
   document.addEventListener('keydown', (event) => { if (openPopover && event.key === 'Escape') { event.preventDefault(); closeFilterPopover(); } });
   window.addEventListener('resize', () => { if (!window.matchMedia('(max-width: 600px)').matches) closeFilterPopover({ restoreFocus: false }); });
   document.addEventListener('scroll', (event) => { if (openPopover && !openPopover.node.contains(event.target)) closeFilterPopover({ restoreFocus: false }); }, true);
