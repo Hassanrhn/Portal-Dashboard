@@ -356,6 +356,7 @@
   function openCardholder(holder) {
     const drawer = Portal.drawer.open({ title: holder.name, subtitle: `${holder.email} · ${holder.issuer}`, leading: avatarOf(holder, 'lg') });
     showDetail(holder, drawer);
+    return drawer;
   }
 
   const setEnrolment = (holder, e, status, title, tone) => {
@@ -698,6 +699,11 @@
   const deepLink = params.get('cardholder');
   if (deepLink) {
     const target = cardholders.find((h) => h.id === deepLink);
-    if (target) window.setTimeout(() => openCardholder(target), 400);
+    // ?card=<cardId> (from a Card program ledger) goes straight to that card's view.
+    const card = target && cards.find((c) => c.id === params.get('card') && c.cardholderId === target.id);
+    if (target) window.setTimeout(() => { const drawer = openCardholder(target); if (card) showCard(card, target, drawer); }, 400);
+  } else if (params.get('new') === '1') {
+    // ?new=1 (from "Onboard cardholder"); ?issuer= preselects the issuer.
+    window.setTimeout(addCardholder, 400);
   }
 })();

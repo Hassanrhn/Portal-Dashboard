@@ -21,7 +21,10 @@
         { id: 'refunds', label: 'Refunds', href: 'refunds.html' },
         { id: 'sandbox', label: 'Payment Sandbox', href: 'sandbox.html' },
       ] },
-      { group: 'cards', label: 'Cards', icon: 'cards', children: [
+      { group: 'cards', label: 'Card program', icon: 'cards', children: [
+        { id: 'card-program-axys', label: 'Axys cards', href: 'card-program.html?issuer=Axys' },
+        { id: 'card-program-hypercard', label: 'Hypercard', href: 'card-program.html?issuer=Hypercard' },
+        { id: 'card-program-interlace', label: 'Interlace', href: 'card-program.html?issuer=Interlace' },
         { id: 'cardholders', label: 'Cardholders', href: 'cardholders.html' },
         { id: 'card-orders', label: 'Card orders', href: 'card-orders.html' },
         { id: 'issuers', label: 'Issuers', href: 'issuers.html' },
@@ -43,7 +46,12 @@
   };
   Portal.nav = NAV;
 
-  const current = document.body.dataset.page;
+  // The Card program page serves all three issuers; its sidebar entry follows ?issuer= (Axys when missing or unknown).
+  const programIssuer = () => {
+    const name = (new URLSearchParams(window.location.search).get('issuer') || '').toLowerCase();
+    return ['axys', 'hypercard', 'interlace'].includes(name) ? name : 'axys';
+  };
+  const current = document.body.dataset.page === 'card-program' ? `card-program-${programIssuer()}` : document.body.dataset.page;
   const app = document.querySelector('[data-app]');
   const main = app?.querySelector('.main');
   if (!app || !main) return;

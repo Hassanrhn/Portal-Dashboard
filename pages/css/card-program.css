@@ -1,0 +1,22 @@
+/* Card program page specifics (orders panel and KPI styles come from card-orders.css). Tokens only. */
+.cp-head { display: flex; align-items: flex-start; gap: var(--space-12); min-width: 0; }
+.cp-head > div { min-width: 0; }
+.cp-head .issuer-mark { margin-top: var(--space-4); flex-shrink: 0; }
+
+.cp-label { color: var(--text-secondary); font-size: var(--font-size-11); font-weight: var(--font-weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; }
+.cp-flavour { display: grid; gap: var(--space-10); justify-items: start; }
+.cp-flavour__status { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.cp-flavour__status .field__error { margin: 0; }
+.cp-expect { display: block; columns: 2; column-gap: var(--space-24); list-style: disc; }
+.cp-expect li { break-inside: avoid; margin-bottom: var(--space-4); }
+@media (max-width: 860px) { .cp-expect { columns: 1; } }
+
+.cp-lookup { display: grid; gap: var(--space-16); }
+.cp-lookup .card__title, .cp-tables .card__title { margin-bottom: var(--space-4); }
+.cp-lookup__row { display: grid; grid-template-columns: minmax(160px, auto) minmax(0, 1fr) auto; align-items: start; gap: var(--space-8); }
+.cp-lookup__field { margin: 0; min-width: 0; }
+@media (max-width: 600px) { .cp-lookup__row { grid-template-columns: minmax(0, 1fr); } }
+
+.cp-tables { align-items: start; }
+.cp-cell { display: grid; gap: var(--space-2); min-width: 0; }
+.cp-tables .table th.cp-action, .cp-tables .table td.cp-action { text-align: right; }

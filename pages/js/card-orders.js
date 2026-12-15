@@ -10,6 +10,8 @@
  * out by the platform itself.
  * Deep links: ?state=needs_attention&issuer=Axys&q=…, ?order=<publicId>, ?new=1&cardholder=<id>
  * (from the Cardholders drawer) and ?new=1&card=<id> (top up that card).
+ * The Card program page (card-program.html?issuer=…) reuses this file for one issuer: its orders section carries
+ * data-orders-locked, so the KPIs and the table count that issuer only, and the issuer column and filter go away.
  */
 (function () {
   'use strict';
@@ -41,8 +43,12 @@
   if (STATES.includes(params.get('state'))) filters.state = params.get('state');
   if (issuers.some((i) => i.name === params.get('issuer'))) filters.issuer = params.get('issuer');
   if (params.get('q')) filters.q = params.get('q').slice(0, 80);
+  // Card program page: one issuer, fixed by the URL.
+  const locked = Boolean(document.querySelector('[data-orders-locked]'));
+  if (locked && !filters.issuer) filters.issuer = issuers[0].name;
+  const scoped = (list) => (locked ? list.filter((x) => x.issuer === filters.issuer) : list);
   // Land on "All" when nothing needs attention, so the page never opens on an empty table.
-  if (!params.get('state') && !orders.some((o) => stateOf(o) === 'needs_attention')) filters.state = 'all';
+  if (!params.get('state') && !scoped(orders).some((o) => stateOf(o) === 'needs_attention')) filters.state = 'all';
 
   const holderOf = (order) => cardholders.find((h) => h.id === order.cardholderId);
   const cardOf = (order) => cards.find((c) => c.id === order.cardId);
@@ -64,17 +70,19 @@
 
   /* KPIs ------------------------------------------------------------------------------ */
   function renderKpis() {
-    const count = (state) => orders.filter((o) => stateOf(o) === state).length;
-    const delivered = orders.filter((o) => o.fulfilment === 'delivered');
-    const live = cards.filter((c) => c.status === 'active').length;
-    const awaiting = orders.filter((o) => stateOf(o) === 'awaiting_payment');
+    const mine = scoped(orders);
+    const myCards = scoped(cards);
+    const count = (state) => mine.filter((o) => stateOf(o) === state).length;
+    const delivered = mine.filter((o) => o.fulfilment === 'delivered');
+    const live = myCards.filter((c) => c.status === 'active').length;
+    const awaiting = mine.filter((o) => stateOf(o) === 'awaiting_payment');
     const set = (key, value, meta) => { $(`[data-kpi="${key}"]`).textContent = value; $(`[data-kpi-meta="${key}"]`).textContent = meta; };
-    set('live', fmt.count(live), `${cards.filter((c) => c.status === 'on_hold').length} frozen · ${cards.filter((c) => c.status === 'not_activated').length} being prepared`);
+    set('live', fmt.count(live), `${myCards.filter((c) => c.status === 'on_hold').length} frozen · ${myCards.filter((c) => c.status === 'not_activated').length} being prepared`);
     set('loaded', `${fmt.count(delivered.reduce((sum, o) => sum + Number(o.amount), 0))} USD`, `${delivered.length} orders delivered`);
-    set('progress', fmt.count(count('in_progress')), `${orders.filter((o) => stateOf(o) === 'in_progress').reduce((s, o) => s + Number(o.amount), 0)} USD on its way`);
+    set('progress', fmt.count(count('in_progress')), `${mine.filter((o) => stateOf(o) === 'in_progress').reduce((s, o) => s + Number(o.amount), 0)} USD on its way`);
     set('awaiting', fmt.count(awaiting.length), `${fmt.money(awaiting.reduce((s, o) => s + Number(toSend(o)), 0))} USDT to collect`);
-    const review = orders.filter((o) => o.status === 'needs_review').length;
-    const held = orders.filter((o) => o.status === 'paid' && o.fulfilment === 'stalled').length;
+    const review = mine.filter((o) => o.status === 'needs_review').length;
+    const held = mine.filter((o) => o.status === 'paid' && o.fulfilment === 'stalled').length;
     set('attention', fmt.count(count('needs_attention')), count('needs_attention') ? `${review} in review · ${held} held up` : 'All clear');
     $('[data-kpi-card="attention"]').classList.toggle('kpi--alert', count('needs_attention') > 0);
   }
@@ -98,20 +106,20 @@
     columns: [
       { label: 'State', filter: { type: 'options', value: (o) => chipOf(o)[1] }, render: (o) => el('span', { className: 'co-state' }, [stateBadge(o), el('span', { className: 'cell-sub', text: kindLabel(o) })]) },
       { label: 'Cardholder', filter: { type: 'text', value: (o) => `${holderOf(o).name} ${holderOf(o).email}`, placeholder: 'Name or email' }, render: (o) => holderOf(o).name },
-      { label: 'Issuer', filter: { type: 'options', value: (o) => o.issuer }, render: (o) => issuerLabel(o.issuer) },
+      { label: 'Issuer', filter: { type: 'options', value: (o) => o.issuer }, render: (o) => issuerMark(o.issuer) },
       { label: 'Card / product', filter: { type: 'text', value: (o) => `${o.product} ${cardOf(o)?.last4 || ''}` }, render: (o) => el('span', {}, [el('span', { className: cardOf(o) ? 'u-mono' : 'u-muted', text: cardOf(o) ? `•••• ${cardOf(o).last4}` : 'Not opened yet' }), el('span', { className: 'cell-sub', text: o.product })]) },
       { label: 'Onto the card', num: true, filter: { type: 'number', value: (o) => Number(o.amount) }, render: (o) => el('span', { className: 'u-num', text: `${o.amount} ${o.amountCurrency}` }) },
       { label: 'Cost', num: true, filter: { type: 'number', value: (o) => Number(toSend(o)) }, render: (o) => el('span', { className: 'u-num', text: usdt(toSend(o)) }) },
       { label: 'Paid via', filter: { type: 'options', value: (o) => (o.paymentSource === 'partner_balance' ? 'From balance' : 'Order address') }, render: (o) => el('span', {}, [o.paymentSource === 'partner_balance' ? 'From balance' : 'Order address', el('span', { className: 'cell-sub', text: o.network })]) },
       { label: 'Ordered', num: true, filter: { type: 'date', value: (o) => o.created }, render: (o) => el('span', { className: 'u-muted', text: new Date(o.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), attrs: { title: fmt.dateTime(o.created) } }) },
       { label: 'Action', render: actionFor },
-    ],
+    ].filter((c) => !(locked && c.label === 'Issuer')),
   });
 
   function emptyState() {
     if (filters.state === 'needs_attention') return { icon: 'check-circle', title: 'Nothing needs your attention', text: 'Orders in review and held-up orders show up here.' };
     if (filters.state === 'awaiting_payment') return { icon: 'wallet', title: 'Nothing to pay', text: 'Orders paid at their own address wait here until the money arrives.' };
-    if (filters.state === 'all' && !filters.q && !filters.issuer && !filters.kind) return { icon: 'cards', title: 'No orders yet', text: "Order a card from a cardholder's profile, or top one up from its card." };
+    if (filters.state === 'all' && !filters.q && (locked || !filters.issuer) && !filters.kind) return { icon: 'cards', title: 'No orders yet', text: "Order a card from a cardholder's profile, or top one up from its card." };
     return { icon: 'search', title: 'No card orders match these filters', text: 'Try another tab or issuer, or clear the filters.', action: btn('Clear filters', { onClick: clearFilters }) };
   }
 
@@ -133,18 +141,18 @@
     });
     table.setEmpty(emptyState());
     table.setRows(base.filter((o) => filters.state === 'all' || stateOf(o) === filters.state));
-    $('[data-clear]').hidden = !(filters.q || filters.issuer || filters.kind);
+    $('[data-clear]').hidden = !(filters.q || (filters.issuer && !locked) || filters.kind);
   }
 
   function syncControls() {
     $('[data-filter="q"]').value = filters.q;
-    $('[data-filter="issuer"]').value = filters.issuer;
-    $('[data-filter="kind"]').value = filters.kind;
+    if ($('[data-filter="issuer"]')) $('[data-filter="issuer"]').value = filters.issuer;
+    if ($('[data-filter="kind"]')) $('[data-filter="kind"]').value = filters.kind;
     $('[data-filter="state"]').portalSelect?.(filters.state);
   }
 
   function clearFilters() {
-    Object.assign(filters, { q: '', issuer: '', kind: '' });
+    Object.assign(filters, { q: '', issuer: locked ? filters.issuer : '', kind: '' });
     syncControls();
     apply();
   }
@@ -154,7 +162,7 @@
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => { filters.q = event.target.value; apply(); }, 150);
   });
-  ['issuer', 'kind'].forEach((key) => $(`[data-filter="${key}"]`).addEventListener('change', (event) => { filters[key] = event.target.value; apply(); }));
+  ['issuer', 'kind'].forEach((key) => $(`[data-filter="${key}"]`)?.addEventListener('change', (event) => { filters[key] = event.target.value; apply(); }));
   $('[data-filter="state"]').addEventListener('segmented:change', (event) => { filters.state = event.detail.value; apply(); });
   $('[data-clear]').addEventListener('click', clearFilters);
   $('[data-refresh]').addEventListener('click', async (event) => {
@@ -166,7 +174,7 @@
     Portal.toast('Card orders refreshed');
   });
 
-  $('[data-export]').addEventListener('click', () => {
+  $('[data-export]')?.addEventListener('click', () => {
     const up = (v) => (v ? String(v).toUpperCase() : '');
     Portal.downloadCsv('card-orders.csv', [
       { label: 'public_id', value: (o) => o.id }, { label: 'request_id', value: (o) => o.requestId },
@@ -311,7 +319,7 @@
         ['Product', Portal.copyable(o.productId)],
         ins ? ['Payment address', Portal.copyable(ins.address)] : null,
         ins?.memo ? ['Memo', Portal.copyable(ins.memo)] : null,
-        ['Issuer', issuerLabel(o.issuer, `${o.issuer} · ${o.providerKey}`)],
+        ['Issuer', issuerLabel(o.issuer)],
       ])]),
     ];
   }
@@ -492,7 +500,7 @@
 
       const kind = radios('kind', 'What to order', [['issuance', 'New card', 'Open a new card with an opening balance'], ['deposit', 'Top up a card', 'Add money to a card the person already has']]);
       const holder = el('select', { className: 'select select--block', attrs: { id: 'no-holder', 'data-search': '' } });
-      const issuer = el('select', { className: 'select select--block', attrs: { id: 'no-issuer', disabled: true } }, issuers.map((i) => el('option', { text: `${i.name} · ${i.program}`, attrs: { value: i.name, 'data-img': i.logo } })));
+      const issuer = el('select', { className: 'select select--block', attrs: { id: 'no-issuer', disabled: true } }, issuers.map((i) => el('option', { text: i.name, attrs: { value: i.name, 'data-img': i.logo } })));
       const product = el('select', { className: 'select select--block', attrs: { id: 'no-product' } });
       const card = el('select', { className: 'select select--block', attrs: { id: 'no-card' } });
       const amount = el('input', { className: 'input u-num', attrs: { id: 'no-amount', inputmode: 'decimal', maxlength: '18', value: values.amount, placeholder: '100' } });
@@ -666,7 +674,7 @@
         el('p', { className: 't-meta', text: crypto ? `After you confirm you get a ${values.network} address for this order alone, and the exact amount to send. ${h.issuer} opens the card once the money arrives.` : `${usdt(q.payable)} is taken from your ${values.network} balance now. The platform then carries the order out by itself.` }),
         kv([
           ['Cardholder', `${h.name} · ${h.email}`],
-          ['Issuer', issuerLabel(h.issuer, `${h.issuer} · ${issuerOf(h.issuer).program}`)],
+          ['Issuer', issuerLabel(h.issuer)],
           values.kind === 'deposit' ? ['Card', `•••• ${cards.find((c) => c.id === values.cardId).last4} · ${p.name}`] : ['Card product', `${p.name} · ${fmt.humanize(p.type)}`],
           [values.kind === 'deposit' ? 'Added to the card' : 'Opening balance', `${values.amount} ${p.currency}`],
           values.nameOnCard ? ['Name on card', values.nameOnCard] : null,
@@ -716,10 +724,10 @@
     }
   }
 
-  $('[data-new-order]').addEventListener('click', () => newOrder());
+  $('[data-new-order]')?.addEventListener('click', () => newOrder());
 
   /* Search palette entries + deep links ----------------------------------------------------- */
-  Portal.searchIndex = orders.slice(0, 40).map((o) => ({ label: `${kindLabel(o)} · ${holderOf(o).name}`, hint: `${o.amount} ${o.amountCurrency} · ${o.issuer} · ${chipOf(o)[1]}`, run: () => openOrder(o) }));
+  Portal.searchIndex = scoped(orders).slice(0, 40).map((o) => ({ label: `${kindLabel(o)} · ${holderOf(o).name}`, hint: `${o.amount} ${o.amountCurrency} · ${o.issuer} · ${chipOf(o)[1]}`, run: () => openOrder(o) }));
   const deepOrder = orders.find((o) => o.id === params.get('order'));
   if (params.get('new') === '1') window.setTimeout(() => newOrder({ holderId: params.get('cardholder'), cardId: params.get('card') }), 400);
   else if (deepOrder) window.setTimeout(() => openOrder(deepOrder), 400);
