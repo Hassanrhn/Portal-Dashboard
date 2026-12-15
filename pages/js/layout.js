@@ -15,16 +15,21 @@
       { id: 'overview', label: 'Overview', icon: 'home', href: 'overview.html' },
       { group: 'payments', label: 'Payments', icon: 'payments', children: [
         { id: 'transactions', label: 'Transactions', href: 'transactions.html' },
+        { id: 'payment-links', label: 'Payment Links', href: 'payment-links.html' },
+        { id: 'checkout-design', label: 'Checkout', href: 'checkout-design.html' },
         { id: 'payouts', label: 'Payouts', href: 'payouts.html' },
         { id: 'refunds', label: 'Refunds', href: 'refunds.html' },
-        { id: 'payment-links', label: 'Payment links', href: 'payment-links.html' },
-        { id: 'checkout-design', label: 'Checkout', href: 'checkout-design.html' },
+        { id: 'sandbox', label: 'Payment Sandbox', href: 'sandbox.html' },
       ] },
-      { group: 'cards', label: 'Cards', icon: 'cards', children: [
+      { group: 'cards', label: 'Card program', icon: 'cards', children: [
+        { id: 'card-program-axys', label: 'Axys cards', href: 'card-program.html?issuer=Axys' },
+        { id: 'card-program-hypercard', label: 'Hypercard', href: 'card-program.html?issuer=Hypercard' },
+        { id: 'card-program-interlace', label: 'Interlace', href: 'card-program.html?issuer=Interlace' },
         { id: 'cardholders', label: 'Cardholders', href: 'cardholders.html' },
         { id: 'card-orders', label: 'Card orders', href: 'card-orders.html' },
         { id: 'issuers', label: 'Issuers', href: 'issuers.html' },
       ] },
+      { id: 'balance', label: 'Partner Balance', icon: 'payout', href: 'balance.html' },
       { id: 'reports', label: 'Reports', icon: 'reports', href: 'reports.html' },
     ],
     developers: [
@@ -41,7 +46,12 @@
   };
   Portal.nav = NAV;
 
-  const current = document.body.dataset.page;
+  // The Card program page serves all three issuers; its sidebar entry follows ?issuer= (Axys when missing or unknown).
+  const programIssuer = () => {
+    const name = (new URLSearchParams(window.location.search).get('issuer') || '').toLowerCase();
+    return ['axys', 'hypercard', 'interlace'].includes(name) ? name : 'axys';
+  };
+  const current = document.body.dataset.page === 'card-program' ? `card-program-${programIssuer()}` : document.body.dataset.page;
   const app = document.querySelector('[data-app]');
   const main = app?.querySelector('.main');
   if (!app || !main) return;
@@ -70,15 +80,13 @@
     ]),
     el('span', { className: 'logo-mark', text: 'D', attrs: { 'aria-hidden': 'true' } }),
   ]);
-  /* Partner shown under the wordmark. Set `logo` to an image path (e.g. 'assets/partner/niwan.svg') to replace the initial. */
-  const PARTNER = { name: 'Niwan', id: '126751', logo: null };
-  const partnerLogo = PARTNER.logo
-    ? el('img', { className: 'logo-sub__mark', attrs: { src: PARTNER.logo, alt: '', width: '16', height: '16' } })
-    : el('span', { className: 'logo-sub__mark', text: PARTNER.name.charAt(0), attrs: { 'aria-hidden': 'true' } });
-  const brandSub = el('p', { className: 'logo-sub' }, [partnerLogo, el('span', { className: 'logo-sub__text', text: `${PARTNER.name} · Partner ID #${PARTNER.id}` })]);
+  async function confirmLogout() {
+    const ok = await Portal.confirm({ title: 'Log out?', message: 'Are you sure you want to log out of the Partner Portal?', confirmLabel: 'Log out', cancelLabel: 'Stay signed in', tone: 'danger' });
+    if (ok) window.location.assign('login.html');
+  }
 
   const sidebar = el('aside', { className: 'sidebar', attrs: { 'aria-label': 'Main' } }, [
-    el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo, brandSub])]),
+    el('div', { className: 'sidebar__brand' }, [el('div', { className: 'sidebar__id' }, [logo])]),
     el('div', { className: 'sidebar__scroll' }, [
       el('nav', { className: 'nav', attrs: { 'aria-label': 'Primary' } }, NAV.primary.flatMap((item) => (item.group ? group(item) : [link(item)]))),
       el('p', { className: 'nav__section', text: 'Developers' }),
@@ -86,14 +94,10 @@
     ]),
     el('div', { className: 'sidebar__foot' }, [
       ...NAV.footer.map((item) => link(item)),
-      el('div', { className: 'meter' }, [
-        el('div', { className: 'meter__row' }, [el('b', { className: 't-label', text: 'API requests' }), el('span', { text: '18.6k of 20.0k' })]),
-        el('div', { className: 'progress', attrs: { role: 'progressbar', 'aria-label': 'API requests used this month', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '93' } }, [el('div', { className: 'progress__fill', attrs: { 'data-progress': '93' } })]),
-      ]),
       el('div', { className: 'user' }, [
         el('span', { className: 'user__avatar', text: 'P', attrs: { 'aria-hidden': 'true' } }),
         el('span', { className: 'user__name', text: 'pocket@pocket.com' }),
-        el('a', { className: 'btn btn--ghost btn--icon btn--sm', attrs: { href: 'login.html', 'aria-label': 'Sign out' } }, [iconEl('logout')]),
+        el('button', { className: 'btn btn--ghost btn--icon btn--sm', attrs: { type: 'button', 'aria-label': 'Log out', title: 'Log out' }, on: { click: confirmLogout } }, [iconEl('logout')]),
       ]),
     ]),
   ]);

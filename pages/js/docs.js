@@ -122,12 +122,16 @@ payment = requests.post(
 print(payment["status"])  # "PENDING"`],
     verify: ['Verify a webhook signature (Node)', `import crypto from 'node:crypto';
 
+// signature = X-Webhook-Signature (hex), timestamp = X-Webhook-Timestamp (milliseconds since epoch)
 export function isValidSignature(rawBody, timestamp, signature, secret) {
   const expected = crypto.createHmac('sha256', secret).update(\`\${timestamp}.\${rawBody}\`).digest('hex');
+  if (expected.length !== signature.length) return false;
   const ok = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  const fresh = Math.abs(Date.now() / 1000 - Number(timestamp)) < 300; // reject replays older than 5 minutes
+  const fresh = Math.abs(Date.now() - Number(timestamp)) < 300000; // reject replays older than 5 minutes
   return ok && fresh;
-}`],
+}
+// De-duplicate on X-Webhook-Id: it is the same on every retry of one delivery.`],
+    error: ['Error body', '{ "message": "…", "error": "Bad Request", "statusCode": 400 }'],
     /* Round 12: ForumPay guide samples (JSON shown as the API sends it). */
     quote: ['GET /payments/quote', 'GET /payments/quote?action=PAYIN&amount=25.00&currency=USD'],
     optionA: ['POST /payments (payment link)', JSON.stringify({ offeringId: 'FORUMPAY.PAYMENT_LINK.CRYPTOCURRENCY.PAYIN', requestId: 'ORDER-2001', referenceId: 'INV-2001', amount: '25.00', currency: 'USD', providerParams: { redirectUrl: 'https://shop.example/order/2001/done', cancelUrl: 'https://shop.example/order/2001/cancelled' } }, null, 2)],

@@ -1,6 +1,8 @@
 /*
- * Transactions: filterable ledger + payment detail drawer (timeline, failure reason, fees,
+ * Transactions: filterable ledger + payment detail drawer (timeline, next step, refunds, fees,
  * provider reference, webhooks, raw payload) with refund and cancel actions.
+ * Refund: POST /payments/{requestId}/refunds, only while PAID or PARTIALLY_REFUNDED, up to refundableAmount.
+ * Cancel: POST /payments/{requestId}/cancel (no body), only on a PENDING payment whose offering's related has CANCEL.
  * URL filters (?status=failed&q=ORD-10489) let other pages deep-link, e.g. from an Overview alert.
  */
 (function () {
@@ -9,6 +11,11 @@
   const Portal = window.Portal;
   const { el, btn, iconEl, fmt } = Portal;
   const payments = Portal.data.payments;
+  const { gatewayLabels, methodLabels, chainLabels, refundSummary } = Portal.data;
+  const refunds = Portal.data.refunds || [];
+  /* Status tabs group the eight PaymentStatus values. */
+  const GROUPS = { failed: ['failed', 'rejected', 'error'], refunded: ['refunded', 'partially_refunded'] };
+  const inGroup = (p, status) => status === 'all' || p.status === status || (GROUPS[status] || []).includes(p.status);
   const NOW = Date.UTC(2026, 10, 27, 12);
   const $ = (s, scope = document) => scope.querySelector(s);
 
@@ -24,12 +31,14 @@
     empty: { icon: 'search', title: 'No payments match these filters', text: 'Try a wider date range or clear the filters.', action: btn('Clear filters', { onClick: clearFilters }) },
     columns: [
       { label: 'Request ID', filter: { type: 'text', value: (p) => p.id }, render: (p) => Portal.copyable(p.id, { label: 'Copy request ID' }) },
-      { label: 'Reference', filter: { type: 'text', value: (p) => p.ref, placeholder: 'e.g. ORD-10489' }, render: (p) => el('span', { className: 'u-muted', text: p.ref }) },
+      { label: 'Order ref', filter: { type: 'text', value: (p) => p.ref, placeholder: 'e.g. ORD-10489' }, render: (p) => el('span', { className: 'u-muted', text: p.ref }) },
       { label: 'Customer', filter: { type: 'text', value: (p) => p.customer, placeholder: 'Name or email' }, render: (p) => el('span', { className: 'u-muted', text: p.customer }) },
-      { label: 'Route', filter: { type: 'options', value: (p) => p.route }, render: (p) => el('span', {}, [p.route, el('span', { className: 'cell-sub', text: p.method === 'FIAT_CARD' ? 'Card' : 'Crypto' })]) },
+      { label: 'Gateway', filter: { type: 'options', value: (p) => p.route }, render: (p) => el('span', { text: p.route }) },
+      { label: 'Method', render: (p) => el('span', { className: 'u-muted', text: methodLabels[p.method] }) },
       { label: 'Status', filter: { type: 'options', value: (p) => p.status }, render: (p) => Portal.badge(p.status) },
       { label: 'Amount', num: true, filter: { type: 'number', value: (p) => p.amount }, render: (p) => el('span', {}, [fmt.money(p.amount), el('span', { className: 'amount__currency', text: ` ${p.currency}` })]) },
       { label: 'Date', num: true, filter: { type: 'date', value: (p) => p.created }, render: (p) => el('span', { className: 'u-muted', text: fmt.dateTime(p.created) }) },
+      { label: 'Action', render: (p) => btn('View receipt', { variant: 'ghost', size: 'sm', attrs: { 'aria-label': `View receipt for ${p.ref}` }, onClick: () => openReceipt(p) }) },
     ],
   });
 
@@ -41,8 +50,8 @@
   function matches(p, { ignoreStatus = false } = {}) {
     const q = filters.q.trim().toLowerCase();
     return (!q || [p.id, p.ref, p.customer, p.providerRef].some((v) => v.toLowerCase().includes(q)))
-      && (ignoreStatus || filters.status === 'all' || p.status === filters.status)
-      && (!filters.route || p.route === filters.route)
+      && (ignoreStatus || inGroup(p, filters.status))
+      && (!filters.route || p.gatewayKey === filters.route)
       && (!filters.method || p.method === filters.method)
       && inRange(p);
   }
@@ -51,9 +60,9 @@
     const base = payments.filter((p) => matches(p, { ignoreStatus: true }));
     document.querySelectorAll('[data-count]').forEach((node) => {
       const status = node.dataset.count;
-      node.textContent = fmt.count(status === 'all' ? base.length : base.filter((p) => p.status === status).length);
+      node.textContent = fmt.count(base.filter((p) => inGroup(p, status)).length);
     });
-    table.setRows(base.filter((p) => filters.status === 'all' || p.status === filters.status));
+    table.setRows(base.filter((p) => inGroup(p, filters.status)));
     $('[data-clear]').hidden = !(filters.q || filters.status !== 'all' || filters.route || filters.method || filters.range !== '30');
   }
 
@@ -85,8 +94,10 @@
       { label: 'request_id', value: (p) => p.id }, { label: 'reference_id', value: (p) => p.ref },
       { label: 'status', value: (p) => p.status.toUpperCase() }, { label: 'amount', value: (p) => p.amount },
       { label: 'currency', value: (p) => p.currency }, { label: 'fee', value: (p) => p.fee },
-      { label: 'route', value: (p) => p.route }, { label: 'offering', value: (p) => p.offering },
-      { label: 'created_at', value: (p) => p.created },
+      { label: 'gateway_key', value: (p) => p.gatewayKey }, { label: 'offering_id', value: (p) => p.offering || '' },
+      { label: 'method', value: (p) => p.method }, { label: 'chain', value: (p) => p.chain || '' },
+      { label: 'forwarding', value: (p) => p.forwarding }, { label: 'created_at', value: (p) => p.created },
+      { label: 'completed_at', value: (p) => p.completedAt || '' },
     ], table.rows);
   });
 
@@ -104,19 +115,54 @@
   /* Payment detail drawer --------------------------------------------------------- */
   const kv = (pairs) => el('dl', { className: 'kv' }, pairs.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, [v])]));
 
+  /* GET /dashboard/payments/{requestId}: only the fields the API returns (fee, customer and provider reference are not). */
   function payload(p) {
     return {
-      requestId: p.id, referenceId: p.ref, offeringId: p.offering, status: p.status.toUpperCase(),
-      amount: p.amount, currency: p.currency, fee: p.fee, providerReference: p.providerRef,
-      customer: { email: p.customer }, createdAt: p.created, ...(p.failure ? { failureReason: p.failure } : {}),
+      requestId: p.id, referenceId: p.ref, offeringId: p.offering, gatewayKey: p.gatewayKey, method: p.method,
+      amount: p.amount, currency: p.currency, chain: p.chain, forwarding: p.forwarding, status: p.status.toUpperCase(),
+      checkoutReturnUrl: p.checkoutReturnUrl, createdAt: p.created, completedAt: p.completedAt,
+      ...(p.next.length ? { next: p.next } : {}),
     };
   }
 
-  /* When the status stopped changing (paid, failed or cancelled), from the timeline. */
-  function completedAt(p) {
-    if (p.status === 'pending') return null;
-    const last = p.events.find((e) => ['Payment received', 'Payment failed', 'Payment cancelled'].includes(e.title));
-    return last ? last.time : null;
+  const refundsOf = (p) => refunds.filter((r) => r.paymentId === p.id);
+  const REFUND_EVENT = { pending: ['Refund requested', 'warning'], refunded: ['Refunded', ''], failed: ['Refund failed', 'danger'], cancelled: ['Refund cancelled', ''], error: ['Refund error', 'danger'] };
+  /* The payment's own events plus its refunds, oldest first. */
+  function events(p) {
+    const extra = refundsOf(p).map((r) => ({ title: REFUND_EVENT[r.status][0], desc: `${fmt.money(r.amount)} ${r.currency} · ${r.id}${r.reason ? ` · ${r.reason}` : ''}`, time: r.completedAt || r.created, tone: REFUND_EVENT[r.status][1] }));
+    return [...p.events, ...extra].sort((a, b) => a.time.localeCompare(b.time));
+  }
+
+  /* next[0] of a PENDING payment: what the customer has to do now. */
+  function nextSection(p) {
+    const n = p.next[0];
+    if (!n) return null;
+    const rows = n.type === 'REDIRECT'
+      ? [['Type', 'REDIRECT'], ['Send the customer to', Portal.copyable(n.url, { label: 'Copy payment page URL' })]]
+      : [['Type', n.type], ['Address', Portal.copyable(n.address, { label: 'Copy address' })], ['Exact amount', `${n.amount} USDT (network fee included)`], ['Network', n.chainName]];
+    return el('section', { className: 'drawer__section' }, [
+      el('h3', { className: 'drawer__section-title', text: 'Next step for the customer' }),
+      kv(rows),
+      n.type === 'DISPLAY_ADDRESS' ? el('div', { className: 'note note--warning' }, [iconEl('alert'), el('span', { text: `Send only USDT on ${n.chainName} to this address. Any other token or network will be lost.` })]) : null,
+    ]);
+  }
+
+  function refundsSection(p) {
+    const list = refundsOf(p);
+    if (!list.length && !(p.related && p.related.REFUND)) return null;
+    const s = refundSummary(p);
+    return el('section', { className: 'drawer__section' }, [
+      el('div', { className: 'field__row' }, [el('h3', { className: 'drawer__section-title', text: 'Refunds' }), el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: `refunds.html?q=${encodeURIComponent(p.id)}` } }, ['Open refunds', iconEl('arrow-right')])]),
+      kv([
+        ['Refunded', `${fmt.money(s.refundedAmount)} ${p.currency}`],
+        ['Pending', `${fmt.money(s.refundPendingAmount)} ${p.currency}`],
+        ['Still refundable', `${fmt.money(s.refundableAmount)} ${p.currency}`],
+      ]),
+      list.length ? el('ul', { className: 'rows' }, list.map((r) => el('li', { className: 'rows__item' }, [
+        el('span', { className: 'u-mono', text: r.id }),
+        el('span', { className: 'rows__meta' }, [el('span', { className: 'u-muted', text: `${fmt.money(r.amount)} ${r.currency}` }), Portal.badge(r.status)]),
+      ]))) : null,
+    ]);
   }
 
   /* Round 12: payments made through a payment link show the link and the checkout the customer opened. */
@@ -124,24 +170,22 @@
     const hit = Portal.data.paymentLinkFor ? Portal.data.paymentLinkFor(p.id) : null;
     if (!hit) return null;
     const { link, payment } = hit;
-    const u = Portal.data.paymentLinkUsage(link);
-    const ways = Portal.data.paymentLinkWays;
     return el('section', { className: 'drawer__section' }, [
       el('div', { className: 'field__row' }, [el('h3', { className: 'drawer__section-title', text: 'Payment link & customer' }), Portal.badge(payment.status === 'created' ? 'open' : payment.status, payment.status === 'created' ? 'Checkout created' : undefined)]),
       kv([
-        ['Customer name', payment.name || el('span', { className: 'u-muted', text: 'Not given' })],
-        ['Customer email', el('a', { className: 'inline-link', text: payment.customer, attrs: { href: `mailto:${payment.customer}` } })],
-        ['Checkout opened', fmt.dateTime(payment.opened)],
+        ['Customer name', payment.customer.name || el('span', { className: 'u-muted', text: 'Not given' })],
+        ['Customer email', el('a', { className: 'inline-link', text: payment.customer.email, attrs: { href: `mailto:${payment.customer.email}` } })],
+        ['Checkout opened', fmt.dateTime(payment.createdAt)],
         ['Checkout amount', `${fmt.money(payment.amount)} ${payment.currency}`],
-        ['Try', `#${payment.try}`],
+        ['Attempt', `#${payment.attempt}`],
       ]),
       el('hr', { className: 'drawer__rule' }),
       kv([
-        ['Payment link', el('span', { className: 'chips' }, [el('b', { text: link.title }), Portal.badge(link.status === 'active' ? 'active' : 'disabled', link.status === 'active' ? 'Active' : 'Switched off')])],
-        ['Link created', fmt.dateTime(link.created)],
-        ['Amount on the link', link.amountMode === 'fixed' ? `${fmt.money(link.amount)} ${link.currency} (fixed)` : `Customer types it (${link.currency})`],
-        ['Way of paying', ways[link.way].label],
-        ['Link usage', `${u.paid} paid of ${u.opened} opened · ${fmt.money(u.received)} ${link.currency} received`],
+        ['Payment link', el('span', { className: 'chips' }, [el('b', { text: link.title }), Portal.badge(link.status, link.status === 'active' ? 'Active' : 'Disabled')])],
+        ['Link created', fmt.dateTime(link.createdAt)],
+        ['Amount on the link', Portal.data.paymentLinkAmount(link)],
+        ['Way of paying', link.method.label],
+        ['Link usage', `${link.stats.paid} paid of ${link.stats.opened} opened · ${fmt.money(link.stats.paidTotal)} ${link.currency} received`],
         ['Link', Portal.copyable(link.url, { label: 'Copy link' })],
       ]),
       el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: 'payment-links.html' } }, ['Open payment links', iconEl('arrow-right')]),
@@ -155,10 +199,11 @@
         el('span', { className: 'amount-hero__currency', text: p.currency }),
         Portal.badge(p.status),
       ]),
-      p.failure ? el('div', { className: 'note note--danger' }, [iconEl('x-circle'), el('span', {}, [el('b', { text: 'Why it failed: ' }), p.failure])]) : null,
+      p.status === 'error' ? el('div', { className: 'note note--danger' }, [iconEl('x-circle'), el('span', { text: 'The provider sent an answer we could not act on. This payment needs a person: ask support with the request ID.' })]) : null,
+      nextSection(p),
       el('section', { className: 'drawer__section' }, [
         el('h3', { className: 'drawer__section-title', text: 'Timeline' }),
-        el('ol', { className: 'timeline' }, p.events.map((e) => el('li', { className: `timeline__item${e.tone ? ` timeline__item--${e.tone}` : ''}` }, [
+        el('ol', { className: 'timeline' }, events(p).map((e) => el('li', { className: `timeline__item${e.tone ? ` timeline__item--${e.tone}` : ''}` }, [
           el('span', { className: 'timeline__dot', attrs: { 'aria-hidden': 'true' } }),
           el('span', {}, [el('p', { className: 'timeline__title', text: e.title }), el('p', { className: 'timeline__desc', text: e.desc })]),
           el('time', { className: 'timeline__time', text: fmt.dateTime(e.time), attrs: { datetime: e.time } }),
@@ -169,15 +214,18 @@
         kv([
           ['Request ID', Portal.copyable(p.id)],
           ['Reference', Portal.copyable(p.ref, { mono: false })],
-          ['Offering', el('span', { className: 'chip chip--mono', text: p.offering })],
-          ['Route', p.route],
-          ['Method', p.method === 'FIAT_CARD' ? 'Card (FIAT_CARD)' : 'Crypto (CRYPTO)'],
+          ['Offering', p.offering ? el('span', { className: 'chip chip--mono', text: p.offering }) : el('span', { className: 'u-muted', text: 'Not published for the blockchain rail' })],
+          ['Route', `${p.route} (${p.gatewayKey})`],
+          ['Method', `${methodLabels[p.method]} (${p.method})`],
+          ['Chain', p.chain ? `${chainLabels[p.chain] || p.chain} (${p.chain})` : el('span', { className: 'u-muted', text: 'None' })],
+          ['Forwarding', p.forwarding === 'BLOCKCHAIN_RAIL' ? 'Paid out to your address on the blockchain rail (BLOCKCHAIN_RAIL)' : 'Stays at the provider (PROVIDER)'],
           ['Provider reference', Portal.copyable(p.providerRef)],
-          ['Customer', p.customer],
+          ['Customer email', p.customer],
           ['Created', fmt.dateTime(p.created)],
-          ...(completedAt(p) ? [[p.status === 'paid' || p.status === 'refunded' ? 'Completed' : 'Closed', fmt.dateTime(completedAt(p))]] : []),
+          ['Completed', p.completedAt ? fmt.dateTime(p.completedAt) : el('span', { className: 'u-muted', text: 'Not final yet' })],
         ]),
       ]),
+      refundsSection(p),
       linkSection(p),
       el('section', { className: 'drawer__section' }, [
         el('h3', { className: 'drawer__section-title', text: 'Amounts' }),
@@ -189,6 +237,7 @@
       ]),
       el('section', { className: 'drawer__section' }, [
         el('div', { className: 'field__row' }, [el('h3', { className: 'drawer__section-title', text: 'Webhooks sent' }), el('a', { className: 'btn btn--ghost btn--sm', attrs: { href: 'webhooks.html' } }, ['Open webhooks', iconEl('arrow-right')])]),
+        p.webhooks.length ? null : el('p', { className: 't-meta', text: 'None yet: a webhook is sent when the status changes.' }),
         el('ul', { className: 'rows' }, p.webhooks.map((w) => el('li', { className: 'rows__item' }, [
           el('span', { className: 'u-mono', text: w.event }),
           el('span', { className: 'rows__meta' }, [el('span', { className: 'u-muted', text: `HTTP ${w.code} · ${fmt.time(w.time)}` }), Portal.badge(w.status)]),
@@ -196,16 +245,16 @@
       ]),
       el('section', { className: 'drawer__section' }, [
         el('h3', { className: 'drawer__section-title', text: 'Raw response' }),
-        Portal.codePanel('GET /payments/' + p.id, payload(p)),
+        Portal.codePanel('GET /dashboard/payments/' + p.id, payload(p)),
       ]),
     ];
   }
 
   function actionsFor(p, drawer) {
     const actions = [];
-    if (p.status === 'paid') actions.push(btn('Refund', { iconName: 'refund', onClick: () => refundForm(p, drawer) }));
-    if (p.status === 'pending') actions.push(btn('Cancel payment', { variant: 'danger', onClick: () => cancelPayment(p, drawer) }));
-    if (p.status === 'failed') actions.push(el('a', { className: 'btn', attrs: { href: `support.html?request=${encodeURIComponent(p.id)}` } }, [iconEl('support'), 'Ask support']));
+    if (Number(refundSummary(p).refundableAmount) > 0) actions.push(btn('Refund', { iconName: 'refund', onClick: () => refundForm(p, drawer) }));
+    if (p.status === 'pending' && p.related.CANCEL) actions.push(btn('Cancel payment', { variant: 'danger', onClick: () => cancelPayment(p, drawer) }));
+    if (GROUPS.failed.includes(p.status)) actions.push(el('a', { className: 'btn', attrs: { href: `support.html?request=${encodeURIComponent(p.id)}` } }, [iconEl('support'), 'Ask support']));
     return [btn('Close', { attrs: { 'data-dialog-close': '' } }), ...actions];
   }
 
@@ -215,15 +264,51 @@
     drawer.setFooter(actionsFor(p, drawer));
   }
 
+  /* Receipt: what the customer was charged, as in the real portal's "View Receipt". Download gives a plain-text copy. */
+  function receiptRows(p) {
+    return [
+      ['Request ID', p.id], ['Order ref', p.ref], ['Status', Portal.badge(p.status)],
+      ['Amount', `${fmt.money(p.amount)} ${p.currency}`], ['Gateway', p.route], ['Method', methodLabels[p.method]],
+      ...(p.chain ? [['Network', chainLabels[p.chain] || p.chain]] : []),
+      ['Customer', p.customer || '—'], ['Created', fmt.dateTime(p.created)],
+      ...(p.completedAt ? [['Completed', fmt.dateTime(p.completedAt)]] : []),
+    ];
+  }
+
+  function openReceipt(p) {
+    const drawer = Portal.drawer.open({ title: 'Receipt', subtitle: `${p.ref} · ${fmt.dateTime(p.created)}` });
+    drawer.setBody([
+      el('div', { className: 'amount-hero' }, [
+        el('span', { className: 'amount-hero__value', text: fmt.money(p.amount) }),
+        el('span', { className: 'amount-hero__currency', text: p.currency }),
+      ]),
+      el('section', { className: 'drawer__section' }, [el('h3', { className: 'drawer__section-title', text: 'Receipt' }), kv(receiptRows(p))]),
+    ]);
+    const download = () => {
+      const text = receiptRows(p).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : p.status.toUpperCase()}`).join('\n');
+      const url = URL.createObjectURL(new Blob([`Payment receipt\n\n${text}\n`], { type: 'text/plain' }));
+      const a = el('a', { attrs: { href: url, download: `receipt-${p.id}.txt` } });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+    drawer.setFooter([
+      btn('Close', { attrs: { 'data-dialog-close': '' } }),
+      btn('Open payment', { onClick: () => { drawer.close(); openPayment(p); } }),
+      btn('Download', { variant: 'primary', iconName: 'download', onClick: download }),
+    ]);
+  }
+
   async function cancelPayment(p, drawer) {
     const ok = await Portal.confirm({
       title: 'Cancel this payment?', tone: 'danger', confirmLabel: 'Cancel payment', cancelLabel: 'Keep payment',
-      message: 'The customer will no longer be able to pay. This cannot be undone.',
-      details: [['Request ID', p.id], ['Amount', `${fmt.money(p.amount)} ${p.currency}`]],
+      message: 'The deposit address stops accepting money. If money has already arrived the cancel is refused (409). This cannot be undone.',
+      details: [['Request ID', p.id], ['Amount', `${fmt.money(p.amount)} ${p.currency}`], ['Call', `POST /payments/${p.id}/cancel`]],
     });
     if (!ok) return;
     p.status = 'cancelled';
-    p.events.push({ title: 'Payment cancelled', desc: 'Cancelled from Portal by pocket@pocket.com', time: new Date(NOW).toISOString(), tone: '' });
+    p.completedAt = new Date(NOW).toISOString();
+    p.next = [];
+    p.events.push({ title: 'Payment cancelled', desc: 'Cancelled from Portal by pocket@pocket.com (POST /payments/{requestId}/cancel)', time: p.completedAt, tone: '' });
     drawer.setBody(detailBody(p));
     drawer.setFooter(actionsFor(p, drawer));
     apply();
@@ -231,46 +316,48 @@
   }
 
   function refundForm(p, drawer) {
-    const amount = el('input', { className: 'input u-num', attrs: { id: 'rf-amount', inputmode: 'decimal', value: p.amount, placeholder: p.amount, maxlength: '12', disabled: true } });
-    const reason = el('select', { className: 'select select--block', attrs: { id: 'rf-reason' } }, ['Requested by customer', 'Duplicate payment', 'Fraudulent', 'Other'].map((r) => el('option', { text: r })));
-    const type = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Refund type' } }, [['full', 'Full refund', `${fmt.money(p.amount)} ${p.currency}`], ['partial', 'Partial refund', 'Choose an amount']].map(([v, t, d]) => el('label', { className: 'radio-card' }, [
+    const s = refundSummary(p);
+    const max = s.refundableAmount;
+    const requestId = Portal.data.newRefundRequestId();
+    const amount = el('input', { className: 'input u-num', attrs: { id: 'rf-amount', inputmode: 'decimal', value: max, placeholder: max, maxlength: '12', disabled: true } });
+    const reason = el('input', { className: 'input', attrs: { id: 'rf-reason', maxlength: '200', autocomplete: 'off', placeholder: 'Customer returned the item' } });
+    const credit = el('input', { className: 'input', attrs: { id: 'rf-credit', maxlength: '64', autocomplete: 'off', placeholder: 'CN-2026-0031' } });
+    const type = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Refund type' } }, [['full', 'Everything refundable', `${fmt.money(max)} ${p.currency}`], ['partial', 'Part of it', 'Choose an amount']].map(([v, t, d]) => el('label', { className: 'radio-card' }, [
       el('input', { attrs: { type: 'radio', name: 'refund-type', value: v, checked: v === 'full' } }),
       el('span', { className: 'radio-card__body' }, [el('span', { className: 'radio-card__title', text: t }), el('span', { className: 'radio-card__desc', text: d })]),
       el('span', { className: 'radio-card__dot', attrs: { 'aria-hidden': 'true' } }),
     ])));
     type.addEventListener('change', (event) => {
       amount.disabled = event.target.value === 'full';
-      if (amount.disabled) amount.value = p.amount; else { amount.value = ''; amount.focus(); }
+      if (amount.disabled) amount.value = max; else { amount.value = ''; amount.focus(); }
     });
+    const back = () => { drawer.setTitle(`Payment ${p.ref}`); drawer.setBody(detailBody(p)); drawer.setFooter(actionsFor(p, drawer)); };
     drawer.setTitle(`Refund ${p.ref}`);
     drawer.setBody([
-      el('p', { className: 't-meta', text: `Refunds go back to the original ${p.method === 'FIAT_CARD' ? 'card' : 'wallet'} through ${p.route}. The processing fee of ${fmt.money(p.fee)} ${p.currency} is not returned.` }),
+      el('p', { className: 't-meta', text: `Refunds go back to the original ${p.method === 'FIAT_CARD' ? 'card' : 'wallet'} through ${p.route}. Already refunded ${fmt.money(s.refundedAmount)}, pending ${fmt.money(s.refundPendingAmount)}: up to ${fmt.money(max)} ${p.currency} can still be refunded.` }),
       type,
       el('div', { className: 'form-grid form-grid--2' }, [
         el('div', { className: 'field' }, [el('label', { className: 'field__label', text: `Amount (${p.currency})`, attrs: { for: 'rf-amount' } }), amount]),
-        el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Reason', attrs: { for: 'rf-reason' } }), reason]),
+        el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Credit note / reference (optional)', attrs: { for: 'rf-credit' } }), credit]),
+        el('div', { className: 'field span-2' }, [el('label', { className: 'field__label', text: 'Reason (optional)', attrs: { for: 'rf-reason' } }), reason, el('p', { className: 'field__help', text: `Free text, passed to ${p.route} as refundReason.` })]),
       ]),
     ]);
     drawer.setFooter([
-      btn('Back', { onClick: () => { drawer.setTitle(`Payment ${p.ref}`); drawer.setBody(detailBody(p)); drawer.setFooter(actionsFor(p, drawer)); } }),
+      btn('Back', { onClick: back }),
       btn('Review refund', { variant: 'primary', onClick: async () => {
         const value = amount.value.trim();
-        const valid = /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= Number(p.amount);
-        if (!Portal.fieldError(amount, valid ? '' : `Enter an amount between 0.01 and ${p.amount}.`)) { amount.focus(); return; }
+        const valid = /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0 && Number(value) <= Number(max);
+        if (!Portal.fieldError(amount, valid ? '' : `Enter an amount between 0.01 and ${max}, the amount still refundable.`)) { amount.focus(); return; }
         const ok = await Portal.confirm({
           title: `Refund ${fmt.money(value)} ${p.currency}?`, confirmLabel: 'Send refund',
-          message: 'The customer usually sees the money in 5–10 business days. You cannot cancel a refund once sent.',
-          details: [['Payment', p.id], ['Refund', `${fmt.money(value)} ${p.currency}`], ['Fee kept', `${fmt.money(p.fee)} ${p.currency}`], ['Reason', reason.value]],
+          message: 'The refund starts as Pending. The payment changes to Refunded or Partially refunded only once the refund completes.',
+          details: [['Payment', p.id], ['Refund request ID', requestId], ['Refund', `${fmt.money(value)} ${p.currency}`], ['Credit note', credit.value.trim() || 'None'], ['Reason', reason.value.trim() || 'Not given']],
         });
         if (!ok) return;
-        const full = Number(value) === Number(p.amount);
-        p.status = full ? 'refunded' : 'partially_refunded';
-        p.events.push({ title: full ? 'Refunded' : 'Partially refunded', desc: `${fmt.money(value)} ${p.currency} · ${reason.value}`, time: new Date(NOW).toISOString(), tone: '' });
-        drawer.setTitle(`Payment ${p.ref}`);
-        drawer.setBody(detailBody(p));
-        drawer.setFooter(actionsFor(p, drawer));
+        Portal.data.addRefund(p, { requestId, referenceId: credit.value.trim(), amount: Number(value).toFixed(2), reason: reason.value.trim(), requestedBy: 'pocket@pocket.com' });
+        back();
         apply();
-        Portal.toast('Refund sent');
+        Portal.toast('Refund sent. It is pending.');
       } }),
     ]);
   }

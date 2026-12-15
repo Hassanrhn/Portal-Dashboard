@@ -3,10 +3,12 @@
  *   v2: one "Look and feel" card with five numbered steps, a browser-framed preview and a
  *   collapsed developer section.
  *   - On-ramp card: feature flags set by the platform team + on-ramp sessions table.
- *   - Form: theme, corners, brand (display name, accent, logo), card payment page, links.
+ *   - Form: theme, corners, brand (display name, accent, logo), card payment page (crossmintPage), links.
  *   - Live preview repaints on every change; the save bar (Reset / Save design) appears when dirty.
  *   - "Open a checkout from your server": POST /widget/sessions sample.
- * Save = PUT /checkout/design. New checkouts use it; open checkouts keep their look.
+ * Save = PUT /dashboard/widget/branding (send only what changed; null resets). New checkouts use it; open
+ * checkouts keep their look. Flags and limits: GET /dashboard/widget/features. Sessions: GET /dashboard/widget/onramp-sessions
+ * (status CREATED, PENDING, PAID, FAILED, REJECTED, CANCELLED, ERROR, EXPIRED, REFUNDED, PARTIALLY_REFUNDED).
  */
 (function () {
   'use strict';
@@ -28,7 +30,10 @@
   Portal.lazy.register('onramp', {
     fetch: () => Portal.request(C.onrampSessions),
     render: (rows) => {
-      $('[data-onramp-flags]').replaceChildren(flag('Buy crypto by card', C.features.onrampByCard), flag('Buy first, then pay', C.features.buyFirstThenPay));
+      const f = C.features;
+      $('[data-onramp-flags]').replaceChildren(flag('Buy crypto by card', f.onramp), flag('Buy first, then pay', f.buyThenPay), flag('Always buy first', f.skipQuestion), flag('Pay by card to you', f.payByCard));
+      const limit = (v, none) => (v === null ? none : `${fmt.money(v)} USD`);
+      $('[data-onramp-limits]').textContent = `Such an order stays open ${f.orderWindowHours} hours, and a card purchase is waited for up to ${f.purchaseWaitHours} hours. Limits: ${limit(f.limits.min, 'no minimum')}, ${limit(f.limits.max, 'no maximum')}. Your checkout page also receives stage messages (OFFER, CHOOSE, BUY_FORM, BUY_WAIT, FUNDED, SENDING, PAID, CARD_FORM, CARD_WAIT): hints for help text only, never proof of payment.`;
       const table = Portal.dataTable($('[data-onramp-table]'), {
         pageSize: 8,
         rowLabel: (r) => `on-ramp session ${r.reference}`,
@@ -38,7 +43,7 @@
           { label: 'Reference', filter: { type: 'text', value: (r) => r.reference }, render: (r) => Portal.copyable(r.reference, { label: 'Copy reference' }) },
           { label: 'Amount', num: true, filter: { type: 'number', value: (r) => (r.amount ? Number(r.amount) : '') }, render: (r) => (r.amount ? el('span', { className: 'u-num', text: `${fmt.money(r.amount)} ${r.currency}` }) : el('span', { className: 'u-muted', text: '—' })) },
           { label: 'Wallet', render: (r) => (r.wallet ? el('span', { className: 'u-mono', text: r.wallet }) : el('span', { className: 'u-muted', text: '—' })) },
-          { label: 'Status', filter: { type: 'options', value: (r) => r.status, label: (s) => s.charAt(0).toUpperCase() + s.slice(1) }, render: (r) => Portal.badge(r.status) },
+          { label: 'Status', filter: { type: 'options', value: (r) => r.status, label: fmt.humanize }, render: (r) => Portal.badge(r.status) },
         ],
       });
       table.setRows(rows);
@@ -59,11 +64,10 @@
     ]);
   }
 
-  function radioCard(name, value, title, desc, checked, demo) {
+  function radioCard(name, value, title, desc, checked) {
     return el('label', { className: 'radio-card' }, [
       el('input', { attrs: { type: 'radio', name, value, checked } }),
       el('span', { className: 'radio-card__body' }, [
-        demo || null,
         el('span', { className: 'radio-card__title', text: title }),
         el('span', { className: 'radio-card__desc', text: desc }),
       ]),
@@ -76,9 +80,10 @@
   $('[data-corners]').replaceChildren(...C.CORNERS.map((c) => el('label', { className: 'cd-corner' }, [
     el('input', { attrs: { type: 'radio', name: 'corners', value: c.id, checked: c.id === C.design.corners } }),
     el('span', { className: 'cd-corner__text' }, [el('b', { text: c.label }), el('span', { className: 't-meta', text: c.desc })]),
-    el('span', { className: `cd-corner__demo cd-corner__demo--${c.id}`, attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'cd-corner__field' }), el('span', { className: 'cd-corner__btn', text: 'Pay' })]),
+    el('span', { className: `cd-corner__demo cd-corner__demo--${c.id.toLowerCase()}`, attrs: { 'aria-hidden': 'true' } }, [el('span', { className: 'cd-corner__field' }), el('span', { className: 'cd-corner__btn', text: 'Pay' })]),
   ])));
-  $('[data-card-pages]').replaceChildren(...C.CARD_PAGES.map((p) => radioCard('cardPage', p.id, p.label, p.desc, p.id === C.design.cardPage)));
+  $('[data-card-pages]').replaceChildren(...C.CARD_PAGES.map((p) => radioCard('crossmintPage', p.id, p.label, p.desc, p.id === (C.design.crossmintPage || ''))));
+  $('[data-card-page-note]').hidden = C.crossmintPageConfigured !== false;
 
   const accent = $('#cd-accent');
   const picker = $('#cd-accent-picker');
@@ -113,10 +118,10 @@
   function values() {
     const data = new FormData(form);
     return {
-      theme: data.get('theme'), corners: data.get('corners'), cardPage: data.get('cardPage'),
+      theme: data.get('theme'), corners: data.get('corners'), crossmintPage: data.get('crossmintPage') || null,
       displayName: String(data.get('displayName') || '').trim(),
       accent: String(data.get('accent') || '').trim(),
-      logoMode: data.get('logoMode'), logoUrl: String(data.get('logoUrl') || '').trim(),
+      logoKind: data.get('logoKind') || null, logoUrl: String(data.get('logoValue') || '').trim(),
       supportUrl: String(data.get('supportUrl') || '').trim(), termsUrl: String(data.get('termsUrl') || '').trim(),
     };
   }
@@ -146,7 +151,7 @@
     preview.style.setProperty('--ckp-radius', `${corners.radius}px`);
     const name = v.displayName || 'Payment';
     // A linked logo is fetched by the buyer's checkout, not by Portal (CSP), so the sketch shows the initial.
-    const logoSrc = v.logoMode === 'upload' ? logoData : '';
+    const logoSrc = v.logoKind === 'DATA' ? logoData : '';
     const mark = logoSrc ? el('img', { className: 'ckp__logo', attrs: { src: logoSrc, alt: '' } }) : el('span', { className: 'ckp__mark', text: name.charAt(0).toUpperCase() });
     preview.setAttribute('aria-label', `Checkout preview: ${theme.label} theme, ${corners.label.toLowerCase()} corners, accent ${hex}, named ${name}`);
     preview.replaceChildren(
@@ -154,24 +159,24 @@
       el('p', { className: 'ckp__label', text: 'Amount due' }),
       el('p', { className: 'ckp__amount' }, [el('span', { className: 'ckp__int', text: '25' }), el('span', { className: 'ckp__dec', text: '.00' }), el('span', { className: 'ckp__cur', text: 'USD' })]),
       el('div', { className: 'ckp__methods' }, [
-        method('Pay with USDT', 'Tron Nile · about 3 minutes', 'Recommended'),
-        method('Bank card', 'Visa, Mastercard'),
-        method('Local bank transfer', 'Instant'),
+        method('Pay with crypto', 'Choose your coin on the secure payment page', 'Recommended'),
+        method('Card, then USDC', 'Buy USDC by card, then pay'),
+        method('Pay by card', 'Card payment on the secure payment page'),
       ]),
       el('div', { className: 'ckp__foot' }, [el('span', {}, [iconEl('lock'), 'Secure payment']), el('span', { className: 'ckp__pay', text: 'Pay' })]),
       el('p', { className: 'ckp__links', text: 'Support · Terms' }),
     );
     document.querySelectorAll('.cd-swatch').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hex === hex)));
     if (HEX.test(v.accent)) picker.value = v.accent.toLowerCase();
-    $('[data-logo-upload]').hidden = v.logoMode !== 'upload';
-    logoUrl.hidden = v.logoMode !== 'url';
+    $('[data-logo-upload]').hidden = v.logoKind !== 'DATA';
+    logoUrl.hidden = v.logoKind !== 'LINK';
     const unsaved = dirty && dirty.isDirty();
     const state = $('[data-preview-state]');
     state.textContent = unsaved ? 'Not saved yet' : 'Saved design';
     state.className = `badge ${unsaved ? 'badge--warning' : 'badge--plain'}`;
     const swatch = el('span', { className: 'cd-applied__dot', attrs: { 'aria-hidden': 'true' } });
     swatch.style.setProperty('--swatch', hex);
-    const page = C.CARD_PAGES.find((x) => x.id === v.cardPage);
+    const page = C.CARD_PAGES.find((x) => x.id === (v.crossmintPage || ''));
     $('[data-applied]').replaceChildren(...[theme.label, `${corners.label} corners`, [swatch, hex], page ? page.label : null].filter(Boolean)
       .map((t) => el('span', { className: 'chip' }, Array.isArray(t) ? t : [t])));
   }
@@ -189,8 +194,8 @@
       Portal.fieldError(accent, !v.accent || HEX.test(v.accent) ? '' : 'Use a colour like #2f6bff.'),
       httpsOrEmpty($('#cd-support'), 'The support link'),
       httpsOrEmpty($('#cd-terms'), 'The terms link'),
-      v.logoMode === 'url' ? httpsOrEmpty(logoUrl, 'The logo link') && Portal.fieldError(logoUrl, v.logoUrl ? '' : 'Paste an https link to your logo.') : true,
-      v.logoMode === 'upload' ? Portal.fieldError(logoMode, logoData ? '' : 'Choose an image to upload, or pick No logo.') : Portal.fieldError(logoMode, ''),
+      v.logoKind === 'LINK' ? httpsOrEmpty(logoUrl, 'The logo link') && Portal.fieldError(logoUrl, v.logoUrl ? '' : 'Paste an https link to your logo.') : true,
+      v.logoKind === 'DATA' ? Portal.fieldError(logoMode, logoData ? '' : 'Choose an image to upload, or pick No logo.') : Portal.fieldError(logoMode, ''),
     ];
     const firstBad = form.querySelector('[aria-invalid="true"]');
     if (firstBad) firstBad.focus();

@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Cardholders</h1>
-          <p class="page__sub">People in your card program across Axys, Hypercard and Interlace. Select a row to see KYC, cards and actions.</p>
+          <p class="page__sub">People in your card program across Axys, Hypercard and Interlace. Select a row to see the enrolment, cards and next steps.</p>
         </div>
         <div class="page__actions">
           <a class="btn btn--lg" href="card-orders.html"><i data-icon="truck"></i>Card orders</a>
@@ -45,12 +45,12 @@
             <div data-lazy-content><p class="kpi__value t-figure" data-kpi="total">0</p><p class="kpi__meta" data-kpi-meta="total"></p></div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">Verified</p>
+            <p class="kpi__label">Approved</p>
             <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content><p class="kpi__value t-figure" data-kpi="verified">0</p><p class="kpi__meta" data-kpi-meta="verified"></p></div>
           </div>
           <div class="kpi">
-            <p class="kpi__label">KYC pending</p>
+            <p class="kpi__label">In review</p>
             <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
             <div data-lazy-content><p class="kpi__value t-figure" data-kpi="pending">0</p><p class="kpi__meta" data-kpi-meta="pending"></p></div>
           </div>
@@ -64,14 +64,15 @@
         <section class="card table-card" data-lazy="cardholders" aria-busy="true" aria-label="Cardholders">
           <div class="toolbar">
             <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Ava Haddad or ch_9765…" aria-label="Search cardholders" maxlength="80" data-filter="q"></div>
-            <div class="segmented segmented--sm" role="radiogroup" aria-label="KYC status" data-segmented data-filter="kyc">
+            <div class="segmented segmented--sm" role="radiogroup" aria-label="Enrolment status" data-segmented data-filter="enrolment">
               <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="verified">Verified <span class="segmented__count" data-count="verified"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="pending">Pending <span class="segmented__count" data-count="pending"></span></button>
-              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="rejected">Rejected <span class="segmented__count" data-count="rejected"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="approved">Approved <span class="segmented__count" data-count="approved"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="review">In review <span class="segmented__count" data-count="review"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="declined">Declined <span class="segmented__count" data-count="declined"></span></button>
+              <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="suspended">Suspended <span class="segmented__count" data-count="suspended"></span></button>
             </div>
             <select class="select select--sm" aria-label="Issuer" data-filter="issuer">
-              <option value="">All issuers</option><option>Axys</option><option>Hypercard</option><option>Interlace</option>
+              <option value="">All issuers</option><option data-img="assets/issuers/axys.png">Axys</option><option data-img="assets/issuers/hypercard.png">Hypercard</option><option data-img="assets/issuers/interlace.png">Interlace</option>
             </select>
             <span class="toolbar__spacer"></span>
             <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>

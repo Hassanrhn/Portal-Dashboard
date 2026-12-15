@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-env="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Card program · Portal</title>
+  <link rel="stylesheet" href="../design-system/css/portal.css">
+  <link rel="stylesheet" href="css/card-orders.css">
+  <link rel="stylesheet" href="css/issuers.css">
+  <link rel="stylesheet" href="css/card-program.css">
+  <script src="../design-system/js/theme.js"></script>
+  <script src="../design-system/js/icons.js" defer></script>
+  <script src="../design-system/js/dom.js" defer></script>
+  <script src="js/layout.js" defer></script>
+  <script src="js/notifications.js" defer></script>
+  <script src="../design-system/js/components.js" defer></script>
+  <script src="../design-system/js/patterns.js" defer></script>
+  <script src="../design-system/js/lazy.js" defer></script>
+  <script src="js/data/cards.js" defer></script>
+  <script src="js/card-orders.js" defer></script>
+  <script src="js/card-program.js" defer></script>
+  <script src="js/create-payment.js" defer></script>
+  <script src="../design-system/js/shell.js" defer></script>
+</head>
+<body data-page="card-program">
+<div class="app" data-app>
+  <div class="main">
+    <main class="page" id="main">
+      <div class="page__head">
+        <div class="cp-head">
+          <span data-program-mark></span>
+          <div>
+            <h1 class="t-title" data-program-title>Card program</h1>
+            <p class="page__sub" data-program-sub>Onboard cardholders, then issue and top up their cards.</p>
+          </div>
+        </div>
+        <div class="page__actions">
+          <a class="btn btn--lg" href="balance.html"><i data-icon="wallet"></i>Partner Balance</a>
+          <a class="btn btn--primary btn--lg" href="cardholders.html" data-onboard><i data-icon="plus"></i>Onboard cardholder</a>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="stack" data-interlace hidden></div>
+
+        <section class="kpi-strip kpi-strip--5" aria-label="Card order metrics" data-lazy="card-order-kpis" aria-busy="true">
+          <div class="kpi" data-kpi-card="live">
+            <p class="kpi__label">Cards live<i data-icon="cards" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="live">0</p><p class="kpi__meta" data-kpi-meta="live"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="loaded">
+            <p class="kpi__label">Loaded onto cards<i data-icon="check" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="loaded">0</p><p class="kpi__meta" data-kpi-meta="loaded"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="progress">
+            <p class="kpi__label">Being carried out<i data-icon="clock" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="progress">0</p><p class="kpi__meta" data-kpi-meta="progress"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="awaiting">
+            <p class="kpi__label">Awaiting payment<i data-icon="wallet" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="awaiting">0</p><p class="kpi__meta" data-kpi-meta="awaiting"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="attention">
+            <p class="kpi__label">Needs attention<i data-icon="alert" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="attention">0</p><p class="kpi__meta" data-kpi-meta="attention"></p></div>
+          </div>
+        </section>
+
+        <section class="card table-card" data-lazy="card-orders" data-orders-locked aria-busy="true" aria-label="Card orders">
+          <div class="card__head">
+            <div>
+              <h2 class="card__title">Card orders</h2>
+              <p class="t-meta">Every new card and top-up you have ordered with this issuer, paid or not.</p>
+            </div>
+            <a class="btn btn--ghost btn--sm" href="card-orders.html" data-all-orders>Open all card orders<i data-icon="arrow-right"></i></a>
+          </div>
+          <div class="toolbar">
+            <div class="segmented segmented--sm" role="radiogroup" aria-label="Order state" data-segmented data-filter="state">
+            <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="needs_attention">Needs attention <span class="segmented__count" data-count="needs_attention"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="awaiting_payment">Awaiting payment <span class="segmented__count" data-count="awaiting_payment"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="in_progress">In progress <span class="segmented__count" data-count="in_progress"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="completed">Completed <span class="segmented__count" data-count="completed"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
+            </div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Name, cardholder ID, card ID, reference…" aria-label="Search card orders" maxlength="80" data-filter="q"></div>
+            <span class="toolbar__spacer"></span>
+            <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>
+            <button class="btn btn--sm" type="button" data-refresh><i data-icon="rotate"></i>Refresh</button>
+          </div>
+          <div data-skeleton class="skeleton-list" data-rows="5"></div>
+          <div data-lazy-content data-table></div>
+        </section>
+
+        <section class="card" aria-labelledby="cp-lookup-title">
+          <div class="card__body cp-lookup">
+            <div>
+              <h2 class="card__title" id="cp-lookup-title">Direct record lookup</h2>
+              <p class="t-meta" data-lookup-sub>Jump straight to a cardholder or an issued card by its public ID.</p>
+            </div>
+            <div class="cp-lookup__row">
+              <select class="select" aria-label="Record type" data-lookup-kind>
+                <option value="cardholder">Cardholder ID</option>
+                <option value="card">Issued card ID</option>
+              </select>
+              <div class="field cp-lookup__field">
+                <input class="input input--mono" id="cp-lookup-id" type="text" placeholder="e.g. 123e4567-e89b-12d3-a456-426614174000" aria-label="Public ID" maxlength="64" autocomplete="off" spellcheck="false" data-lookup-id>
+              </div>
+              <button class="btn" type="button" data-lookup-go><i data-icon="search"></i>Lookup record</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid-2 cp-tables">
+          <section class="card table-card" data-lazy="program-cardholders" aria-busy="true" aria-labelledby="cp-holders-title">
+            <div class="card__head"><h2 class="card__title" id="cp-holders-title" data-holders-title>Cardholders</h2></div>
+            <div data-skeleton class="skeleton-list" data-rows="6"></div>
+            <div data-lazy-content data-holders-table></div>
+          </section>
+          <section class="card table-card" data-lazy="program-cards" aria-busy="true" aria-labelledby="cp-cards-title">
+            <div class="card__head"><h2 class="card__title" id="cp-cards-title" data-cards-title>Ledger</h2></div>
+            <div data-skeleton class="skeleton-list" data-rows="6"></div>
+            <div data-lazy-content data-cards-table></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

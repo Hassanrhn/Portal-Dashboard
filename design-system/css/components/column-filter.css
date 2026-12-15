@@ -43,7 +43,6 @@
 /* Active filter chips above the table */
 .column-filter__bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); padding: var(--space-8) var(--card-pad); border-top: var(--border-width) solid var(--card-border); }
 .column-filter__bar.is-empty { display: none; }
-.column-filter__sheet-btn { display: none; }
 .chip.chip--filter { max-width: 100%; height: var(--size-24); padding-right: var(--space-2); color: var(--text-primary); animation: pop-in var(--motion-base) var(--motion-spring); }
 .chip__text { overflow: hidden; text-overflow: ellipsis; }
 .chip__remove { display: grid; place-items: center; flex-shrink: 0; width: var(--size-20); height: var(--size-20); border-radius: var(--radius-4); color: var(--text-secondary); }
@@ -54,9 +53,6 @@
   .menu.column-filter { width: auto; padding: var(--space-16); }
   .menu.column-filter .column-filter__foot { margin: 0 calc(-1 * var(--space-16)) calc(-1 * var(--space-16)); padding: var(--space-12) var(--space-16); }
   .column-filter__bar.has-rows { display: flex; }
-  .column-filter__sheet-btn { display: inline-flex; }
 }
 
-/* Headers stay visible on phones (tables scroll sideways), so the separate "Filter columns" sheet button is hidden */
-.column-filter__bar .btn:has(.i-filter) { display: none; }
 @media (max-width: 600px) { .column-filter__bar.has-rows.is-empty { display: none; } }

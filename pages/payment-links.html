@@ -30,7 +30,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Payment links</h1>
-          <p class="page__sub">Make a link for one customer without any integration: a fixed amount or one they type, and if you like one way of paying. The link never expires; switch it off when you are done. Every payment made through it shows up below, in your transactions, and in your webhooks (with <code>metadata.paymentLink</code>).</p>
+          <p class="page__sub">Make a link for one customer without any integration: a fixed amount or one they type, and if you like one way of paying. The link never expires; disable it when you are done. Every payment made through it shows up below, in your transactions, and in your webhooks (with <code>metadata.paymentLink</code>).</p>
         </div>
         <div class="page__actions">
           <a class="btn btn--lg" href="checkout-design.html"><i data-icon="edit"></i>Checkout</a>
@@ -49,9 +49,9 @@
           <div class="field">
             <label class="field__label" for="pl-currency">Currency</label>
             <select class="select" id="pl-currency" name="currency" aria-describedby="pl-currency-help">
-              <option>USD</option><option>USDT</option><option>USDC</option><option>AED</option>
+              <option>USD</option><option>EUR</option><option>USDT</option><option>AED</option>
             </select>
-            <p class="field__help" id="pl-currency-help">For example USD or USDT.</p>
+            <p class="field__help" id="pl-currency-help">USD or EUR. A currency your checkout is off for offers no way of paying.</p>
           </div>
           <div class="field span-2">
             <label class="field__label" for="pl-desc">Description (optional)</label>
@@ -65,11 +65,21 @@
             </div>
             <input class="input u-num" id="pl-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="25.00" aria-labelledby="pl-amount-label" aria-describedby="pl-amount-help">
             <p class="field__help" id="pl-amount-help">The customer pays exactly this.</p>
+            <div class="form-grid form-grid--2 pl-minmax" data-minmax hidden>
+              <div class="field">
+                <label class="field__label" for="pl-min">Minimum (optional)</label>
+                <input class="input u-num" id="pl-min" name="minAmount" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="10.00">
+              </div>
+              <div class="field">
+                <label class="field__label" for="pl-max">Maximum (optional)</label>
+                <input class="input u-num" id="pl-max" name="maxAmount" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="500.00">
+              </div>
+            </div>
           </div>
           <div class="field">
             <label class="field__label" for="pl-way">Way of paying</label>
             <select class="select" id="pl-way" name="way" aria-describedby="pl-way-help" data-way></select>
-            <p class="field__help" id="pl-way-help">Leave on "Customer chooses" to show every way you have, or fix one (the customer then goes straight to it). Only ways switched on for your account in this environment are listed. For example, ForumPay appears once it is enabled for you; the card options (Card, then USDC) appear for USD links when the platform team turns on card-to-crypto.</p>
+            <p class="field__help" id="pl-way-help">The ways switched on for your account in this currency. USD offers Card, then USDC; Card; and ForumPay's Pay with crypto (min 1.00) and Pay by card (min 15.00). EUR offers the two ForumPay ways.</p>
           </div>
           <div class="span-2 pl-form__foot">
             <button class="btn btn--primary" type="submit" data-make><i data-icon="link"></i>Make link</button>
@@ -83,7 +93,7 @@
           <h2 class="card__title" id="links-title">Your links</h2>
           <div class="segmented segmented--sm" role="radiogroup" aria-label="Link status" data-segmented data-filter="status">
             <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="active">Active <span class="segmented__count" data-count="active"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="off">Switched off <span class="segmented__count" data-count="off"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="disabled">Disabled <span class="segmented__count" data-count="disabled"></span></button>
             <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
           </div>
         </div>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-env="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Payment Sandbox · Portal</title>
+  <link rel="stylesheet" href="../design-system/css/portal.css">
+  <script src="../design-system/js/theme.js"></script>
+  <script src="../design-system/js/icons.js" defer></script>
+  <script src="../design-system/js/dom.js" defer></script>
+  <script src="js/layout.js" defer></script>
+  <script src="js/notifications.js" defer></script>
+  <script src="../design-system/js/components.js" defer></script>
+  <script src="../design-system/js/patterns.js" defer></script>
+  <script src="../design-system/js/lazy.js" defer></script>
+  <script src="js/data/payments.js" defer></script>
+  <script src="js/create-payment.js" defer></script>
+  <script src="js/sandbox.js" defer></script>
+  <script src="../design-system/js/shell.js" defer></script>
+</head>
+<body data-page="sandbox">
+<div class="app" data-app>
+  <div class="main">
+    <main class="page" id="main">
+      <div class="page__head">
+        <div>
+          <h1 class="t-title">Payment Sandbox</h1>
+          <p class="page__sub">Try a payment the way your server would, in Test mode. Nothing is charged.</p>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="note note--warning"><i data-icon="alert"></i><span>Integration tool. This form runs with your signed-in session in Test mode, the way a server-to-server <code>POST /payments</code> call would. You never paste an API key here; your server keeps the key.</span></div>
+
+        <section class="card" aria-labelledby="sb-title">
+          <div class="card__head"><h2 class="card__title" id="sb-title">Test payment</h2></div>
+          <form class="card__body form-grid form-grid--2" data-sandbox-form novalidate>
+            <div class="field span-2">
+              <label class="field__label" for="sb-offering">Offering</label>
+              <select class="select" id="sb-offering" name="offering" data-offering></select>
+              <p class="field__help" data-offering-help></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="sb-amount">Amount</label>
+              <input class="input u-num" id="sb-amount" name="amount" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="0.00" required>
+            </div>
+            <div class="field">
+              <label class="field__label" for="sb-currency">Currency</label>
+              <select class="select" id="sb-currency" name="currency" data-currency></select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="sb-ref">Order reference</label>
+              <input class="input" id="sb-ref" name="reference" maxlength="64" autocomplete="off" placeholder="e.g. INV-2026-001">
+            </div>
+            <div class="field">
+              <label class="field__label" for="sb-email">Customer email (optional)</label>
+              <input class="input" id="sb-email" name="email" type="email" maxlength="254" autocomplete="off" placeholder="customer@domain.com">
+            </div>
+            <div class="field span-2">
+              <button class="btn btn--primary btn--lg" type="submit"><i data-icon="send"></i>Test payment gateway</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="sb-result-title" data-result hidden>
+          <div class="card__head"><h2 class="card__title" id="sb-result-title">Result</h2><span data-result-status></span></div>
+          <div class="card__body stack" data-result-body></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

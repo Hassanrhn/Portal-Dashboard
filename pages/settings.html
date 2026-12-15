@@ -149,23 +149,18 @@
 
         <!-- Checkout ---------------------------------------------------------------------->
         <div class="stack" role="tabpanel" id="panel-checkout" aria-labelledby="tab-checkout" hidden>
-          <section class="card settings" aria-label="Checkout redirects">
+          <section class="card settings" aria-label="Checkout return URL">
             <div class="setting">
-              <div><label class="setting__title" for="co-success">Success redirect URL</label><p class="setting__desc">Where customers land after a hosted payment page succeeds. HTTPS only.</p></div>
-              <div class="setting__control field"><input class="input" id="co-success" name="successUrl" type="url" inputmode="url" maxlength="300" value="https://shop.theorangecard.com/checkout/success" placeholder="https://shop.yourcompany.com/checkout/success"></div>
-            </div>
-            <div class="setting">
-              <div><label class="setting__title" for="co-cancel">Cancel redirect URL</label><p class="setting__desc">Where customers go if they leave or the payment fails. HTTPS only.</p></div>
-              <div class="setting__control field"><input class="input" id="co-cancel" name="cancelUrl" type="url" inputmode="url" maxlength="300" value="https://shop.theorangecard.com/checkout/cancelled" placeholder="https://shop.yourcompany.com/checkout/cancelled"></div>
+              <div><label class="setting__title" for="co-return">Browser redirect URL</label><p class="setting__desc">Where the buyer's browser goes after a hosted checkout. We append <code class="u-mono">?requestId=&lt;id&gt;</code> and nothing else. Leave empty for no redirect. HTTPS only.</p></div>
+              <div class="setting__control field"><input class="input" id="co-return" name="checkoutReturnUrl" type="url" inputmode="url" maxlength="300" value="https://shop.theorangecard.com/checkout/return" placeholder="https://shop.yourcompany.com/checkout/return"></div>
             </div>
             <div class="setting setting--stack">
-              <div><label class="setting__title" for="co-domains">Allowed return domains</label><p class="setting__desc">A per-payment <code class="u-mono">returnUrl</code> must use one of these domains. One per line.</p></div>
-              <div class="setting__control field"><textarea class="input textarea input--mono" id="co-domains" name="returnDomains" rows="3" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="shop.yourcompany.com&#10;app.yourcompany.com">shop.theorangecard.com
-app.theorangecard.com</textarea></div>
-            </div>
-            <div class="setting setting--stack">
-              <div><p class="setting__title">Redirect preview</p><p class="setting__desc">After a successful payment, the customer is sent to:</p></div>
+              <div><p class="setting__title">Redirect preview</p><p class="setting__desc">After checkout, the buyer is sent to:</p></div>
               <div class="setting__control"><span class="redirect-preview u-mono" data-redirect-preview></span></div>
+            </div>
+            <div class="setting setting--stack">
+              <div><p class="setting__title">Allowed return hosts</p><p class="setting__desc">A per-session <code class="u-mono">returnUrl</code> must use one of these hosts. Set by our staff: ask your account manager to change them.</p></div>
+              <div class="setting__control"><div class="chips" role="list" aria-label="Allowed return hosts"><span class="chip chip--mono" role="listitem">shop.theorangecard.com</span><span class="chip chip--mono" role="listitem">app.theorangecard.com</span></div></div>
             </div>
           </section>
         </div>

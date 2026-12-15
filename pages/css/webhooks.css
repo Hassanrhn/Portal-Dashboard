@@ -37,3 +37,4 @@
 /* Delivery queue: last response colour (text also says the code) */
 .wh-code--ok { color: var(--status-success-fg); }
 .wh-code--bad { color: var(--status-danger-fg); }
+.wh-status-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }

@@ -132,3 +132,8 @@
 .ov-promo__icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: var(--radius-8); background: var(--accent-subtle); color: var(--accent-text); }
 .ov-promo__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 @media (max-width: 600px) { .ov-promo { flex-wrap: wrap; } .ov-promo__text { flex-basis: calc(100% - 96px); } }
+
+/* Front-of-card reveal countdown (60 s) */
+.pc__timer--front { position: static; color: var(--color-white); white-space: nowrap; }
+.pc__timer--front[hidden] { display: none; }
+.pc__tool:disabled { opacity: 0.3; cursor: default; background: transparent; }

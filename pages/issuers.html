@@ -29,7 +29,7 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Issuers</h1>
-          <p class="page__sub">Connection status for each card issuer in your program. Every issuer needs an API key with the CARDS scope before Portal can read cardholders, cards and orders.</p>
+          <p class="page__sub">Connection status for each card issuer in your program. One API key with the CARDS scope reaches all of them: the scope is all or nothing. Products are priced in USD; every order is paid in USDT.</p>
         </div>
         <div class="page__actions">
           <a class="btn btn--lg" href="api-keys.html"><i data-icon="key"></i>API keys</a>
@@ -50,7 +50,7 @@
           <div class="card__head">
             <div>
               <h2 class="card__title" id="card-webhooks-title">Card webhooks</h2>
-              <p class="t-meta">Issuers push lifecycle changes to your endpoint. Delivery health over the last 30 days.</p>
+              <p class="t-meta">Card events the platform sends for every issuer. Delivery health over the last 30 days.</p>
             </div>
             <a class="btn btn--ghost btn--sm" href="webhooks.html">Open webhooks<i data-icon="arrow-right"></i></a>
           </div>

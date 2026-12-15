@@ -34,3 +34,4 @@
 .pl-ready dd { overflow: hidden; margin: 0; font-size: var(--font-size-13); text-overflow: ellipsis; white-space: nowrap; }
 .pl-ready dd.u-mono { font-size: var(--font-size-12); }
 .pl-ready .copy__btn { opacity: 1; }
+.pl-minmax { margin-top: var(--space-8); }

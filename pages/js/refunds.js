@@ -1,8 +1,11 @@
 /*
- * Refunds: money returned to customers on paid payments.
+ * Refunds: money returned to customers on PAID or PARTIALLY_REFUNDED payments.
  * KPI strip (30-day refunded amount, pending, refund rate), filterable refund list, a detail drawer
  * linking back to the original payment, and a three-step "Refund a payment" drawer
- * (pick a paid payment → amount and reason → confirm). Deep link: ?refund=<id>.
+ * (pick a payment → amount, reason and credit note → confirm). Deep link: ?refund=<requestId>.
+ * Calls POST /payments/{requestId}/refunds (scope REFUNDS) with { offeringId: related.REFUND, requestId,
+ * referenceId?, amount, providerParams?: { refundReason } }. A refund may claim up to refundableAmount,
+ * which already accounts for refunds in flight. A new refund starts PENDING.
  */
 (function () {
   'use strict';
@@ -11,12 +14,13 @@
   const { el, btn, iconEl, fmt } = Portal;
   const refunds = Portal.data.refunds;
   const payments = Portal.data.payments;
-  const REASONS = Portal.data.refundReasons;
+  const summary = Portal.data.refundSummary;
   const NOW = Date.UTC(2026, 10, 27, 12);
   const DAY = 86400000;
   const ME = 'pocket@pocket.com';
   const USD_PER = { USD: 1, USDC: 1, USDT: 1, AED: 1 / 3.6725 };
   const AMOUNT_PATTERN = /^\d{1,9}(\.\d{1,2})?$/;
+  const FAILED = ['failed', 'cancelled', 'error'];
   const MAX_RESULTS = 8;
   const $ = (s, scope = document) => scope.querySelector(s);
 
@@ -33,15 +37,15 @@
   const section = (title, children) => el('section', { className: 'drawer__section' }, [el('h3', { className: 'drawer__section-title', text: title }), ...children]);
   const within30 = (iso) => NOW - new Date(iso).getTime() <= 30 * DAY;
   const toUsd = (amount, currency) => Number(amount) * USD_PER[currency];
-  const nowIso = () => new Date(NOW).toISOString();
   const isLive = () => document.documentElement.dataset.env !== 'test';
-  const hasOpenRefund = (p) => refunds.some((r) => r.paymentId === p.id && r.status === 'pending');
+  const refundableOf = (p) => summary(p).refundableAmount;
+  const inGroup = (r, status) => status === 'all' || r.status === status || (status === 'failed' && FAILED.includes(r.status));
 
   /* KPIs ------------------------------------------------------------------------ */
   function renderKpis() {
-    const done = refunds.filter((r) => r.status === 'succeeded' && within30(r.completedAt));
+    const done = refunds.filter((r) => r.status === 'refunded' && within30(r.completedAt));
     $('[data-kpi="refunded"]').textContent = fmt.money(done.reduce((sum, r) => sum + toUsd(r.amount, r.currency), 0));
-    $('[data-kpi-meta="refunded"]').textContent = `${fmt.count(done.length)} refunds succeeded`;
+    $('[data-kpi-meta="refunded"]').textContent = `${fmt.count(done.length)} refunds completed`;
     const pending = refunds.filter((r) => r.status === 'pending');
     $('[data-kpi="pending"]').textContent = fmt.count(pending.length);
     $('[data-kpi-meta="pending"]').textContent = `${fmt.money(pending.reduce((sum, r) => sum + toUsd(r.amount, r.currency), 0))} USD eq. on its way back`;
@@ -64,10 +68,10 @@
     rowLabel: (r) => `refund ${r.id}`,
     empty: { icon: 'refund', title: 'No refunds match these filters', text: 'Try another status or clear the search.', action: btn('Clear filters', { onClick: clearFilters }) },
     columns: [
-      { label: 'Refund ID', filter: { type: 'text', value: (r) => r.id }, render: (r) => Portal.copyable(r.id, { label: 'Copy refund ID' }) },
+      { label: 'Refund request ID', filter: { type: 'text', value: (r) => r.id }, render: (r) => Portal.copyable(r.id, { label: 'Copy refund request ID' }) },
       { label: 'Payment', filter: { type: 'text', value: (r) => r.paymentId }, render: (r) => paymentLink(r.paymentId) },
       { label: 'Reference', filter: { type: 'text', value: (r) => r.ref, placeholder: 'e.g. ORD-10489' }, render: (r) => el('span', { className: 'u-muted', text: r.ref }) },
-      { label: 'Reason', filter: { type: 'options', value: (r) => r.reason, label: String }, render: (r) => el('span', { className: 'u-muted', text: r.reason }) },
+      { label: 'Reason', filter: { type: 'text', value: (r) => r.reason, placeholder: 'Any words' }, render: (r) => el('span', { className: 'u-muted', text: r.reason || '—' }) },
       { label: 'Status', filter: { type: 'options', value: (r) => r.status }, render: (r) => Portal.badge(r.status) },
       { label: 'Amount', num: true, filter: { type: 'number', value: (r) => r.amount }, render: (r) => amountCell(r.amount, r.currency) },
       { label: 'Created', num: true, filter: { type: 'date', value: (r) => r.created }, render: (r) => el('span', { className: 'u-muted', text: fmt.dateTime(r.created) }) },
@@ -76,17 +80,17 @@
 
   function matches(r, { ignoreStatus = false } = {}) {
     const q = filters.q.trim().toLowerCase();
-    return (!q || [r.id, r.paymentId, r.ref].some((v) => v.toLowerCase().includes(q)))
-      && (ignoreStatus || filters.status === 'all' || r.status === filters.status);
+    return (!q || [r.id, r.paymentId, r.ref, r.referenceId || ''].some((v) => v.toLowerCase().includes(q)))
+      && (ignoreStatus || inGroup(r, filters.status));
   }
 
   function apply() {
     const base = refunds.filter((r) => matches(r, { ignoreStatus: true }));
     document.querySelectorAll('[data-count]').forEach((node) => {
       const status = node.dataset.count;
-      node.textContent = fmt.count(status === 'all' ? base.length : base.filter((r) => r.status === status).length);
+      node.textContent = fmt.count(base.filter((r) => inGroup(r, status)).length);
     });
-    table.setRows(base.filter((r) => filters.status === 'all' || r.status === filters.status));
+    table.setRows(base.filter((r) => inGroup(r, filters.status)));
     $('[data-clear]').hidden = !(filters.q || filters.status !== 'all');
     renderKpis();
   }
@@ -112,8 +116,9 @@
 
   $('[data-export]').addEventListener('click', () => {
     Portal.downloadCsv('refunds.csv', [
-      { label: 'refund_id', value: (r) => r.id }, { label: 'request_id', value: (r) => r.paymentId },
-      { label: 'reference_id', value: (r) => r.ref }, { label: 'status', value: (r) => r.status.toUpperCase() },
+      { label: 'refund_request_id', value: (r) => r.id }, { label: 'payment_request_id', value: (r) => r.paymentId },
+      { label: 'payment_reference_id', value: (r) => r.ref }, { label: 'refund_reference_id', value: (r) => r.referenceId || '' },
+      { label: 'status', value: (r) => r.status.toUpperCase() },
       { label: 'amount', value: (r) => r.amount }, { label: 'currency', value: (r) => r.currency },
       { label: 'reason', value: (r) => r.reason }, { label: 'created_at', value: (r) => r.created },
     ], table.rows);
@@ -127,11 +132,13 @@
   /* Refund detail drawer ------------------------------------------------------------ */
   function timelineSteps(r) {
     const steps = [
-      { title: 'Refund requested', desc: `${r.reason} · by ${r.requestedBy}`, time: r.created, tone: '' },
-      { title: `Sent to ${r.route}`, desc: `Provider reference ${r.providerRef}`, time: r.created, tone: '' },
+      { title: 'Refund requested', desc: `${r.reason ? `${r.reason} · ` : ''}by ${r.requestedBy}`, time: r.created, tone: '' },
+      { title: `Sent to ${r.route}`, desc: `POST /payments/${r.paymentId}/refunds`, time: r.created, tone: '' },
     ];
-    if (r.status === 'succeeded') steps.push({ title: 'Refund succeeded', desc: `${money(r.amount, r.currency)} returned to the original ${r.method === 'FIAT_CARD' ? 'card' : 'wallet'}`, time: r.completedAt, tone: 'success' });
-    if (r.status === 'failed') steps.push({ title: 'Refund failed', desc: r.failure, time: r.completedAt, tone: 'danger' });
+    if (r.status === 'refunded') steps.push({ title: 'Refunded', desc: `${money(r.amount, r.currency)} returned to the original ${r.method === 'FIAT_CARD' ? 'card' : 'wallet'}`, time: r.completedAt, tone: 'success' });
+    if (r.status === 'failed') steps.push({ title: 'Refund failed', desc: `${r.route} declined the refund. The amount can be refunded again.`, time: r.completedAt, tone: 'danger' });
+    if (r.status === 'cancelled') steps.push({ title: 'Refund cancelled', desc: 'Withdrawn rather than declined. The amount can be refunded again.', time: r.completedAt, tone: '' });
+    if (r.status === 'error') steps.push({ title: 'Refund error', desc: 'The provider sent an answer we could not act on. The amount stays held until support resolves it.', time: r.completedAt, tone: 'danger' });
     if (r.status === 'pending') steps.push({ title: 'Waiting for provider', desc: r.method === 'FIAT_CARD' ? 'Card refunds usually take 5–10 business days' : 'Crypto refunds usually settle within an hour', tone: 'warning', upcoming: true });
     return steps;
   }
@@ -151,22 +158,33 @@
         el('span', { className: 'amount-hero__currency', text: r.currency }),
         Portal.badge(r.status),
       ]),
-      r.failure ? el('div', { className: 'note note--danger' }, [iconEl('x-circle'), el('span', {}, [el('b', { text: 'Why it failed: ' }), `${r.failure}. The payment stays paid; contact the customer for another way to return the money.`])]) : null,
+      r.status === 'error' ? el('div', { className: 'note note--danger' }, [iconEl('x-circle'), el('span', { text: 'This refund needs a person: it is neither settled nor released. Ask support with the refund request ID.' })]) : null,
       section('Timeline', [timeline(timelineSteps(r))]),
       section('Details', [kv([
-        ['Refund ID', Portal.copyable(r.id)],
+        ['Refund request ID', Portal.copyable(r.id)],
+        ['Credit note / reference', r.referenceId ? Portal.copyable(r.referenceId, { mono: false }) : el('span', { className: 'u-muted', text: 'None' })],
         ['Payment', paymentLink(r.paymentId)],
-        ['Reference', Portal.copyable(r.ref, { mono: false })],
-        ['Route', `${r.route} · ${r.method === 'FIAT_CARD' ? 'Card' : 'Crypto'}`],
-        ['Reason', r.reason],
+        ['Payment reference', Portal.copyable(r.ref, { mono: false })],
+        ['Refund offering', el('span', { className: 'chip chip--mono', text: r.offeringId })],
+        ['Route', `${r.route} · ${Portal.data.methodLabels[r.method]}`],
+        ['Reason', r.reason || el('span', { className: 'u-muted', text: 'Not given' })],
         ['Requested by', r.requestedBy],
         ['Created', fmt.dateTime(r.created)],
+        r.completedAt ? ['Completed', fmt.dateTime(r.completedAt)] : null,
       ])]),
-      section('Amounts', [kv([
-        ['Paid amount', money(r.paidAmount, r.currency)],
-        ['Refund', money(r.amount, r.currency)],
-        ['Processing fee', `${money(r.fee, r.currency)} (not returned)`],
-      ])]),
+      section('Amounts', [kv(amountRows(r))]),
+    ];
+  }
+
+  function amountRows(r) {
+    const p = payments.find((x) => x.id === r.paymentId);
+    const s = p ? summary(p) : null;
+    return [
+      ['Paid amount', money(r.paidAmount, r.currency)],
+      ['This refund', money(r.amount, r.currency)],
+      s ? ['Refunded on the payment', money(s.refundedAmount, r.currency)] : null,
+      s ? ['Pending on the payment', money(s.refundPendingAmount, r.currency)] : null,
+      s ? ['Still refundable', money(s.refundableAmount, r.currency)] : null,
     ];
   }
 
@@ -182,29 +200,29 @@
     });
   }
 
-  /* Refund a payment: step 1, pick a paid payment ------------------------------------- */
+  /* Refund a payment: step 1, pick a PAID or PARTIALLY_REFUNDED payment with something left to refund ------ */
   function refundable(q) {
     const query = q.trim().toLowerCase();
-    return payments.filter((p) => p.status === 'paid' && !hasOpenRefund(p)
+    return payments.filter((p) => Number(refundableOf(p)) > 0
       && (!query || p.id.toLowerCase().includes(query) || p.ref.toLowerCase().includes(query)));
   }
 
   function pickStep(flow) {
     const search = el('input', { className: 'input', attrs: { id: 'rf-search', type: 'search', maxlength: '80', autocomplete: 'off', placeholder: 'req_77b0d415aa or ORD-10492', value: flow.query } });
-    const results = el('div', { attrs: { role: 'radiogroup', 'aria-label': 'Paid payments' } });
+    const results = el('div', { attrs: { role: 'radiogroup', 'aria-label': 'Refundable payments' } });
     const count = el('p', { className: 'field__help', attrs: { 'aria-live': 'polite' } });
 
     function renderResults() {
       const found = refundable(search.value);
       flow.query = search.value;
       count.textContent = found.length > MAX_RESULTS
-        ? `Showing ${MAX_RESULTS} of ${fmt.count(found.length)} paid payments. Refine the search to see others.`
-        : `${fmt.count(found.length)} paid ${found.length === 1 ? 'payment' : 'payments'} can be refunded.`;
+        ? `Showing ${MAX_RESULTS} of ${fmt.count(found.length)} refundable payments. Refine the search to see others.`
+        : `${fmt.count(found.length)} ${found.length === 1 ? 'payment' : 'payments'} can be refunded.`;
       if (!found.length) {
         results.replaceChildren(el('div', { className: 'empty' }, [
           el('span', { className: 'empty__icon' }, [iconEl('search')]),
-          el('p', { className: 'empty__title', text: 'No paid payment matches' }),
-          el('p', { className: 'empty__text', text: 'Only paid payments without a pending refund can be refunded.' }),
+          el('p', { className: 'empty__title', text: 'No refundable payment matches' }),
+          el('p', { className: 'empty__text', text: 'Paid or partially refunded payments whose product offers refunds, with an amount still refundable.' }),
         ]));
         return;
       }
@@ -213,9 +231,9 @@
         el('span', { className: 'pick__dot', attrs: { 'aria-hidden': 'true' } }),
         el('span', { className: 'pick__main' }, [
           el('span', { className: 'u-mono', text: p.id }),
-          el('span', { className: 'pick__sub', text: `${p.ref} · ${p.customer} · ${fmt.dateTime(p.created)}` }),
+          el('span', { className: 'pick__sub', text: `${p.ref} · ${p.status === 'partially_refunded' ? 'Partially refunded' : 'Paid'} ${fmt.money(p.amount)} · ${fmt.dateTime(p.created)}` }),
         ]),
-        el('span', { className: 'pick__amount' }, [amountCell(p.amount, p.currency)]),
+        el('span', { className: 'pick__amount' }, [amountCell(refundableOf(p), p.currency), el('span', { className: 'cell-sub', text: 'refundable' })]),
       ]))));
     }
 
@@ -225,7 +243,7 @@
 
     return {
       nodes: [
-        el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Find a paid payment', attrs: { for: 'rf-search' } }), search, count]),
+        el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Find a payment', attrs: { for: 'rf-search' } }), search, count]),
         results,
       ],
       validate: () => {
@@ -236,12 +254,14 @@
     };
   }
 
-  /* Step 2: amount and reason ------------------------------------------------------------ */
+  /* Step 2: amount, reason and credit note --------------------------------------------------- */
   function amountStep(flow) {
     const p = flow.payment;
-    const amount = el('input', { className: 'input u-num', attrs: { id: 'rf-amount', inputmode: 'decimal', autocomplete: 'off', maxlength: '12', value: flow.amount || p.amount, placeholder: p.amount, disabled: flow.type !== 'partial' } });
-    const reason = el('select', { className: 'select select--block', attrs: { id: 'rf-reason' } }, REASONS.map((r) => el('option', { text: r, attrs: { selected: r === flow.reason } })));
-    const type = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Refund type' } }, [['full', 'Full refund', money(p.amount, p.currency)], ['partial', 'Partial refund', 'Choose an amount']].map(([v, t, d]) => el('label', { className: 'radio-card' }, [
+    const max = refundableOf(p);
+    const amount = el('input', { className: 'input u-num', attrs: { id: 'rf-amount', inputmode: 'decimal', autocomplete: 'off', maxlength: '12', value: flow.amount || max, placeholder: max, disabled: flow.type !== 'partial' } });
+    const reason = el('input', { className: 'input', attrs: { id: 'rf-reason', maxlength: '200', autocomplete: 'off', placeholder: 'Customer returned the item', value: flow.reason } });
+    const credit = el('input', { className: 'input', attrs: { id: 'rf-credit', maxlength: '64', autocomplete: 'off', placeholder: 'CN-2026-0031', value: flow.referenceId } });
+    const type = el('div', { className: 'radio-cards radio-cards--2', attrs: { role: 'radiogroup', 'aria-label': 'Refund type' } }, [['full', 'Everything refundable', money(max, p.currency)], ['partial', 'Part of it', 'Choose an amount']].map(([v, t, d]) => el('label', { className: 'radio-card' }, [
       el('input', { attrs: { type: 'radio', name: 'rf-type', value: v, checked: v === flow.type } }),
       el('span', { className: 'radio-card__body' }, [el('span', { className: 'radio-card__title', text: t }), el('span', { className: 'radio-card__desc', text: d })]),
       el('span', { className: 'radio-card__dot', attrs: { 'aria-hidden': 'true' } }),
@@ -250,26 +270,33 @@
       flow.type = event.target.value;
       amount.disabled = flow.type === 'full';
       Portal.fieldError(amount, '');
-      if (amount.disabled) amount.value = p.amount; else { amount.value = ''; amount.focus(); }
+      if (amount.disabled) amount.value = max; else { amount.value = ''; amount.focus(); }
     });
-    reason.addEventListener('change', () => { flow.reason = reason.value; });
+    reason.addEventListener('input', () => { flow.reason = reason.value; });
+    credit.addEventListener('input', () => { flow.referenceId = credit.value; });
+    const s = summary(p);
 
     return {
       nodes: [
-        kv([['Payment', Portal.copyable(p.id, { label: 'Copy request ID' })], ['Reference', p.ref], ['Paid', `${money(p.amount, p.currency)} via ${p.route}`]]),
+        kv([
+          ['Payment', Portal.copyable(p.id, { label: 'Copy request ID' })], ['Reference', p.ref], ['Paid', `${money(p.amount, p.currency)} via ${p.route}`],
+          ['Already refunded', money(s.refundedAmount, p.currency)], ['Refunds pending', money(s.refundPendingAmount, p.currency)], ['Refundable now', el('b', { text: money(max, p.currency) })],
+        ]),
         type,
         el('div', { className: 'form-grid form-grid--2' }, [
           el('div', { className: 'field' }, [el('label', { className: 'field__label', text: `Amount (${p.currency})`, attrs: { for: 'rf-amount' } }), amount]),
-          el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Reason', attrs: { for: 'rf-reason' } }), reason]),
+          el('div', { className: 'field' }, [el('label', { className: 'field__label', text: 'Credit note / reference (optional)', attrs: { for: 'rf-credit' } }), credit]),
+          el('div', { className: 'field span-2' }, [el('label', { className: 'field__label', text: 'Reason (optional)', attrs: { for: 'rf-reason' } }), reason, el('p', { className: 'field__help', text: `Free text, passed to ${p.route} as refundReason.` })]),
         ]),
-        el('div', { className: 'note' }, [iconEl('info'), el('span', { text: `The processing fee of ${money(p.fee, p.currency)} is not returned. The refund goes back to the original ${p.method === 'FIAT_CARD' ? 'card' : 'wallet'} through ${p.route}.` })]),
+        el('div', { className: 'note' }, [iconEl('info'), el('span', { text: `The refund goes back to the original ${p.method === 'FIAT_CARD' ? 'card' : 'wallet'} through ${p.route}. It starts as Pending; the payment's status changes only once the refund completes.` })]),
       ],
       validate: () => {
         const value = amount.value.trim();
-        const valid = AMOUNT_PATTERN.test(value) && Number(value) > 0 && Number(value) <= Number(p.amount);
-        if (!Portal.fieldError(amount, valid ? '' : `Enter an amount between 0.01 and ${p.amount}.`)) { amount.focus(); return false; }
+        const valid = AMOUNT_PATTERN.test(value) && Number(value) > 0 && Number(value) <= Number(max);
+        if (!Portal.fieldError(amount, valid ? '' : `Enter an amount between 0.01 and ${max}, the amount still refundable.`)) { amount.focus(); return false; }
         flow.amount = Number(value).toFixed(2);
-        flow.reason = reason.value;
+        flow.reason = reason.value.trim();
+        flow.referenceId = credit.value.trim();
         return true;
       },
     };
@@ -279,6 +306,7 @@
   function confirmStep(flow) {
     const p = flow.payment;
     const full = Number(flow.amount) === Number(p.amount);
+    const body = { offeringId: p.related.REFUND, requestId: flow.requestId, ...(flow.referenceId ? { referenceId: flow.referenceId } : {}), amount: flow.amount, ...(flow.reason ? { providerParams: { refundReason: flow.reason } } : {}) };
     return {
       nodes: [
         el('div', { className: 'amount-hero' }, [
@@ -288,12 +316,13 @@
         kv([
           ['Payment', Portal.copyable(p.id, { label: 'Copy request ID' })],
           ['Reference', p.ref],
-          ['Customer', p.customer],
+          ['Refund request ID', Portal.copyable(flow.requestId, { label: 'Copy refund request ID' })],
           ['Type', full ? 'Full refund' : `Partial refund of ${money(p.amount, p.currency)}`],
-          ['Reason', flow.reason],
-          ['Fee kept', money(p.fee, p.currency)],
+          ['Credit note', flow.referenceId || 'None'],
+          ['Reason', flow.reason || 'Not given'],
           ['Returns to', `Original ${p.method === 'FIAT_CARD' ? 'card' : 'wallet'} via ${p.route}`],
         ]),
+        Portal.codePanel(`POST /payments/${p.id}/refunds`, body),
         el('p', { className: 't-meta', text: isLive()
           ? 'Live mode: this returns real money. You cannot cancel a refund once it is sent.'
           : 'Test mode: no money moves. The refund follows the same steps as in Live.' }),
@@ -303,26 +332,17 @@
   }
 
   function createRefund(flow) {
-    const p = flow.payment;
-    const bytes = crypto.getRandomValues(new Uint8Array(5));
-    const suffix = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    const r = {
-      id: `rf_${suffix}`, paymentId: p.id, ref: p.ref, route: p.route, method: p.method, currency: p.currency,
-      paidAmount: p.amount, fee: p.fee, amount: flow.amount, reason: flow.reason, status: 'pending', created: nowIso(),
-      requestedBy: ME, providerRef: `${p.route.slice(0, 2).toUpperCase()}-RF-${suffix.slice(0, 8).toUpperCase()}`, completedAt: null, failure: null,
-    };
-    refunds.unshift(r);
-    return r;
+    return Portal.data.addRefund(flow.payment, { requestId: flow.requestId, referenceId: flow.referenceId, amount: flow.amount, reason: flow.reason, requestedBy: ME });
   }
 
   const STEPS = [
     { title: 'Choose a payment', build: pickStep, next: 'Continue' },
-    { title: 'Amount and reason', build: amountStep, next: 'Review refund' },
+    { title: 'Amount, reason and credit note', build: amountStep, next: 'Review refund' },
     { title: 'Confirm refund', build: confirmStep, next: 'Send refund' },
   ];
 
   function openNewRefund() {
-    const flow = { query: '', payment: null, type: 'full', amount: '', reason: REASONS[0] };
+    const flow = { query: '', payment: null, type: 'full', amount: '', reason: '', referenceId: '', requestId: Portal.data.newRefundRequestId() };
     const drawer = Portal.drawer.open({ title: 'Refund a payment' });
     const stepLabel = el('p', { className: 'steps' });
     drawer.el.querySelector('.drawer__titles').appendChild(stepLabel);
@@ -340,7 +360,7 @@
           const r = createRefund(flow);
           drawer.close();
           clearFilters();
-          Portal.toast(`Refund of ${money(r.amount, r.currency)} sent to ${r.route}`);
+          Portal.toast(`Refund of ${money(r.amount, r.currency)} sent to ${r.route}. It is pending.`);
         } }),
       ]);
     }
@@ -351,7 +371,7 @@
 
   /* Search palette entries + deep links -------------------------------------------- */
   Portal.searchIndex = [
-    { label: 'Refund a payment', hint: 'Start a refund on a paid payment', run: openNewRefund },
+    { label: 'Refund a payment', hint: 'Start a refund on a paid or partially refunded payment', run: openNewRefund },
     ...refunds.slice(0, 30).map((r) => ({ label: r.id, hint: `${r.ref} · ${r.amount} ${r.currency}`, run: () => openRefund(r) })),
   ];
   const deepLink = params.get('refund');

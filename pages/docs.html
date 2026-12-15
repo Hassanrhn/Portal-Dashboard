@@ -108,7 +108,9 @@
               <dt>Header</dt><dd><span class="copy"><span class="u-mono">X-Api-Key: &lt;keyId&gt;.&lt;secret&gt;</span><button class="copy__btn" type="button" data-copy="X-Api-Key" aria-label="Copy header name X-Api-Key"><i data-icon="copy" class="icon-copy"></i><i data-icon="check" class="icon-check"></i></button></span></dd>
               <dt>Content type</dt><dd><span class="u-mono">application/json</span></dd>
             </dl>
-            <p class="t-meta">Test and Live keys are separate. Create them on <a class="docs__link" href="api-keys.html">API keys</a>. Keep secrets on your server; never ship them in a browser or mobile app.</p>
+            <p>Each key has one or more <b>scopes</b>: <code>PAYMENTS</code> (pay-ins, withdrawals, cancellations), <code>CARDS</code> (cardholders, cards and card orders), <code>REFUNDS</code> (refunds; not included in PAYMENTS) and <code>WIDGET</code> (hosted checkout sessions). A key without the scope an endpoint needs gets <code>403</code>. Use separate keys per scope to limit the blast radius, for example a payments-only key for your checkout service. Your partner account always comes from your key; no body or query field can name another partner.</p>
+            <div class="note note--warning"><i data-icon="alert"></i><span><b>The API is server-to-server only.</b> It sends no CORS headers, so a browser cannot call it, and your key must never reach a web page. The secret is shown once, when you create the key; store it securely.</span></div>
+            <p class="t-meta">Create keys on <a class="docs__link" href="api-keys.html">API keys</a>. A missing or wrong key answers <code>401</code>; using an offering you are not granted answers <code>403 Partner is not granted offering "…"</code>.</p>
           </section>
 
           <!-- Round 12: How the API is organised -------------------------------------------->
@@ -264,7 +266,10 @@
           <!-- 6. Webhooks --------------------------------------------------------------------->
           <section class="docs__section" id="webhooks" aria-labelledby="webhooks-title">
             <h2 class="t-heading" id="webhooks-title">Webhooks</h2>
-            <p>We send <code>payment.status_updated</code> to each subscribed endpoint when a status changes. Subscribe to single event types, to every type of one object (<code>card.*</code>), or to everything with <code>*</code>, which also covers types added later. Each delivery is signed with your endpoint's signing secret in the <code>X-Signature</code> header (HMAC SHA-256 of the timestamp and raw body). We retry up to 5 times, then dead-letter the event. You can have up to 10 endpoints.</p>
+            <p>We send <code>payment.status_updated</code> to each subscribed endpoint when a status changes. Subscribe to single event types, to every type of one group (<code>card.*</code>; the group is the text before the first dot, so it does not include <code>card_order.*</code>), or to everything with <code>*</code>, which also covers types added later. You can have up to 10 endpoints.</p>
+            <p>Every delivery is a <code>POST</code> with a flat JSON body that starts with <code>eventType</code>, and these headers:</p>
+            <div class="card table-card"><div class="table-wrap"><table class="table"><caption class="u-sr-only">Webhook headers</caption><thead><tr><th scope="col">Header</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td><span class="u-mono">X-Webhook-Signature</span></td><td>Hex HMAC-SHA256 of <code>&lt;X-Webhook-Timestamp&gt;.&lt;raw body&gt;</code>, keyed by the endpoint's signing secret. No prefix.</td></tr><tr><td><span class="u-mono">X-Webhook-Timestamp</span></td><td>Milliseconds since epoch. Reject a stale one.</td></tr><tr><td><span class="u-mono">X-Webhook-Id</span></td><td>The same on every retry. <b>De-duplicate on it.</b></td></tr><tr><td><span class="u-mono">X-Webhook-Event</span></td><td>The event type</td></tr></tbody></table></div></div>
+            <p>Answer any <code>2xx</code>. A failure is retried after 1, 5, 30 and 120 minutes (5 attempts in all), then dead-lettered. The signing secret is shown once, when you add the endpoint or rotate it; rotating stops the old secret at once, including for deliveries still waiting to be retried.</p>
             <div data-sample="verify"></div>
             <p class="t-meta">Manage endpoints and send test events on <a class="docs__link" href="webhooks.html">Webhooks</a>.</p>
           </section>
@@ -272,7 +277,7 @@
           <!-- 7. Cards ------------------------------------------------------------------------>
           <section class="docs__section" id="cards" aria-labelledby="cards-title">
             <h2 class="t-heading" id="cards-title">Cards</h2>
-            <p>Card programs run through three issuers: Axys, Hypercard and Interlace. To create cardholders and order cards, your API key needs the <code>CARDS</code> scope; a key without it gets 403 <code>FORBIDDEN_SCOPE</code>.</p>
+            <p>Card programs run through three issuers: Axys, Hypercard and Interlace. To create cardholders and order cards, your API key needs the <code>CARDS</code> scope; a key without it gets <code>403</code>.</p>
             <ul class="docs__list">
               <li><code>card_order.status_updated</code> follows a card order from submitted to shipped.</li>
               <li><code>cardholder.status_updated</code> reports KYC review results.</li>
@@ -296,27 +301,28 @@
           <!-- 8. Errors ----------------------------------------------------------------------->
           <section class="docs__section" id="errors" aria-labelledby="errors-title">
             <h2 class="t-heading" id="errors-title">Errors and retries</h2>
-            <p>Errors return an HTTP status and a JSON body with a stable <code>code</code> and a readable <code>message</code>. Retry only 429 and 5xx, with backoff.</p>
+            <p>Every error has the same shape; <code>message</code> is a string or a list of strings. Branch on the HTTP status, never on the message text.</p>
+            <div data-sample="error"></div>
             <div class="card table-card">
               <div class="table-wrap">
                 <table class="table">
-                  <thead><tr><th scope="col">HTTP</th><th scope="col">Code</th><th scope="col">What to do</th></tr></thead>
+                  <thead><tr><th scope="col">HTTP</th><th scope="col">What it means and what to do</th></tr></thead>
                   <tbody>
-                    <tr><td class="u-num">400</td><td><span class="u-mono">VALIDATION_ERROR</span></td><td>Fix the field named in <span class="u-mono">details</span></td></tr>
-                    <tr><td class="u-num">401</td><td><span class="u-mono">UNAUTHORIZED</span></td><td>Check the X-Api-Key header and the key's mode</td></tr>
-                    <tr><td class="u-num">403</td><td><span class="u-mono">FORBIDDEN_SCOPE</span></td><td>Add the missing scope to the key</td></tr>
-                    <tr><td class="u-num">404</td><td><span class="u-mono">PAYMENT_NOT_FOUND</span></td><td>Check the requestId</td></tr>
-                    <tr><td class="u-num">409</td><td><span class="u-mono">DUPLICATE_REQUEST_ID</span></td><td>Use a new requestId, or read the existing payment</td></tr>
-                    <tr><td class="u-num">409</td><td><span class="u-mono">PAYMENT_NOT_CANCELLABLE</span></td><td>Only PENDING payments can be cancelled</td></tr>
-                    <tr><td class="u-num">422</td><td><span class="u-mono">OFFERING_UNAVAILABLE</span></td><td>Re-read offerings; this one is off for your account</td></tr>
-                    <tr><td class="u-num">429</td><td><span class="u-mono">RATE_LIMITED</span></td><td>Wait for Retry-After, then retry</td></tr>
-                    <tr><td class="u-num">502</td><td><span class="u-mono">PROVIDER_UNAVAILABLE</span></td><td>Retry with backoff; check System status on Contact support</td></tr>
+                    <tr><td class="u-num">400</td><td>A field is invalid, or a withdrawal is over what you may withdraw. The message names the problem.</td></tr>
+                    <tr><td class="u-num">401</td><td>Missing or wrong API key. Check X-Api-Key.</td></tr>
+                    <tr><td class="u-num">403</td><td>The key lacks the scope, or you are not granted that offering, currency or method. Ask us.</td></tr>
+                    <tr><td class="u-num">404</td><td>No such payment of yours. Check the id.</td></tr>
+                    <tr><td class="u-num">409</td><td><span class="u-mono">requestId</span> already used, or the payment's state does not allow it. Read the payment instead.</td></tr>
+                    <tr><td class="u-num">422</td><td>The provider refused it. Show the reason; nothing happened.</td></tr>
+                    <tr><td class="u-num">429</td><td>Too many requests. Wait for <span class="u-mono">x-ratelimit-reset</span>.</td></tr>
+                    <tr><td class="u-num">500</td><td>Unknown: the outcome may not be known. Read before you retry.</td></tr>
+                    <tr><td class="u-num">501</td><td>That product does not support the action. Check <span class="u-mono">related</span>.</td></tr>
+                    <tr><td class="u-num">503</td><td>The provider did not answer. Try again.</td></tr>
                   </tbody>
                 </table>
               </div>
             </div>
             <div class="note note--warning"><i data-icon="alert"></i><span><b>Rate limit: 100 requests per minute.</b> Every call your backend makes counts: cache <code>/payments/options</code>, debounce quotes, and back your polling off. <b>The one retry rule:</b> after a timeout or a 5xx, <b>read</b> the payment by your <code>requestId</code> before anything else. Retrying under a new <code>requestId</code> is how a customer gets charged twice, or a withdrawal is sent twice.</span></div>
-            <p class="t-meta">Also: <code>500</code> unknown (the outcome may not be known; read before you retry), <code>501</code> the product does not support the action (check <code>related</code>), <code>503</code> the provider did not answer (try again).</p>
           </section>
 
           <!-- Round 12: Integration review ----------------------------------------------------->

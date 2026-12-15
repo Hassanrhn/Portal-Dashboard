@@ -29,37 +29,74 @@
       <div class="page__head">
         <div>
           <h1 class="t-title">Card orders</h1>
-          <p class="page__sub">Virtual and physical card orders across your issuers. Status changes arrive by the card_order.status_updated webhook.</p>
+          <p class="page__sub">New cards and top-ups across your issuers: what lands on the card, what it costs and how it was paid. A paid order is carried out by the platform itself; changes arrive by the card_order.status_updated webhook.</p>
         </div>
         <div class="page__actions">
           <button class="btn btn--lg" type="button" data-export><i data-icon="download"></i>Export CSV</button>
+          <a class="btn btn--lg" href="balance.html"><i data-icon="wallet"></i>Partner Balance</a>
           <button class="btn btn--primary btn--lg" type="button" data-new-order><i data-icon="plus"></i>New card order</button>
         </div>
       </div>
 
-      <section class="card table-card" data-lazy="card-orders" aria-busy="true" aria-label="Card orders">
-        <div class="toolbar">
-          <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="co_4f1a…, Ava Haddad or DHL…" aria-label="Search card orders" maxlength="80" data-filter="q"></div>
-          <div class="segmented segmented--sm" role="radiogroup" aria-label="Status" data-segmented data-filter="status">
-            <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="requested">Requested <span class="segmented__count" data-count="requested"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="processing">Processing <span class="segmented__count" data-count="processing"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="shipped">Shipped <span class="segmented__count" data-count="shipped"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="active">Active <span class="segmented__count" data-count="active"></span></button>
-            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="failed">Failed <span class="segmented__count" data-count="failed"></span></button>
+      <div class="stack">
+        <section class="kpi-strip kpi-strip--5" aria-label="Card order metrics" data-lazy="card-order-kpis" aria-busy="true">
+          <div class="kpi" data-kpi-card="live">
+            <p class="kpi__label">Cards live<i data-icon="cards" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="live">0</p><p class="kpi__meta" data-kpi-meta="live"></p></div>
           </div>
-          <select class="select select--sm" aria-label="Issuer" data-filter="issuer">
-            <option value="">All issuers</option><option>Axys</option><option>Hypercard</option><option>Interlace</option>
-          </select>
-          <select class="select select--sm" aria-label="Card type" data-filter="type">
-            <option value="">All types</option><option value="virtual">Virtual</option><option value="physical">Physical</option>
-          </select>
-          <span class="toolbar__spacer"></span>
-          <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>
-        </div>
-        <div data-skeleton class="skeleton-list"></div>
-        <div data-lazy-content data-table></div>
-      </section>
+          <div class="kpi" data-kpi-card="loaded">
+            <p class="kpi__label">Loaded onto cards<i data-icon="check" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="loaded">0</p><p class="kpi__meta" data-kpi-meta="loaded"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="progress">
+            <p class="kpi__label">Being carried out<i data-icon="clock" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="progress">0</p><p class="kpi__meta" data-kpi-meta="progress"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="awaiting">
+            <p class="kpi__label">Awaiting payment<i data-icon="wallet" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="awaiting">0</p><p class="kpi__meta" data-kpi-meta="awaiting"></p></div>
+          </div>
+          <div class="kpi" data-kpi-card="attention">
+            <p class="kpi__label">Needs attention<i data-icon="alert" class="kpi__icon"></i></p>
+            <div class="skeleton-stack kpi-skeleton" data-skeleton><span class="skeleton skeleton--figure"></span><span class="skeleton skeleton--text"></span></div>
+            <div data-lazy-content><p class="kpi__value t-figure" data-kpi="attention">0</p><p class="kpi__meta" data-kpi-meta="attention"></p></div>
+          </div>
+        </section>
+
+        <section class="card table-card" data-lazy="card-orders" aria-busy="true" aria-label="Card orders">
+          <div class="card__head">
+            <div>
+              <h2 class="card__title">Card orders</h2>
+              <p class="t-meta">Every new card and top-up you have ordered, paid or not.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="segmented segmented--sm" role="radiogroup" aria-label="Order state" data-segmented data-filter="state">
+            <button class="segmented__option" type="button" role="radio" aria-checked="true" data-value="needs_attention">Needs attention <span class="segmented__count" data-count="needs_attention"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="awaiting_payment">Awaiting payment <span class="segmented__count" data-count="awaiting_payment"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="in_progress">In progress <span class="segmented__count" data-count="in_progress"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="completed">Completed <span class="segmented__count" data-count="completed"></span></button>
+            <button class="segmented__option" type="button" role="radio" aria-checked="false" data-value="all">All <span class="segmented__count" data-count="all"></span></button>
+            </div>
+            <div class="input-group toolbar__search"><i data-icon="search" class="input-group__icon"></i><input class="input" type="search" placeholder="Name, cardholder ID, card ID, reference…" aria-label="Search card orders, or look up a cardholder or issued card ID" maxlength="80" data-filter="q"></div>
+            <select class="select select--sm" aria-label="Issuer" data-filter="issuer">
+              <option value="">All issuers</option><option data-img="assets/issuers/axys.png">Axys</option><option data-img="assets/issuers/hypercard.png">Hypercard</option><option data-img="assets/issuers/interlace.png">Interlace</option>
+            </select>
+            <select class="select select--sm" aria-label="Order type" data-filter="kind">
+              <option value="">New cards and top-ups</option><option value="issuance">New cards</option><option value="deposit">Top-ups</option>
+            </select>
+            <span class="toolbar__spacer"></span>
+            <button class="btn btn--ghost btn--sm" type="button" data-clear hidden>Clear filters</button>
+            <button class="btn btn--sm" type="button" data-refresh><i data-icon="rotate"></i>Refresh</button>
+          </div>
+          <div data-skeleton class="skeleton-list"></div>
+          <div data-lazy-content data-table></div>
+        </section>
+      </div>
     </main>
   </div>
 </div>
