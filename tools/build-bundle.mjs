@@ -49,7 +49,7 @@ function js(file) {
   return inlineImages(read(file))
     .replace(/window\.location\.href = link\.href/g, '__nav(link.getAttribute("href"))')
     .replace(/window\.open\(link\.href, '_blank', 'noopener'\)/g, '__nav(link.getAttribute("href"))')
-    .replace(/(?:window\.)?location\.href = (`[^`]*`|'[^']*')/g, '__nav($1)')
+    .replace(/(?:window\.)?location\.href\s*=(?!=)\s*([^;]+);/g, '__nav($1);')
     .replace(/(?:window\.)?location\.assign\(/g, '__nav(')
     .replace(/(?:window\.)?location\.search\b/g, '__search')
     .replace(/`assets\/avatars\/\$\{([^}]+)\}\.svg`/g, '__img(`assets/avatars/${$1}.svg`)')
